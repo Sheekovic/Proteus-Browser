@@ -1,7 +1,7 @@
 From 4671492a3314b4b31081e188e9c076c7b6eecbfa Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Fri, 27 Nov 2026 16:12:49 +0000
-Subject: [PATCH 34/35] proteus: A proxy that changes its exit moves the
+Subject: [PATCH 34/36] proteus: A proxy that changes its exit moves the
  running profile (0043)
 
 ---

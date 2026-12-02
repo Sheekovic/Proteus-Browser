@@ -1,0 +1,114 @@
+From 57cc964571a83147a18f29834d7b1d8df634641c Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 2 Dec 2026 12:39:18 +0000
+Subject: [PATCH 36/36] proteus: A Windows machine without a graphics card has
+ a WebGPU adapter (0045)
+
+---
+ .../service/webgpu_decoder_impl.cc            | 28 +++++++++++++++++--
+ .../modules/webgpu/gpu_adapter_info.cc        | 20 +++++++++++--
+ 2 files changed, 44 insertions(+), 4 deletions(-)
+
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index 16ca021d14..ad16190d6c 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -23,6 +23,7 @@
+ #include "base/notreached.h"
+ #include "base/numerics/checked_math.h"
+ #include "base/power_monitor/power_monitor.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/string_split.h"
+ #include "base/task/bind_post_task.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -418,6 +419,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+   WebGPUPowerPreference use_webgpu_power_preference_ =
+       WebGPUPowerPreference::kNone;
+   bool force_fallback_adapter_ = false;
++  // Proteus: see patch 0045. Whether the adapter given is the system's own
++  // software one, for a profile that names a card on a machine without one.
++  bool proteus_software_adapter_ = false;
+   bool webgpu_on_vk_gl_interop_ = false;
+   bool force_webgpu_compat_ = false;
+   std::vector<std::string> require_enabled_toggles_;
+@@ -1229,9 +1233,19 @@ ContextResult WebGPUDecoderImpl::Initialize(
+   // overrides the OpenGLES backend and gives SwiftShader/Vk with Compat
+   // validation. Fix this is dawn, and then remove the "!= OpenGLES" clause
+   // below.
++  // Proteus: see patch 0045.
++#if BUILDFLAG(IS_WIN)
++  proteus_software_adapter_ =
++      kGpuFeatureStatusSoftware ==
++          gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGPU] &&
++      use_webgpu_adapter_ == WebGPUAdapterName::kDefault &&
++      base::proteus::GetConfig().active &&
++      !base::proteus::GetConfig().webgpu_vendor.empty();
++#endif
+   if (kGpuFeatureStatusSoftware ==
+           gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGPU] &&
+-      use_webgpu_adapter_ != WebGPUAdapterName::kOpenGLES) {
++      use_webgpu_adapter_ != WebGPUAdapterName::kOpenGLES &&
++      !proteus_software_adapter_) {
+     force_fallback_adapter_ = true;
+   }
+ 
+@@ -1785,7 +1799,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     wgpu::AdapterInfo adapter_info = {};
+     adapter.GetInfo(&adapter_info);
+ 
+-    if (use_blocklist() && IsWebGPUAdapterBlocklisted(adapter).blocked) {
++    // Proteus: see patch 0045.
++    if (proteus_software_adapter_) {
++      WebGPUBlocklistOptions software_options;
++      software_options.ignores = WebGPUBlocklistReason::CPUAdapter;
++      if (adapter_info.adapterType != wgpu::AdapterType::CPU ||
++          (use_blocklist() &&
++           IsWebGPUAdapterBlocklisted(adapter, software_options).blocked)) {
++        return false;
++      }
++    } else if (use_blocklist() &&
++               IsWebGPUAdapterBlocklisted(adapter).blocked) {
+       return false;
+     }
+ 
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+index 6837885417..b519deee1f 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -14,6 +14,22 @@
+ 
+ namespace blink {
+ 
++// Proteus: see patch 0045. The subgroup size a card of the profile's vendor
++// states; |real| where the profile names none of these.
++static uint32_t ProteusSubgroupSize(uint32_t real, bool largest) {
++  const std::string& vendor = base::proteus::GetConfig().webgpu_vendor;
++  if (vendor == "nvidia") {
++    return 32;
++  }
++  if (vendor == "amd") {
++    return 64;
++  }
++  if (vendor == "intel") {
++    return largest ? 32 : 8;
++  }
++  return real;
++}
++
+ // Proteus: |real| unless the profile overrides this field.
+ static String ProteusAdapterField(const String& real,
+                                   const std::string& forced) {
+@@ -38,8 +54,8 @@ GPUAdapterInfo::GPUAdapterInfo(const String& vendor,
+           vendor, base::proteus::GetConfig().webgpu_vendor)),
+       architecture_(ProteusAdapterField(
+           architecture, base::proteus::GetConfig().webgpu_architecture)),
+-      subgroup_min_size_(subgroup_min_size),
+-      subgroup_max_size_(subgroup_max_size),
++      subgroup_min_size_(ProteusSubgroupSize(subgroup_min_size, false)),
++      subgroup_max_size_(ProteusSubgroupSize(subgroup_max_size, true)),
+       // Proteus: see patch 0044.
+       is_fallback_adapter_(
+           is_fallback_adapter &&
+-- 
+2.43.0
+
