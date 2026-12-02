@@ -168,7 +168,8 @@ test('a start contacts nobody on its own', async () => {
     const profile = await new Store(dataDir).createProfile({});
     const args = buildKernelArgs(profile, { userDataDir: '/d', configFile: '/c' }, []);
     assert.ok(args.includes('--disable-background-networking'));
-    assert.ok(args.includes('--enable-unsafe-swiftshader'), 'WebGL is drawn in software on a machine without a card');
+    assert.ok(args.includes('--enable-unsafe-swiftshader'), 'WebGL may be drawn in software where nothing else draws it');
+    assert.ok(!args.some((arg) => arg.startsWith('--use-angle=')), 'and a machine with a card draws with it');
     assert.ok(args.includes('--disable-component-update'));
     assert.equal(args.at(-1), 'about:blank', 'no start page means a blank one, not the new-tab page');
   } finally {

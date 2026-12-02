@@ -14,6 +14,7 @@ import { readKernelVersion } from './kernelVersion.ts';
 
 import { classify, type Collected, identityFromCollected, parseCollected } from './collected.ts';
 import { generateIdentity, hostOs } from './fingerprint.ts';
+import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
 import { OS_FAMILIES, type Profile, type ProfileInput, ValidationError, validateProfile } from './profile.ts';
 
@@ -54,6 +55,11 @@ export interface Settings {
    * (autostart.ts). Off unless the user turns it on.
    */
   startWithMachine: boolean;
+  /**
+   * What profiles draw with (graphics.ts): "auto" finds out whether this machine has a
+   * graphics card, "software" says it has none, "card" that it has one.
+   */
+  graphics: GraphicsSetting;
 }
 
 /** The lookup setting of versions that asked a single service. */
@@ -66,6 +72,7 @@ const DEFAULT_SETTINGS: Settings = {
   exitCacheMinutes: 30,
   autoUpdateCheck: true,
   startWithMachine: false,
+  graphics: 'auto',
 };
 
 /** A fingerprint read from a real device (see collected.ts), as kept on disk. */
@@ -201,6 +208,10 @@ export class Store {
     if (patch.autoUpdateCheck !== undefined) {
       if (typeof patch.autoUpdateCheck !== 'boolean') throw new ValidationError('autoUpdateCheck must be true or false');
       next.autoUpdateCheck = patch.autoUpdateCheck;
+    }
+    if (patch.graphics !== undefined) {
+      if (!GRAPHICS_SETTINGS.includes(patch.graphics)) throw new ValidationError('graphics must be "auto", "card" or "software"');
+      next.graphics = patch.graphics;
     }
     if (patch.startWithMachine !== undefined) {
       if (typeof patch.startWithMachine !== 'boolean') throw new ValidationError('startWithMachine must be true or false');

@@ -74,6 +74,10 @@ case "$(decode "$(field "$GPLAIN" webgpu)")" in
       'intel|gen-12lp|'*) echo "ok   WebGPU vendor and architecture come from the profile" ;;
       *) echo "FAIL WebGPU adapter info ($(decode "$(field "$GPROF" webgpu)"))"; FAIL=1 ;;
     esac
+    # Patch 0044: the software adapter this machine has says what it is, and the
+    # adapter of a profile that names a card does not.
+    check "control: this machine's adapter is a software one" "$(field "$GPLAIN" webgpuFallback)" "true"
+    check "a profile's adapter does not call itself a fallback" "$(field "$GPROF" webgpuFallback)" "false"
     ;;
   *) echo "SKIP WebGPU adapter info: no adapter available on this machine ($(decode "$(field "$GPLAIN" webgpu)"))" ;;
 esac

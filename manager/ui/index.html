@@ -294,6 +294,17 @@
       <label class="check"><input name="autoUpdateCheck" type="checkbox">Ask GitHub at each start, and once a day, whether there is a newer
         version (one small request; nothing is downloaded until you say so)</label>
       <label class="check"><input name="startWithMachine" type="checkbox">Start Proteus when you sign in to this computer</label>
+      <h2 style="margin-top:20px">Graphics</h2>
+      <p class="hint">A profile claims a graphics card. On a server or a virtual machine without one, Proteus draws in software
+        so that pages still find WebGL, named after the profile's card. Leave this on "Find out" unless it guesses wrong.</p>
+      <div class="fields">
+        <label>This machine
+          <select name="graphics">
+            <option value="auto">Find out by itself</option>
+            <option value="card">Has a graphics card</option>
+            <option value="software">Has none: draw in software</option>
+          </select></label>
+      </div>
       <h2 style="margin-top:20px">Proxies</h2>
       <p class="hint">Before a profile with a proxy starts, Proteus asks through that proxy where it comes out, and matches the
         browser's time zone, location and WebRTC address to it.</p>
@@ -918,6 +929,7 @@ async function loadSettings() {
   form.exitCacheMinutes.value = settings.exitCacheMinutes;
   form.autoUpdateCheck.checked = settings.autoUpdateCheck;
   form.startWithMachine.checked = settings.startWithMachine;
+  form.graphics.value = settings.graphics || 'auto';
   const state = $('kernel-state');
   state.textContent = settings.kernelPath ? `version ${settings.kernelVersion}` : 'not set — see Settings';
   state.classList.toggle('warn', !settings.kernelPath);
@@ -935,6 +947,7 @@ $('settings').addEventListener('submit', async (event) => {
       exitCacheMinutes: Number(f.exitCacheMinutes.value) || 0,
       autoUpdateCheck: f.autoUpdateCheck.checked,
       startWithMachine: f.startWithMachine.checked,
+      graphics: f.graphics.value,
     });
     toast('Settings saved.');
     await loadSettings();

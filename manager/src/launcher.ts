@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { evaluateApart } from './browserControl.ts';
 import { coveredLensVideo } from './coveredLens.ts';
 import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
+import { thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
 import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength } from './kernelConfig.ts';
 import { alignToKernel } from './kernelVersion.ts';
@@ -215,6 +216,9 @@ export class Launcher {
     this.readLists = readLists;
     this.exits = new ExitMemory(join(store.dataDir, 'exits.json'));
   }
+
+  /** Whether this machine has no graphics card a browser can draw with; asked once (graphics.ts). */
+  withoutCard: () => Promise<boolean> = thisMachineWithoutCard;
 
   /**
    * How long a kernel is given to say it took a new place. It looks for one every
@@ -473,7 +477,10 @@ export class Launcher {
       await relay?.close();
       throw error;
     }
-    const args = buildKernelArgs(profile, { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile }, settings.extraArgs);
+    // A machine without a graphics card draws in software, in the way a page can tell least.
+    const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
+    const args = buildKernelArgs(profile,
+        { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile, softwareGraphics }, settings.extraArgs);
     const child = this.spawnKernel(settings.kernelPath, args);
 
     const spawned = new Promise<void>((resolve, reject) => {

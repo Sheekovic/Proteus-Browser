@@ -82,13 +82,22 @@ Worth knowing before relying on it:
   shader that uses more uniforms, varyings or samplers than it has. A limit the
   profile claims above the machine's own is the machine's when tried, and the memory
   a profile claims is a number: a page that allocates gets what the machine has.
-- **On a machine without a graphics card, WebGL is drawn in software.** A server, a
+- **On a machine without a graphics card, a profile draws in software.** A server, a
   virtual machine or a remote desktop with only the basic display adapter has no
-  card a browser can use. A profile there still names its claimed card and draws,
-  with the processor (Chrome's own software renderer; without it a page found no
-  WebGL at all). Two things can tell: drawing is much slower than the claimed card's,
-  and the limits are the software renderer's when tried (a texture of 8192 at most,
-  where a claimed card says 16384), as in the entry above.
+  card a browser can use, and Chrome then draws nothing in 3D by itself: a page found
+  no WebGL at all on a profile that claims a card. Proteus sees such a machine by its
+  display adapters (the setting *Graphics* says so by hand) and draws in software. On
+  Windows that is Direct3D's own software device, the same Direct3D a card's driver
+  sits under: read back with the card turned off, a profile agreed with itself on the
+  card in everything of WebGL a page reads, the renderer's name, the extensions, 23
+  limits, the shader precision, a texture of the largest size, and a context asked
+  for without a major performance caveat among them. On Linux it is Chrome's software
+  renderer, whose list of extensions is shorter and whose largest texture is 8192.
+  What still tells, on either: drawing is much slower than the claimed card's;
+  `navigator.gpu.requestAdapter()` gives nothing, as it does on a real machine whose
+  card Chrome does not trust (the software adapter that could be given instead has
+  features no desktop card has, which says more); and video is decoded by the
+  processor, so VP9 and AV1 are not called power-efficient and HEVC is not played.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

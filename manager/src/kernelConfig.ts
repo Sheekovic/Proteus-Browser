@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 
 import { androidAnswers, buildFontSubstitutes } from './fontSubstitutes.ts';
+import { graphicsArgs } from './graphics.ts';
 import { cameraSource, type Profile } from './profile.ts';
 import { claimOf, shapeSwitches } from './transportClaim.ts';
 import type { Voice } from './profile.ts';
@@ -204,6 +205,8 @@ export interface LaunchPaths {
    * first page with it, so the kernel is then started without that one sandbox.
    */
   networkSandbox?: boolean;
+  /** Whether this machine is taken to have no graphics card a browser can draw with (graphics.ts). */
+  softwareGraphics?: boolean;
 }
 
 /**
@@ -235,14 +238,6 @@ const QUIET_DISABLED_FEATURES = [
  */
 export const DO_NOT_DE_ELEVATE = '--do-not-de-elevate';
 
-/**
- * Lets WebGL be drawn in software where the machine has no graphics card a browser
- * can use: a server, a virtual machine, a remote desktop with only the basic display
- * adapter. Chrome no longer does that by itself, so a page there found no WebGL at
- * all, on a profile that claims a card. Where there is a card it is used as before.
- */
-export const SOFTWARE_GRAPHICS = '--enable-unsafe-swiftshader';
-
 /** Command-line arguments for launching the kernel with `profile`. */
 export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs: readonly string[]): string[] {
   const args = [
@@ -254,7 +249,8 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     '--no-first-run',
     '--no-default-browser-check',
     DO_NOT_DE_ELEVATE,
-    SOFTWARE_GRAPHICS,
+    // What the browser draws with where the machine has no graphics card (graphics.ts).
+    ...graphicsArgs(paths.softwareGraphics === true),
     // The window must fit the screen the profile claims to have.
     // A phone's page area is emulated inside the window, which only has to be roomy
     // enough to show it under the browser's own toolbar.

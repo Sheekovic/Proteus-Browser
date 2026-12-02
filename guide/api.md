@@ -191,6 +191,10 @@ What does not move: the language the browser's own texts and `Intl` formats defa
 to (`--lang`, set at the start, as a real Chrome's is until it is restarted), and
 connections that were already open, which stay on the address they were made from.
 
+**A machine without a graphics card.** The setting `graphics` is `"auto"` (find out
+from the machine's display adapters), `"software"` (it has none) or `"card"`. See
+[Limitations](limitations.md) for what a page reads there.
+
 **Lists a profile carries.** Fonts, voices and media devices are part of a profile
 from the moment it is made. Its languages are not, unless given: the first time such a
 profile runs, the manager asks its browser which languages (and, for profiles saved
