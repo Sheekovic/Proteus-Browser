@@ -1,0 +1,29 @@
+From ae3cff08f519a505be533e3b5b004b345afd9c8c Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 2 Dec 2026 00:39:43 +0000
+Subject: [PATCH 35/35] proteus: A machine without a graphics card: software
+ Direct3D and the adapter of the card (0044)
+
+---
+ .../blink/renderer/modules/webgpu/gpu_adapter_info.cc        | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+index 68f601f3ab..6837885417 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -40,7 +40,10 @@ GPUAdapterInfo::GPUAdapterInfo(const String& vendor,
+           architecture, base::proteus::GetConfig().webgpu_architecture)),
+       subgroup_min_size_(subgroup_min_size),
+       subgroup_max_size_(subgroup_max_size),
+-      is_fallback_adapter_(is_fallback_adapter),
++      // Proteus: see patch 0044.
++      is_fallback_adapter_(
++          is_fallback_adapter &&
++          base::proteus::GetConfig().webgpu_vendor.empty()),
+       device_(device),
+       description_(description),
+       driver_(driver),
+-- 
+2.43.0
+
