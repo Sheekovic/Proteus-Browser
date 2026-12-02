@@ -78,6 +78,10 @@ case "$(decode "$(field "$GPLAIN" webgpu)")" in
     # adapter of a profile that names a card does not.
     check "control: this machine's adapter is a software one" "$(field "$GPLAIN" webgpuFallback)" "true"
     check "a profile's adapter does not call itself a fallback" "$(field "$GPROF" webgpuFallback)" "false"
+    # Patch 0045: a software adapter's subgroups are small ones; a profile that names
+    # a card states the sizes of that vendor's cards.
+    differ "control: this machine's adapter states its own subgroup sizes" "$(field "$GPLAIN" webgpuSubgroups)" "8-32"
+    check "a profile's adapter states its vendor's subgroup sizes" "$(field "$GPROF" webgpuSubgroups)" "8-32"
     ;;
   *) echo "SKIP WebGPU adapter info: no adapter available on this machine ($(decode "$(field "$GPLAIN" webgpu)"))" ;;
 esac

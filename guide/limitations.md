@@ -91,13 +91,18 @@ Worth knowing before relying on it:
   sits under: read back with the card turned off, a profile agreed with itself on the
   card in everything of WebGL a page reads, the renderer's name, the extensions, 23
   limits, the shader precision, a texture of the largest size, and a context asked
-  for without a major performance caveat among them. On Linux it is Chrome's software
-  renderer, whose list of extensions is shorter and whose largest texture is 8192.
-  What still tells, on either: drawing is much slower than the claimed card's;
-  `navigator.gpu.requestAdapter()` gives nothing, as it does on a real machine whose
-  card Chrome does not trust (the software adapter that could be given instead has
-  features no desktop card has, which says more); and video is decoded by the
-  processor, so VP9 and AV1 are not called power-efficient and HEVC is not played.
+  for without a major performance caveat among them. WebGPU has an adapter there too,
+  Windows' own software device under Direct3D 12: its features, its limits, its
+  shader-language features, a triangle drawn to a canvas and a compute pass read the
+  same as with the card. A shader that asks for the size of its subgroups still gets
+  the software device's 4, where the adapter states the claimed vendor's. On Linux
+  it is Chrome's software renderer, whose list of extensions is shorter and whose
+  largest texture is 8192, and `navigator.gpu.requestAdapter()` gives nothing, as it
+  does on a real machine whose card Chrome does not trust (the software adapter that
+  could be given there has features no desktop card has, which says more). What
+  still tells, on either: drawing is much slower than the claimed card's, and video
+  is decoded by the processor, so VP9 and AV1 are not called power-efficient and
+  HEVC is not played.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

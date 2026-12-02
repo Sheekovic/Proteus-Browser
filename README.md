@@ -172,7 +172,7 @@ it back — still pass. Reading the same thing twice gives the same answer.
 
 **Itself**
 - Runs on a server too: where the machine has no graphics card it draws in software,
-  so pages still find the WebGL of the card a profile claims.
+  so pages still find the WebGL, and on Windows the WebGPU, of the card a profile claims.
 - A light interface in a window of its own, drawn by the kernel, so nothing heavier
   than a web page is running.
 - Starts with the computer if you tick it in the settings. Off until you do.
@@ -411,7 +411,7 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **A window's frame is this machine's** | The thickness of the bars around the page is not imitated for a Mac or a Linux desktop. |
 | **A phone's screen colours** | Follow the claimed system for computers and iPhones; an Android profile gets what the monitor has. |
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
-| **A machine without a graphics card** | A server or virtual machine draws in software: WebGL reads as on the claimed card (on Windows in everything a page reads), but it is slow, there is no WebGPU adapter, and video is decoded by the processor. |
+| **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card, but drawing is slow and video is decoded by the processor; on Linux there is no WebGPU adapter. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
 | **Cameras** | Every camera a profile lists shows the same picture, in the same list of sizes. |

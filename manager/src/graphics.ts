@@ -14,7 +14,8 @@
 //    driver sits under, so what a page reads of WebGL (the extensions, the limits,
 //    the shader precision, a context asked for "without a major performance caveat")
 //    is what it reads on a machine with a card; with Chrome's software renderer the
-//    list of extensions is shorter and the largest texture half the size.
+//    list of extensions is shorter and the largest texture half the size. The kernel
+//    then gives WebGPU the matching software device of Direct3D 12 (patch 0045).
 // Drawing is slower than a card's either way: that cannot be hidden.
 
 import { execFile } from 'node:child_process';

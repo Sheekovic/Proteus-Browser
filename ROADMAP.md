@@ -17,6 +17,7 @@ from tests.
 - [x] A start that does not wait for an exit already seen twice
 - [x] A proxy that changes its exit moves the running profile: time zone, languages, position and WebRTC address become the new exit's in the open pages, their workers and every later process, without a restart (edit 0043, `place.json`); a proxy check moves it at once
 - [x] A machine without a graphics card (a server, a virtual machine, a remote desktop): pages found no WebGL at all. Seen by its display adapters and drawn in software, on Windows with Direct3D's own software device, where WebGL reads as it does on a card; the WebGPU adapter of a profile that names a card does not call itself a fallback (edit 0044)
+- [x] WebGPU on a Windows machine without a graphics card: a page asking for an adapter got none. A profile that names a card is given Windows' own software device under Direct3D 12, whose features and limits read as a card's; the subgroup sizes an adapter states are the claimed vendor's, on any machine (edit 0045)
 
 ## 2. Managing many profiles
 
