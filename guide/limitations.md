@@ -82,6 +82,13 @@ Worth knowing before relying on it:
   shader that uses more uniforms, varyings or samplers than it has. A limit the
   profile claims above the machine's own is the machine's when tried, and the memory
   a profile claims is a number: a page that allocates gets what the machine has.
+- **On a machine without a graphics card, WebGL is drawn in software.** A server, a
+  virtual machine or a remote desktop with only the basic display adapter has no
+  card a browser can use. A profile there still names its claimed card and draws,
+  with the processor (Chrome's own software renderer; without it a page found no
+  WebGL at all). Two things can tell: drawing is much slower than the claimed card's,
+  and the limits are the software renderer's when tried (a texture of 8192 at most,
+  where a claimed card says 16384), as in the entry above.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

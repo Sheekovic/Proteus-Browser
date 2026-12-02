@@ -235,6 +235,14 @@ const QUIET_DISABLED_FEATURES = [
  */
 export const DO_NOT_DE_ELEVATE = '--do-not-de-elevate';
 
+/**
+ * Lets WebGL be drawn in software where the machine has no graphics card a browser
+ * can use: a server, a virtual machine, a remote desktop with only the basic display
+ * adapter. Chrome no longer does that by itself, so a page there found no WebGL at
+ * all, on a profile that claims a card. Where there is a card it is used as before.
+ */
+export const SOFTWARE_GRAPHICS = '--enable-unsafe-swiftshader';
+
 /** Command-line arguments for launching the kernel with `profile`. */
 export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs: readonly string[]): string[] {
   const args = [
@@ -246,6 +254,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     '--no-first-run',
     '--no-default-browser-check',
     DO_NOT_DE_ELEVATE,
+    SOFTWARE_GRAPHICS,
     // The window must fit the screen the profile claims to have.
     // A phone's page area is emulated inside the window, which only has to be roomy
     // enough to show it under the browser's own toolbar.

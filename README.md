@@ -409,6 +409,7 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **A window's frame is this machine's** | The thickness of the bars around the page is not imitated for a Mac or a Linux desktop. |
 | **A phone's screen colours** | Follow the claimed system for computers and iPhones; an Android profile gets what the monitor has. |
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
+| **A machine without a graphics card** | WebGL is drawn in software there: the claimed card is named and draws, but slowly, and with the software renderer's limits when tried. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
 | **Cameras** | Every camera a profile lists shows the same picture, in the same list of sizes. |
