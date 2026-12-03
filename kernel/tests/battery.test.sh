@@ -11,6 +11,11 @@ echo "{\"seed\": \"1\", \"battery\": {\"charging\": false, \"level\": 0.5, \"dra
 echo '{"seed": "1", "battery": {"charging": true, "level": 0.42}}' > "$WORK/bat-charging.json"
 echo '{"seed": "1", "battery": {"level": 7}, "connection": {"type": "carrier pigeon"}}' > "$WORK/bat-bad.json"
 
+# Patch 0049: the line of the profile instead of what is measured.
+echo '{"seed": "1", "connection": {"rtt": 150, "downlinkKbps": 12000}}' > "$WORK/line.json"
+echo '{"seed": "1", "connection": {"type": "wifi", "rtt": 100, "downlinkKbps": 4000}}' > "$WORK/line-phone.json"
+echo '{"seed": "1", "connection": {"rtt": 900, "downlinkKbps": 400}}' > "$WORK/line-slow.json"
+
 VT_FLAGS=""   # The battery state arrives from the browser process in real time.
 
 PLAIN=$(run battery.html)
@@ -55,3 +60,17 @@ check  "and cannot say when it will be full"                  "$(field "$CHARGIN
 
 check  "impossible values are ignored: level"                 "$(field "$BAD" level)" "$(field "$PLAIN" level)"
 check  "impossible values are ignored: type"                  "$(field "$BAD" type)" "absent"
+
+LINE=$(run battery.html --proteus-config="$WORK/line.json")
+LINEPHONE=$(run battery.html --proteus-config="$WORK/line-phone.json")
+LINESLOW=$(run battery.html --proteus-config="$WORK/line-slow.json")
+echo "line:     $LINE"
+echo "phone:    $LINEPHONE"
+check  "a profile that states its line: the kind Chrome calls it"  "$(field "$LINE" effectiveType)" "4g"
+check  "its round trip, rounded as Chrome rounds"                 "$(field "$LINE" rtt)" "150"
+check  "its speed, at most the ten megabits a page is told"       "$(field "$LINE" downlink)" "10"
+check  "a computer still does not name its connection"            "$(field "$LINE" type)" "absent"
+check  "a phone: its line and its kind of connection together"    "$(field "$LINEPHONE" rtt)/$(field "$LINEPHONE" type)" "100/wifi"
+case "$(field "$LINEPHONE" downlink)" in 3.[6-9]*|4|4.[0-4]*) SPEED=near ;; *) SPEED="$(field "$LINEPHONE" downlink)" ;; esac
+check  "a phone: a speed below ten megabits is told, blurred"     "$SPEED" "near"
+check  "a line Chrome would not call 4g is not taken"             "$(field "$LINESLOW" rtt)" "$(field "$PLAIN" rtt)"

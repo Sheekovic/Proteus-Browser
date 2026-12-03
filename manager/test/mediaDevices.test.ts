@@ -103,11 +103,15 @@ test('the battery and connection fit the device, and are never this machine\'s',
 
     const desktop = buildKernelConfig(await store.createProfile({ os: 'windows' }), start);
     assert.deepEqual(desktop.battery, { charging: true, level: 1 }, 'a computer: on its charger and full');
-    assert.ok(!('connection' in desktop), 'desktop Chrome does not say what kind of connection it has');
+    const line = desktop.connection as Record<string, any>;
+    assert.ok(!('type' in line), 'desktop Chrome does not say what kind of connection it has');
+    assert.ok([50, 100, 150].includes(line.rtt) && line.downlinkKbps >= 3000 && line.downlinkKbps <= 12_000, 'a line Chrome calls 4g, not what a proxy measures');
 
     const phone = await store.createProfile({ os: 'android' });
     const first = buildKernelConfig(phone, start + hour) as Record<string, any>;
-    assert.deepEqual(first.connection, { type: 'wifi' });
+    assert.equal(first.connection.type, 'wifi');
+    assert.ok([50, 100, 150].includes(first.connection.rtt));
+    assert.deepEqual(buildKernelConfig(phone, start + 9 * hour).connection, first.connection, 'the same line at every start');
     assert.equal(first.battery.charging, false);
     assert.ok(first.battery.level >= 0.7 && first.battery.level <= 1);
     assert.ok(first.battery.drainPerHour >= 0.04 && first.battery.drainPerHour <= 0.09);

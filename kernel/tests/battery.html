@@ -17,7 +17,7 @@ function finish(fields) {
     fields.push('type=' + ('type' in connection ? connection.type : 'absent'));
     fields.push('downlinkMax=' + ('downlinkMax' in connection ? connection.downlinkMax : 'absent'));
     fields.push('typechange=' + ('ontypechange' in connection));
-    fields.push('effectiveType=' + connection.effectiveType);
+    fields.push('effectiveType=' + connection.effectiveType, 'rtt=' + connection.rtt, 'downlink=' + connection.downlink);
   }
   if (!navigator.getBattery) {
     finish([...fields, 'battery=absent']);

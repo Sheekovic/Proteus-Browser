@@ -141,7 +141,7 @@ test('the kernel config carries every setting the kernel patches read', async ()
   });
   const config = buildKernelConfig(profile);
   assert.deepEqual(Object.keys(config).sort(), [
-    'audioNoise', 'battery', 'canvasNoise', 'deviceMemory', 'fontAliases', 'fonts', 'hardwareConcurrency', 'languages',
+    'audioNoise', 'battery', 'canvasNoise', 'connection', 'deviceMemory', 'fontAliases', 'fonts', 'hardwareConcurrency', 'languages',
     'mediaDevices', 'platform',
     'screen', 'seed', 'timezone', 'uaData', 'userAgent', 'voices', 'webRtcPolicy', 'webglCaps', 'webglRenderer',
     'webglVendor', 'webgpu',

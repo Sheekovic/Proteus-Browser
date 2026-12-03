@@ -115,6 +115,11 @@ Worth knowing before relying on it:
   browser a page is told there is none, which a real Chrome never says. And the
   kernel is not a build signed by Google, so a service that asks the module for a
   verified browser may refuse to play even though the key system is there.
+- **A proxy's detour can be timed.** What Chrome says of the connection's speed
+  (`navigator.connection`, and the headers of the same) is the profile's own line
+  and no longer what is measured through the proxy (edit 0049). But a page can time
+  its own requests, and those take as long as the proxy makes them: a slow proxy
+  is a slow connection to any site, whatever the browser says of itself.
 - **A profile is as new as its kernel.** A Chrome profile claims the kernel's
   version, so what a newer Chrome adds is missing until the kernel follows. Read
   against Google Chrome on the same machine with

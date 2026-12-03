@@ -92,6 +92,19 @@ function batteryOf(profile: Profile, now: number): Record<string, unknown> {
 }
 
 /**
+ * The line a page is told the device is on (kernel patch 0049), instead of what the
+ * browser measures: through a proxy that is the proxy's detour, slow and moving. A
+ * round trip of 50, 100 or 150 milliseconds and, for three profiles in four, more
+ * than the ten megabits a page is ever told; the same for a profile at every start.
+ */
+function lineOf(profile: Profile): { rtt: number; downlinkKbps: number } {
+  const rtt = [50, 50, 100, 100, 100, 150][Math.floor(fraction(profile, 'line rtt') * 6)];
+  const speed = fraction(profile, 'line speed');
+  const downlinkKbps = speed < 0.75 ? 12_000 : 3000 + Math.round(fraction(profile, 'line slower') * 120) * 50;
+  return { rtt, downlinkKbps };
+}
+
+/**
  * The JSON document the kernel's config loader (base/proteus/proteus_config.cc) parses.
  * `now` is the moment of the launch, in milliseconds; `fontDir` the folder of the fonts
  * that come with Proteus, when it is there (bundled.ts).
@@ -153,7 +166,8 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   // Chrome on a phone also says which kind of connection it is on; on Wi-Fi it
   // gives no upper speed. Desktop Chrome has neither value, and Safari (below) has
   // no navigator.connection or navigator.getBattery at all.
-  if (profile.os === 'android') config.connection = { type: 'wifi' };
+  // How fast the connection is comes from the profile on both (lineOf).
+  if (profile.os !== 'ios') config.connection = { ...(profile.os === 'android' ? { type: 'wifi' } : {}), ...lineOf(profile) };
   // What desktop Chrome has and the profile's browser does not (surface.ts). A kernel
   // from before patch 0029 knows only interface names and leaves the rest.
   const hidden = hiddenFor(profile.os);

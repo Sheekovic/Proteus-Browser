@@ -64,6 +64,7 @@ from tests.
 - [x] WebGL 2 for the half of the cards that state 23 uniform buffer bindings (edit 0047), and a context that cannot be made names the profile's card and not the machine's
 - [x] The Widevine key system, with the module of a Chrome or Edge installed on the machine (edit 0046) — on Windows; a service that asks for a verified browser is not answered by that
 - [x] VP9, AV1 and H.264 called power-efficient on a profile that names a card, whatever decodes them (edit 0048)
+- [x] How fast the connection is (`navigator.connection`'s `effectiveType`, `rtt`, `downlink`, and the request headers of the same) from the profile and not from what is measured through the proxy, where a profile read "3g" beside Chrome's "4g" (edit 0049)
 - [ ] Chrome's built-in AI answering as Chrome's does, and the names of the Chrome after the kernel's *(the second needs the next kernel)*
 - [ ] The TLS handshake of a non-Chrome identity *(large: another network stack's fingerprint)*
 - [ ] A Firefox kernel *(large: a second engine)*
