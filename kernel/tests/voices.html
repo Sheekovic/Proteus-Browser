@@ -45,8 +45,19 @@ async function gpu() {
   }
 }
 
+// Whether video the processor decodes is called power-efficient (patch 0048).
+async function video() {
+  try {
+    const answer = await within(navigator.mediaCapabilities.decodingInfo({ type: 'file', video: {
+      contentType: 'video/webm; codecs="vp09.00.40.08"', width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }), 2500, 'timeout');
+    return answer === 'timeout' ? answer : answer.supported + '/' + answer.powerEfficient;
+  } catch (e) {
+    return 'error:' + e.name;
+  }
+}
+
 (async () => {
-  const [list, adapter] = await Promise.all([voices(), gpu()]);
+  const [list, adapter, vp9] = await Promise.all([voices(), gpu(), video()]);
   document.body.innerText = 'RESULT ' + [
     'voices=' + list.length,
     'voiceNames=' + enc(list.slice(0, 6).map(v => v.name + (v.localService ? '' : '*')).join('|') || 'none'),
@@ -59,6 +70,7 @@ async function gpu() {
     'webgpu=' + enc(adapter),
     'webgpuFallback=' + (window.adapterFallback ?? 'none'),
     'webgpuSubgroups=' + (window.adapterSubgroups ?? 'none'),
+    'vp9=' + vp9,
   ].join(' ');
 })();
 </script>

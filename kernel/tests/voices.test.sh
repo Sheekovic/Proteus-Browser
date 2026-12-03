@@ -58,6 +58,11 @@ check  "no address written: the first shape, with the language and the name with
        "$(decode "$(field "$SHAPED" voiceDetail)")" \
        "Bad News~en-US~true~true~com.example.compact.en-US.BadNews|Wobble~en-US~true~false~com.example.voice.Deranged|Albert~en-GB~true~false~com.example.voice.Albert|Odd~fr-FR~true~false~Odd"
 
+# Patch 0048: the processor decodes video here, and a browser says so; a profile that
+# names a card says what that card would.
+check "control: this machine does not decode VP9 power-efficiently" "$(field "$PLAIN" vp9)" "true/false"
+check "a profile that names a card decodes VP9 power-efficiently" "$(field "$PROF" vp9)" "true/true"
+
 # WebGPU needs a GPU adapter. The build server has no GPU, so try a software one;
 # if the unmodified browser cannot get an adapter either, this part cannot be
 # checked here and is reported as skipped rather than passed.

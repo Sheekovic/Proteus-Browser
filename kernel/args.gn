@@ -18,3 +18,8 @@ treat_warnings_as_errors = false
 # Media codecs so the browser plays the same content a retail browser does.
 proprietary_codecs = true
 ffmpeg_branding = "Chrome"
+
+# The Widevine key system, as Google Chrome has it. The module itself is Google's and
+# is not built or shipped here: it is looked for beside the browser (patch 0046).
+enable_widevine = true
+ignore_missing_widevine_signing_cert = true

@@ -21,6 +21,7 @@ import type { Store } from './store.ts';
 import { startRecorder, TransportError } from './transport.ts';
 import { reportTransport, type TransportReport } from './transportClaim.ts';
 import { allowSandboxToReadKernel } from './winSandbox.ts';
+import { widevineFor } from './widevine.ts';
 
 export class LaunchError extends Error {}
 
@@ -208,7 +209,11 @@ export class Launcher {
   fontDir?: string;
 
   constructor(store: Store, spawnKernel: SpawnKernel = spawnRealKernel,
-              prepareKernel: PrepareKernel = (kernelPath) => allowSandboxToReadKernel(kernelPath),
+              prepareKernel: PrepareKernel = async (kernelPath) => {
+                // The Widevine module first (widevine.ts), so that the sandbox is let into it as well.
+                await widevineFor(kernelPath);
+                return allowSandboxToReadKernel(kernelPath);
+              },
               readLists: ReadLists = readRealLists) {
     this.store = store;
     this.spawnKernel = spawnKernel;

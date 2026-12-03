@@ -93,8 +93,11 @@ window.readMachine = async () => {
   const safe = async (name, run) => { try { out[name] = await run(); } catch (error) { out[name] = 'threw ' + error.name + ': ' + error.message; } };
   for (const kind of ['webgl', 'webgl2']) {
     await safe(kind, () => {
-      const gl = document.createElement('canvas').getContext(kind);
-      if (!gl) return 'none';
+      // A context that cannot be made says why in an event.
+      const canvas = document.createElement('canvas'); let why = '';
+      canvas.addEventListener('webglcontextcreationerror', (event) => { why = event.statusMessage; });
+      const gl = canvas.getContext(kind);
+      if (!gl) return 'none: ' + why;
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       const names = ['MAX_TEXTURE_SIZE', 'MAX_RENDERBUFFER_SIZE', 'MAX_CUBE_MAP_TEXTURE_SIZE', 'MAX_VERTEX_ATTRIBS', 'MAX_VERTEX_UNIFORM_VECTORS',
         'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_IMAGE_UNITS', 'MAX_VERTEX_TEXTURE_IMAGE_UNITS',

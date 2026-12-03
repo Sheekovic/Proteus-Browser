@@ -27,6 +27,10 @@ GPU_FLAGS="--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-bloc
 PLAIN=$(run glcaps.html)
 BARE=$(run glcaps.html --proteus-config="$WORK/bare.json")
 CAPS=$(run glcaps.html --proteus-config="$WORK/caps.json")
+# Patch 0047: half the cards that were read state 23 uniform buffer bindings (35375),
+# one fewer than WebGL 2 asks of a browser.
+echo '{"seed": "1", "webglCaps": {"2": {"p": {"35375": 23}}}}' > "$WORK/bindings.json"
+BINDINGS=$(run glcaps.html --proteus-config="$WORK/bindings.json")
 GPU_FLAGS="--disable-gpu"
 show "plain" "$PLAIN"
 show "profile" "$CAPS"
@@ -40,6 +44,8 @@ check  "a profile without capabilities changes nothing"   "$BARE" "$PLAIN"
 differ "control: the real texture limit is another one"    "$(field "$PLAIN" gl1Max)" "number:4096"
 check  "control: the real GPU offers 32-bit indices"       "$(field "$PLAIN" gl1_OES_element_index_uint)" "true/true"
 check  "control: the real GPU offers anisotropic filtering" "$(field "$PLAIN" gl1_EXT_texture_filter_anisotropic)" "true/true"
+
+check  "a card with 23 uniform buffer bindings has WebGL 2" "$(field "$BINDINGS" gl1)/$(field "$BINDINGS" gl2)" "ok/ok"
 
 check  "WebGL 1: texture limit"                    "$(field "$CAPS" gl1Max)" "number:4096"
 check  "WebGL 1: viewport limit keeps its type"    "$(field "$CAPS" gl1Dims)" "Int32Array:4096/2048"
