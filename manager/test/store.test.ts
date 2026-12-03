@@ -63,7 +63,7 @@ test('WebGPU info and voices agree with the rest of the identity', () => {
     generateIdentity(os, '158.0.8127.37').voices.map((v) => v.name);
   assert.ok(names('windows').includes('Microsoft David - English (United States)'));
   assert.ok(names('macos').includes('Samantha') && !names('macos').some((n) => n.startsWith('Microsoft')));
-  assert.ok(names('linux').every((n) => n.startsWith('Google ')), 'Linux has only Chrome\'s network voices');
+  assert.ok(names('linux').every((n) => /^Google[  ]/.test(n)), 'Linux has only Chrome\'s network voices');
   for (const os of ['windows', 'linux', 'macos'] as const) {
     const voices = generateIdentity(os, '158.0.8127.37').voices;
     assert.ok(voices.filter((v) => v.default).length <= 1, 'at most one default voice');

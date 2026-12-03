@@ -1,0 +1,382 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What this browser is — Proteus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<body>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 44rem; padding: 0 1rem; color: #1c1c1c; background: #fafafa; }
+  button { font: inherit; padding: .6rem 1.2rem; border: 0; border-radius: .4rem; background: #2457d6; color: #fff; cursor: pointer; }
+  button[disabled] { background: #9aa; cursor: default; }
+  #state { margin: 1rem 0; min-height: 1.5rem; }
+  img { display: none; }
+  @media (prefers-color-scheme: dark) { body { color: #eee; background: #181818; } }
+</style>
+<h1>What this browser is</h1>
+<p>Reads what a page can find out about this browser and this machine: the names it offers,
+what it plays, what it draws with and how fast. Nothing is sent anywhere: the reading
+is saved as a file on this computer, for you to pass on. It takes about half a minute;
+leave this tab in front while it runs.</p>
+<p><button id="go">Read this browser</button></p>
+<p id="state"></p>
+<p id="after" hidden><button id="save">Save the reading again</button> <button id="copy">Copy it</button></p>
+<script>
+// What a page can find out about the browser itself, apart from the device a profile
+// claims: which names it offers, what it can play, what it is allowed, what it sends.
+// compare-chrome.mjs reads this in Google Chrome and in a Proteus profile and lists
+// where they differ. Nothing here is about the graphics card, the screen or the fonts:
+// those are the profile's and differ on purpose.
+const servedByTool = location.hostname === '127.0.0.1' && location.protocol === 'http:';
+const own = (object) => { try { return Object.getOwnPropertyNames(object).sort(); } catch { return []; } };
+
+function describe(holder, name) {
+  let d;
+  try { d = Object.getOwnPropertyDescriptor(holder, name); } catch { return '?'; }
+  if (!d) return '?';
+  if (d.get || d.set) return (d.set ? 'A' : 'a');
+  const value = d.value;
+  if (typeof value === 'function') return 'm' + value.length;
+  if (typeof value === 'number') return 'c' + value;
+  if (typeof value === 'string') return 's';
+  if (value === null) return 'n';
+  if (typeof value === 'object') { try { return 'o' + (Object.getPrototypeOf(value)?.constructor?.name ?? ''); } catch { return 'o'; } }
+  return 't' + typeof value;
+}
+
+function readShapes(scope) {
+  const interfaces = {}, globals = {};
+  for (const name of own(scope)) {
+    let value;
+    try { value = scope[name]; } catch { globals[name] = '?'; continue; }
+    const isInterface = typeof value === 'function' && /^[A-Z]/.test(name) && value.prototype !== null && typeof value.prototype === 'object';
+    if (!isInterface) { globals[name] = describe(scope, name); continue; }
+    const members = {}, statics = {};
+    for (const member of own(value.prototype)) if (member !== 'constructor') members[member] = describe(value.prototype, member);
+    for (const member of own(value)) if (!['length', 'name', 'prototype', 'arguments', 'caller'].includes(member)) statics[member] = describe(value, member);
+    let parent = '';
+    try { parent = Object.getPrototypeOf(value.prototype)?.constructor?.name ?? ''; } catch { /* none */ }
+    interfaces[name] = { parent, length: value.length, members, statics };
+  }
+  const inherited = {};
+  try {
+    for (let proto = Object.getPrototypeOf(scope); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+      const holder = proto.constructor?.name ?? '';
+      for (const name of own(proto)) if (name !== 'constructor' && !(name in inherited)) inherited[name] = holder + ':' + describe(proto, name);
+    }
+  } catch { /* as far as it went */ }
+  return { interfaces, globals, inherited };
+}
+
+const VIDEO = ['video/mp4; codecs="avc1.42E01E"', 'video/mp4; codecs="avc1.640028"', 'video/mp4; codecs="hvc1.1.6.L123.B0"', 'video/mp4; codecs="hev1.1.6.L93.B0"',
+  'video/mp4; codecs="av01.0.08M.08"', 'video/mp4; codecs="vp09.00.40.08"', 'video/webm; codecs="vp8"', 'video/webm; codecs="vp9"', 'video/webm; codecs="av01.0.08M.08"',
+  'video/ogg; codecs="theora"', 'video/mp4; codecs="mp4v.20.8"', 'video/mp4; codecs="dvh1.05.06"', 'video/x-matroska; codecs="avc1.42E01E"', 'video/3gpp', 'video/mp2t; codecs="avc1.42E01E"',
+  'application/vnd.apple.mpegurl', 'application/x-mpegURL', 'video/quicktime'];
+const AUDIO = ['audio/mp4; codecs="mp4a.40.2"', 'audio/mp4; codecs="mp4a.40.5"', 'audio/mp4; codecs="ac-3"', 'audio/mp4; codecs="ec-3"', 'audio/mp4; codecs="flac"', 'audio/mp4; codecs="opus"',
+  'audio/mpeg', 'audio/ogg; codecs="vorbis"', 'audio/ogg; codecs="opus"', 'audio/webm; codecs="opus"', 'audio/wav; codecs="1"', 'audio/flac', 'audio/aac', 'audio/x-m4a', 'audio/mp4; codecs="mp4a.40.42"',
+  'audio/mp4; codecs="dtsc"', 'audio/mp4; codecs="iamf.000.000.Opus"'];
+const PERMISSIONS = ['accelerometer', 'ambient-light-sensor', 'background-fetch', 'background-sync', 'bluetooth', 'camera', 'captured-surface-control', 'clipboard-read', 'clipboard-write',
+  'display-capture', 'fullscreen', 'geolocation', 'gyroscope', 'idle-detection', 'keyboard-lock', 'local-fonts', 'local-network-access', 'magnetometer', 'microphone', 'midi', 'nfc', 'notifications',
+  'payment-handler', 'periodic-background-sync', 'persistent-storage', 'pointer-lock', 'push', 'screen-wake-lock', 'speaker-selection', 'storage-access', 'top-level-storage-access',
+  'system-wake-lock', 'window-management', 'web-app-installation', 'web-printing', 'hand-tracking'];
+const KEY_SYSTEMS = ['com.widevine.alpha', 'com.widevine.alpha.experiment', 'org.w3.clearkey', 'com.microsoft.playready', 'com.microsoft.playready.recommendation', 'com.apple.fps.1_0'];
+const MEDIA_QUERIES = ['(hover: hover)', '(any-hover: hover)', '(pointer: fine)', '(any-pointer: fine)', '(any-pointer: coarse)', '(prefers-reduced-motion: reduce)', '(prefers-color-scheme: dark)',
+  '(prefers-contrast: more)', '(forced-colors: active)', '(inverted-colors: inverted)', '(prefers-reduced-transparency: reduce)', '(prefers-reduced-data: reduce)', '(display-mode: browser)',
+  '(display-mode: standalone)', '(scripting: enabled)', '(update: fast)', '(overflow-block: scroll)', '(dynamic-range: high)', '(video-dynamic-range: high)', '(color-gamut: srgb)', '(color-gamut: p3)',
+  '(color-gamut: rec2020)', '(monochrome)', '(orientation: landscape)', '(device-posture: continuous)', '(horizontal-viewport-segments: 1)', '(shape: rect)'];
+
+// What the machine draws with and plays, as a page reads it. In a comparison with Google
+// Chrome this is the profile's device and differs on purpose; between two machines
+// running one profile it is what should not differ.
+const hash = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
+window.readMachine = async () => {
+  const out = {};
+  const safe = async (name, run) => { try { out[name] = await run(); } catch (error) { out[name] = 'threw ' + error.name + ': ' + error.message; } };
+  for (const kind of ['webgl', 'webgl2']) {
+    await safe(kind, () => {
+      const gl = document.createElement('canvas').getContext(kind);
+      if (!gl) return 'none';
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const names = ['MAX_TEXTURE_SIZE', 'MAX_RENDERBUFFER_SIZE', 'MAX_CUBE_MAP_TEXTURE_SIZE', 'MAX_VERTEX_ATTRIBS', 'MAX_VERTEX_UNIFORM_VECTORS',
+        'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_IMAGE_UNITS', 'MAX_VERTEX_TEXTURE_IMAGE_UNITS',
+        'ALIASED_LINE_WIDTH_RANGE', 'ALIASED_POINT_SIZE_RANGE', 'MAX_VIEWPORT_DIMS', 'SAMPLES', 'SUBPIXEL_BITS', 'DEPTH_BITS', 'STENCIL_BITS',
+        'MAX_3D_TEXTURE_SIZE', 'MAX_ARRAY_TEXTURE_LAYERS', 'MAX_DRAW_BUFFERS', 'MAX_SAMPLES', 'MAX_UNIFORM_BUFFER_BINDINGS', 'MAX_COLOR_ATTACHMENTS'];
+      const params = names.map(n => gl[n] === undefined ? '' : n + '=' + [].concat(Array.from(gl.getParameter(gl[n]) ?? []).length ? Array.from(gl.getParameter(gl[n])) : gl.getParameter(gl[n])).join('/')).filter(Boolean);
+      const precision = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(s => [gl.LOW_FLOAT, gl.MEDIUM_FLOAT, gl.HIGH_FLOAT, gl.HIGH_INT].map(p => { const f = gl.getShaderPrecisionFormat(s, p); return f.rangeMin + '.' + f.rangeMax + '.' + f.precision; }).join(' ')).join(' | ');
+      const attrs = gl.getContextAttributes();
+      return { vendor: gl.getParameter(info.UNMASKED_VENDOR_WEBGL), renderer: gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+               version: gl.getParameter(gl.VERSION), glsl: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+               params: params.join(' '), precision, extensions: gl.getSupportedExtensions().join(' '),
+               attributes: Object.keys(attrs).sort().map(k => k + '=' + attrs[k]).join(' ') };
+    });
+  }
+  await safe('webglFailIfCaveat', () => !!document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true }));
+  await safe('bigTexture', () => { const gl = document.createElement('canvas').getContext('webgl'); const size = gl.getParameter(gl.MAX_TEXTURE_SIZE); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return size + ':' + gl.getError(); });
+  await safe('gpuAdapter', async () => { if (!navigator.gpu) return 'no navigator.gpu'; const a = await navigator.gpu.requestAdapter(); if (!a) return 'null'; const i = a.info ?? {}; return [i.vendor, i.architecture, i.device, i.description, 'fallback=' + (a.isFallbackAdapter ?? i.isFallbackAdapter), 'features=' + a.features.size, 'maxTex=' + a.limits.maxTextureDimension2D].join('|'); });
+  await safe('gpuDevice', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter(); if (!a) return 'none'; const d = await a.requestDevice(); return !!d; });
+  await safe('gpuWgsl', () => navigator.gpu ? [...navigator.gpu.wgslLanguageFeatures].sort().join(' ') : 'none');
+  await safe('gpuFeatures', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter(); return a ? [...a.features].sort().join(' ') : 'none'; });
+  await safe('gpuLimits', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter(); if (!a) return 'none'; const out = []; for (const k in a.limits) out.push(k + '=' + a.limits[k]); return out.join(' '); });
+  await safe('gpuNames', () => Object.getOwnPropertyNames(GPUAdapter.prototype).sort().join(' ') + ' / ' + Object.getOwnPropertyNames(GPUDevice.prototype).length + ' / ' + Object.getOwnPropertyNames(window).filter(n => /^GPU/.test(n)).length);
+  await safe('gpuDraw', async () => {
+    const a = navigator.gpu && await navigator.gpu.requestAdapter(); if (!a) return 'none';
+    const d = await a.requestDevice(); const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const ctx = c.getContext('webgpu'); const format = navigator.gpu.getPreferredCanvasFormat(); ctx.configure({ device: d, format, alphaMode: 'opaque' });
+    const m = d.createShaderModule({ code: '@vertex fn v(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { var p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3)); return vec4f(p[i], 0, 1); } @fragment fn f() -> @location(0) vec4f { return vec4f(0.2, 0.6, 1.0, 1.0); }' });
+    const pipe = d.createRenderPipeline({ layout: 'auto', vertex: { module: m, entryPoint: 'v' }, fragment: { module: m, entryPoint: 'f', targets: [{ format }] } });
+    const e = d.createCommandEncoder(); const pass = e.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
+    pass.setPipeline(pipe); pass.draw(3); pass.end(); d.queue.submit([e.finish()]); await d.queue.onSubmittedWorkDone();
+    const two = document.createElement('canvas'); two.width = 64; two.height = 64; const x = two.getContext('2d'); x.drawImage(c, 0, 0);
+    return Array.from(x.getImageData(32, 32, 1, 1).data).join(',');
+  });
+  await safe('gpuCompute', async () => {
+    const a = navigator.gpu && await navigator.gpu.requestAdapter(); if (!a) return 'none';
+    const d = await a.requestDevice();
+    const m = d.createShaderModule({ code: '@group(0) @binding(0) var<storage, read_write> data: array<u32>; @compute @workgroup_size(4) fn c(@builtin(global_invocation_id) id: vec3u) { data[id.x] = data[id.x] * 3u + 1u; }' });
+    const pipe = d.createComputePipeline({ layout: 'auto', compute: { module: m, entryPoint: 'c' } });
+    const buf = d.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    d.queue.writeBuffer(buf, 0, new Uint32Array([1, 2, 3, 4]));
+    const out = d.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const e = d.createCommandEncoder(); const pass = e.beginComputePass(); pass.setPipeline(pipe);
+    pass.setBindGroup(0, d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buf } }] }));
+    pass.dispatchWorkgroups(1); pass.end(); e.copyBufferToBuffer(buf, 0, out, 0, 16); d.queue.submit([e.finish()]);
+    await out.mapAsync(GPUMapMode.READ); return Array.from(new Uint32Array(out.getMappedRange())).join(',');
+  });
+  await safe('gpuInfoAll', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter(); if (!a) return 'none'; const i = a.info; const o = {}; for (const k in i) o[k] = i[k]; return JSON.stringify(o); });
+  await safe('gpuFallbackAsk', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter({ forceFallbackAdapter: true }); return a ? 'given' : 'null'; });
+  await safe('gpuLowPower', async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'low-power' }); return a ? 'given' : 'null'; });
+  await safe('gpuFormat', () => navigator.gpu ? navigator.gpu.getPreferredCanvasFormat() : 'none');
+  await safe('canvas2d', async () => { const c = document.createElement('canvas'); c.width = 240; c.height = 60; const x = c.getContext('2d'); x.fillStyle = '#f60'; x.fillRect(10, 5, 100, 30); x.font = '18px Arial'; x.fillStyle = '#069'; x.fillText('Cwm fjord bank glyphs vext quiz', 4, 40); x.arc(200, 30, 20, 0, 7); x.stroke(); return hash(x.getImageData(0, 0, 240, 60).data); });
+  await safe('canvasWillRead', () => { const x = document.createElement('canvas').getContext('2d'); return JSON.stringify(x.getContextAttributes()); });
+  await safe('offscreenGl', () => typeof OffscreenCanvas === 'undefined' ? 'none' : !!new OffscreenCanvas(8, 8).getContext('webgl'));
+  await safe('workerGl', () => new Promise(ok => { const w = new Worker(URL.createObjectURL(new Blob(['const gl = new OffscreenCanvas(8, 8).getContext("webgl"); const i = gl && gl.getExtension("WEBGL_debug_renderer_info"); postMessage(gl ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : "none")']))); w.onmessage = e => ok(e.data); setTimeout(() => ok('timeout'), 4000); }));
+  await safe('media', () => ['(prefers-reduced-motion: reduce)', '(prefers-color-scheme: dark)', '(forced-colors: active)', '(prefers-contrast: more)', '(prefers-reduced-transparency: reduce)', '(dynamic-range: high)', '(color-gamut: p3)', '(hover: hover)', '(pointer: fine)', '(any-pointer: coarse)', '(update: fast)'].map(q => +matchMedia(q).matches).join(''));
+  await safe('decodeH264', async () => { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/mp4; codecs="avc1.640028"', width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }); return [r.supported, r.smooth, r.powerEfficient].join('/'); });
+  await safe('decodeVp9', async () => { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/webm; codecs="vp09.00.40.08"', width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }); return [r.supported, r.smooth, r.powerEfficient].join('/'); });
+  await safe('decodeAv1', async () => { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/mp4; codecs="av01.0.08M.08"', width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }); return [r.supported, r.smooth, r.powerEfficient].join('/'); });
+  await safe('decodeHevc', async () => { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/mp4; codecs="hvc1.1.6.L123.B0"', width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }); return [r.supported, r.smooth, r.powerEfficient].join('/'); });
+  await safe('encodeH264', async () => { const r = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc', video: { contentType: 'video/mp4; codecs="avc1.42E01E"', width: 1280, height: 720, bitrate: 2000000, framerate: 30 } }); return [r.supported, r.smooth, r.powerEfficient].join('/'); });
+  await safe('videoDecoderHw', async () => typeof VideoDecoder === 'undefined' ? 'none' : (await VideoDecoder.isConfigSupported({ codec: 'avc1.640028', hardwareAcceleration: 'prefer-hardware', codedWidth: 1920, codedHeight: 1080 })).supported);
+  await safe('videoEncoderHw', async () => typeof VideoEncoder === 'undefined' ? 'none' : (await VideoEncoder.isConfigSupported({ codec: 'avc1.42E01E', hardwareAcceleration: 'prefer-hardware', width: 1280, height: 720 })).supported);
+  await safe('hevcPlay', () => document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L123.B0"'));
+  await safe('audioContext', () => { const a = new AudioContext(); const r = [a.sampleRate, a.baseLatency > 0, a.outputLatency >= 0, a.destination.maxChannelCount, a.state].join('/'); a.close(); return r; });
+  await safe('screen', () => [screen.width, screen.height, screen.colorDepth, devicePixelRatio].join('/'));
+  await safe('raf', () => new Promise(ok => { let n = 0; const start = performance.now(); const tick = () => { n++; if (performance.now() - start > 1000) ok(Math.round(n / 5) * 5); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => ok('stalled ' + n), 4000); }));
+  await safe('cssGpu', () => { const d = document.createElement('div'); d.style.cssText = 'backdrop-filter:blur(2px);will-change:transform'; document.body.append(d); const r = getComputedStyle(d).backdropFilter; d.remove(); return r; });
+  return out;
+};
+
+// How fast this machine does what a page can time, and what else of the machine shows
+// through: a page that judges a browser can see a claimed card drawing at a
+// processor's speed.
+window.readSpeed = async () => {
+  const out = {};
+  const safe = async (name, run) => { try { out[name] = await run(); } catch (error) { out[name] = 'threw ' + error.name + ': ' + error.message; } };
+  const ms = (from) => Math.round((performance.now() - from) * 10) / 10;
+  await safe('context', () => ({ secure: isSecureContext, protocol: location.protocol, isolated: crossOriginIsolated, visible: document.visibilityState, focus: document.hasFocus() }));
+  await safe('processor', () => { const from = performance.now(); let x = 0; for (let i = 0; i < 30000000; i++) x += Math.sqrt(i) * 1.0001; const loop = ms(from);
+    const sortFrom = performance.now(); const list = Array.from({ length: 400000 }, (_, i) => (i * 2654435761) % 1000003); list.sort((a, b) => a - b); return { loopMs: loop, sortMs: ms(sortFrom), check: Math.round(x) % 1000 }; });
+  await safe('threads', async () => {
+    // How many workers really run at once: the time for n workers doing the same work.
+    const source = 'onmessage = () => { const from = performance.now(); let x = 0; for (let i = 0; i < 20000000; i++) x += Math.sqrt(i); postMessage(performance.now() - from); };';
+    const address = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    const run = (count) => Promise.all(Array.from({ length: count }, () => new Promise((ok) => { const worker = new Worker(address); worker.onmessage = (event) => { worker.terminate(); ok(event.data); }; worker.postMessage(0); })));
+    const times = {};
+    for (const count of [1, 2, 4, 8, 16]) { const from = performance.now(); await run(count); times[count] = ms(from); }
+    return { claimed: navigator.hardwareConcurrency, times };
+  });
+  await safe('canvas', () => { const from = performance.now(); const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 300; const context = canvas.getContext('2d');
+    for (let i = 0; i < 1500; i++) { context.fillStyle = 'hsl(' + (i % 360) + ' 70% 50%)'; context.font = (10 + i % 20) + 'px Arial'; context.fillText('Proteus ' + i, (i * 7) % 560, (i * 13) % 290); context.beginPath(); context.arc((i * 11) % 600, (i * 5) % 300, 12, 0, 6.3); context.fill(); }
+    const drawn = ms(from); const readFrom = performance.now(); const length = canvas.toDataURL().length; return { drawMs: drawn, readMs: ms(readFrom), length: length > 0 }; });
+  await safe('webgl', () => {
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512; const gl = canvas.getContext('webgl'); if (!gl) return 'none';
+    const startFrom = performance.now();
+    const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision highp float; uniform float t; void main() { vec2 u = gl_FragCoord.xy / 512.0; float v = 0.0; for (int i = 0; i < 60; i++) { v += sin(u.x * float(i) + t) * cos(u.y * float(i) - t); } gl_FragColor = vec4(fract(v), u, 1.0); }'));
+    gl.linkProgram(program); gl.useProgram(program);
+    const linked = gl.getProgramParameter(program, gl.LINK_STATUS); const compiled = ms(startFrom);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const place = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(place); gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
+    const time = gl.getUniformLocation(program, 't'); const pixel = new Uint8Array(4);
+    const drawFrom = performance.now();
+    for (let frame = 0; frame < 60; frame++) { gl.uniform1f(time, frame / 10); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(256, 256, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+    return { linked, compileMs: compiled, sixtyFramesMs: ms(drawFrom), lost: gl.isContextLost(), error: gl.getError() };
+  });
+  await safe('webgpu', async () => { if (!navigator.gpu) return 'no navigator.gpu'; const from = performance.now(); const adapter = await navigator.gpu.requestAdapter(); if (!adapter) return 'no adapter';
+    const adapterMs = ms(from); const deviceFrom = performance.now(); const device = await adapter.requestDevice(); const deviceMs = ms(deviceFrom);
+    const workFrom = performance.now();
+    const module = device.createShaderModule({ code: '@group(0) @binding(0) var<storage, read_write> data: array<f32>; @compute @workgroup_size(64) fn c(@builtin(global_invocation_id) id: vec3u) { var v = data[id.x]; for (var i = 0; i < 2000; i++) { v = sin(v) + 1.0001; } data[id.x] = v; }' });
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'c' } });
+    const buffer = device.createBuffer({ size: 4 * 65536, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    const result = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const encoder = device.createCommandEncoder(); const pass = encoder.beginComputePass(); pass.setPipeline(pipeline);
+    pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] })); pass.dispatchWorkgroups(1024); pass.end();
+    encoder.copyBufferToBuffer(buffer, 0, result, 0, 16); device.queue.submit([encoder.finish()]); await result.mapAsync(GPUMapMode.READ);
+    return { adapterMs, deviceMs, computeMs: ms(workFrom) }; });
+  await safe('frames', () => new Promise((ok) => { const gaps = []; let last = performance.now(); const start = last;
+    const tick = () => { const now = performance.now(); gaps.push(now - last); last = now; if (now - start > 1500) { gaps.sort((a, b) => a - b); ok({ perSecond: Math.round(gaps.length / 1.5), middleMs: Math.round(gaps[gaps.length >> 1] * 10) / 10, longestMs: Math.round(gaps[gaps.length - 1] * 10) / 10 }); } else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick); setTimeout(() => ok('no frames in 4 s: ' + gaps.length), 4000); }));
+  await safe('timers', () => new Promise((ok) => { const gaps = []; let last = performance.now(); let count = 0; const tick = () => { const now = performance.now(); gaps.push(now - last); last = now; if (++count < 40) setTimeout(tick, 0); else { gaps.sort((a, b) => a - b); ok({ middleMs: Math.round(gaps[20] * 100) / 100, longestMs: Math.round(gaps[39] * 100) / 100 }); } }; setTimeout(tick, 0); }));
+  await safe('audio', async () => { const from = performance.now(); const context = new OfflineAudioContext(1, 44100 * 5, 44100); const oscillator = context.createOscillator(); oscillator.type = 'triangle'; oscillator.frequency.value = 1000;
+    const compressor = context.createDynamicsCompressor(); oscillator.connect(compressor); compressor.connect(context.destination); oscillator.start(0); const rendered = await context.startRendering();
+    let sum = 0; const data = rendered.getChannelData(0); for (let i = 4500; i < 5000; i++) sum += Math.abs(data[i]); return { renderMs: ms(from), sum }; });
+  await safe('output', async () => { const context = new AudioContext(); const answer = { state: context.state, sampleRate: context.sampleRate, baseLatency: context.baseLatency, outputLatency: context.outputLatency, channels: context.destination.maxChannelCount }; await context.close(); return answer; });
+  await safe('devices', async () => (await navigator.mediaDevices.enumerateDevices()).map((device) => device.kind + (device.label ? ' (named)' : '')).sort());
+  await safe('screen', () => ({ size: [screen.width, screen.height, screen.availWidth, screen.availHeight], depth: [screen.colorDepth, screen.pixelDepth], ratio: devicePixelRatio, extended: screen.isExtended,
+    window: [outerWidth, outerHeight, innerWidth, innerHeight, screenX, screenY], orientation: screen.orientation?.type, touch: navigator.maxTouchPoints }));
+  await safe('pointer', () => ['(hover: hover)', '(pointer: fine)', '(any-pointer: coarse)', '(any-hover: none)'].map((query) => query + '=' + matchMedia(query).matches).join(' '));
+  await safe('connection', () => navigator.connection ? { type: navigator.connection.effectiveType, rtt: navigator.connection.rtt, downlink: navigator.connection.downlink, saveData: navigator.connection.saveData } : 'none');
+  await safe('battery', async () => { if (!navigator.getBattery) return 'none'; const battery = await navigator.getBattery(); return { charging: battery.charging, level: battery.level, chargingTime: battery.chargingTime, dischargingTime: battery.dischargingTime }; });
+  await safe('memory', () => ({ claimed: navigator.deviceMemory, heapLimit: performance.memory?.jsHeapSizeLimit }));
+  // Only the kinds of address WebRTC offers, never the addresses.
+  await safe('rtcCandidates', () => new Promise((ok) => { const kinds = []; const connection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); connection.createDataChannel('x');
+    connection.onicecandidate = (event) => { if (!event.candidate) { connection.close(); ok(kinds.sort()); return; } const candidate = event.candidate; kinds.push(candidate.type + ' ' + candidate.protocol + (/\.local$/.test(candidate.address ?? '') ? ' mdns' : candidate.address?.includes(':') ? ' v6' : ' v4')); };
+    connection.createOffer().then((offer) => connection.setLocalDescription(offer)); setTimeout(() => { connection.close(); ok(kinds.sort().concat('gathering not finished')); }, 6000); }));
+  await safe('video', async () => {
+    // A few frames drawn, encoded and decoded: whether the machine's video parts answer, and how fast.
+    if (typeof VideoEncoder === 'undefined') return 'none';
+    const answers = {};
+    for (const [name, codec] of [['h264', 'avc1.42001f'], ['vp9', 'vp09.00.10.08'], ['av1', 'av01.0.04M.08']]) {
+      try {
+        const from = performance.now(); const chunks = [];
+        const config = { codec, width: 640, height: 360, bitrate: 1000000, framerate: 30 };
+        const support = await VideoEncoder.isConfigSupported({ ...config, hardwareAcceleration: 'prefer-hardware' });
+        const encoder = new VideoEncoder({ output: (chunk) => chunks.push(chunk), error: () => {} }); encoder.configure(config);
+        const canvas = new OffscreenCanvas(640, 360); const context = canvas.getContext('2d');
+        for (let i = 0; i < 20; i++) { context.fillStyle = 'hsl(' + i * 18 + ' 80% 50%)'; context.fillRect(0, 0, 640, 360); const frame = new VideoFrame(canvas, { timestamp: i * 33333 }); encoder.encode(frame, { keyFrame: i === 0 }); frame.close(); }
+        await encoder.flush(); encoder.close();
+        answers[name] = { hardwareEncoder: support.supported, chunks: chunks.length, ms: ms(from) };
+      } catch (error) { answers[name] = 'threw ' + error.name + ': ' + error.message; }
+    }
+    return answers;
+  });
+  return out;
+};
+
+window.read = async () => {
+  const out = {};
+  const safe = async (name, run) => { try { out[name] = await run(); } catch (error) { out[name] = 'threw ' + error.name + ': ' + error.message; } };
+  const timed = (promise, ms = 4000) => Promise.race([promise, new Promise((ok) => setTimeout(() => ok('no answer'), ms))]);
+
+  await safe('shapes', () => readShapes(window));
+  await safe('worker', () => timed(new Promise((ok) => {
+    const source = `const own = ${own.toString()}; ${describe.toString()} ${readShapes.toString()} postMessage(readShapes(self));`;
+    const worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+    worker.onmessage = (event) => ok(event.data); worker.onerror = (event) => ok('worker failed: ' + event.message);
+  }), 8000));
+  await safe('cssProperties', () => [...getComputedStyle(document.body)].sort());
+  await safe('styleNames', () => { const names = []; for (const name in document.body.style) names.push(name); return names.sort(); });
+
+  await safe('navigator', () => {
+    const values = {};
+    for (const name of own(Navigator.prototype)) {
+      let value; try { value = navigator[name]; } catch (error) { values[name] = 'threw ' + error.name; continue; }
+      if (typeof value === 'function') continue;
+      values[name] = (value === null || typeof value !== 'object') ? value : (Array.isArray(value) ? value : Object.prototype.toString.call(value));
+    }
+    return values;
+  });
+  await safe('uaData', async () => navigator.userAgentData ? { brands: navigator.userAgentData.brands, mobile: navigator.userAgentData.mobile, platform: navigator.userAgentData.platform,
+    high: await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness', 'formFactors', 'fullVersionList', 'model', 'platformVersion', 'uaFullVersion', 'wow64']) } : 'none');
+  await safe('plugins', () => [...navigator.plugins].map((p) => p.name + '|' + p.filename + '|' + p.description + '|' + [...p].map((m) => m.type + ':' + m.suffixes).join(',')));
+  await safe('mimeTypes', () => [...navigator.mimeTypes].map((m) => m.type + ':' + m.suffixes + ':' + m.description));
+  await safe('chromeObject', () => {
+    const walk = (object, depth) => { const names = {}; for (const name of own(object)) { let value; try { value = object[name]; } catch { names[name] = '?'; continue; }
+      names[name] = (value && typeof value === 'object' && depth < 2) ? walk(value, depth + 1) : typeof value; } return names; };
+    return typeof chrome === 'undefined' ? 'none' : walk(chrome, 0);
+  });
+  await safe('chromeLoadTimes', () => typeof chrome !== 'undefined' && chrome.loadTimes ? Object.keys(chrome.loadTimes()).sort() : 'none');
+  await safe('chromeCsi', () => typeof chrome !== 'undefined' && chrome.csi ? Object.keys(chrome.csi()).sort() : 'none');
+
+  await safe('permissions', async () => { const states = {}; for (const name of PERMISSIONS) { try { states[name] = (await navigator.permissions.query({ name })).state; } catch (error) { states[name] = 'threw ' + error.name; } } return states; });
+  await safe('notification', () => typeof Notification === 'undefined' ? 'none' : Notification.permission);
+  await safe('policyFeatures', () => document.featurePolicy ? document.featurePolicy.features().sort() : 'none');
+  await safe('policyAllowed', () => document.featurePolicy ? document.featurePolicy.allowedFeatures().sort() : 'none');
+
+  await safe('canPlay', () => { const video = document.createElement('video'), audio = document.createElement('audio'); const answers = {};
+    for (const type of VIDEO) answers[type] = video.canPlayType(type) + '/' + (window.MediaSource ? MediaSource.isTypeSupported(type) : '-');
+    for (const type of AUDIO) answers[type] = audio.canPlayType(type) + '/' + (window.MediaSource ? MediaSource.isTypeSupported(type) : '-');
+    return answers; });
+  await safe('recorder', () => typeof MediaRecorder === 'undefined' ? 'none' : ['video/webm', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm;codecs=av1', 'video/webm;codecs=h264', 'video/mp4', 'video/mp4;codecs=avc1', 'video/mp4;codecs=hvc1', 'video/x-matroska;codecs=avc1', 'audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=pcm'].filter((type) => MediaRecorder.isTypeSupported(type)));
+  await safe('keySystems', async () => { const answers = {}; for (const system of KEY_SYSTEMS) { for (const robustness of ['', 'SW_SECURE_DECODE', 'HW_SECURE_ALL']) { try {
+      const access = await timed(navigator.requestMediaKeySystemAccess(system, [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"', robustness }], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }]));
+      answers[system + '/' + robustness] = access === 'no answer' ? access : 'given ' + JSON.stringify(access.getConfiguration().videoCapabilities) + ' ' + access.getConfiguration().persistentState + ' ' + access.getConfiguration().distinctiveIdentifier;
+    } catch (error) { answers[system + '/' + robustness] = error.name; } } } return answers; });
+  await safe('rtcVideo', () => RTCRtpSender.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
+  await safe('rtcAudio', () => RTCRtpSender.getCapabilities('audio').codecs.map((c) => c.mimeType + ' ' + c.clockRate + ' ' + (c.channels ?? '') + ' ' + (c.sdpFmtpLine ?? '')));
+  await safe('rtcVideoReceive', () => RTCRtpReceiver.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
+  await safe('rtcExtensions', () => RTCRtpSender.getCapabilities('video').headerExtensions.map((e) => e.uri));
+  await safe('rtcOffer', async () => { const pc = new RTCPeerConnection(); pc.createDataChannel('x'); pc.addTransceiver('audio'); pc.addTransceiver('video'); const offer = await pc.createOffer(); pc.close();
+    return offer.sdp.split('\r\n').filter((line) => !/^(o=|a=ice-ufrag|a=ice-pwd|a=fingerprint|a=msid|a=ssrc|c=|a=candidate|a=rtcp:)/.test(line)); });
+  await safe('voices', () => timed(new Promise((ok) => { const give = () => { const voices = speechSynthesis.getVoices(); if (voices.length) ok(voices.map((v) => v.name + '|' + v.lang + '|' + v.localService + '|' + v.default)); };
+    give(); speechSynthesis.onvoiceschanged = give; }), 5000));
+
+  await safe('media', () => { const answers = {}; for (const query of MEDIA_QUERIES) answers[query] = matchMedia(query).matches; return answers; });
+  await safe('intl', () => ({ date: Intl.DateTimeFormat().resolvedOptions(), number: Intl.NumberFormat().resolvedOptions().numberingSystem,
+    counts: ['calendar', 'collation', 'currency', 'numberingSystem', 'timeZone', 'unit'].map((key) => key + '=' + Intl.supportedValuesOf(key).length).join(' '),
+    locales: Intl.DateTimeFormat.supportedLocalesOf(['en-US', 'ar-EG', 'zh-Hant-TW', 'haw', 'yue', 'ff-Adlm', 'ccp', 'chr', 'tlh']).join(' '),
+    segmenter: typeof Intl.Segmenter, durations: typeof Intl.DurationFormat }));
+  await safe('errors', () => { const answers = {}; try { null.x; } catch (error) { answers.nullRead = error.message; answers.stack = error.stack.split('\n').slice(0, 2).map((line) => line.replace(/https?:\/\/[^)\s]+/, 'URL')); }
+    try { undefinedName; } catch (error) { answers.notDefined = error.message; } try { new Array(-1); } catch (error) { answers.range = error.message; }
+    try { (function f() { f(); })(); } catch (error) { answers.recursion = error.message; } try { JSON.parse('{'); } catch (error) { answers.json = error.message; }
+    answers.limit = Error.stackTraceLimit; answers.native = Function.prototype.toString.call(Object); answers.bound = (function () {}).bind().name; return answers; });
+  await safe('memory', () => performance.memory ? { limit: performance.memory.jsHeapSizeLimit } : 'none');
+  await safe('timing', () => { const steps = new Set(); let last = performance.now(); for (let i = 0; i < 20000 && steps.size < 40; i++) { const now = performance.now(); if (now !== last) { steps.add(Math.round((now - last) * 100000) / 100000); last = now; } }
+    return { smallestStep: Math.min(...steps), isolated: crossOriginIsolated, origin: performance.timeOrigin % 1 !== 0 }; });
+  await safe('storage', async () => { const estimate = await navigator.storage.estimate(); return { persisted: await navigator.storage.persisted(), details: Object.keys(estimate.usageDetails ?? {}).sort(), quotaRounded: estimate.quota > 0 }; });
+  await safe('entries', () => ({ navigation: Object.keys(performance.getEntriesByType('navigation')[0].toJSON()).sort(), types: PerformanceObserver.supportedEntryTypes }));
+  await safe('window', () => ({ frame: [outerWidth - innerWidth, outerHeight - innerHeight], toolbar: toolbar.visible, menubar: menubar.visible, history: history.length, opener: opener === null, name: name,
+    screenTop: typeof screenTop, visibility: document.visibilityState, focus: document.hasFocus(), devicePixelRatio: typeof devicePixelRatio }));
+  await safe('document', () => ({ compat: document.compatMode, charset: document.characterSet, referrer: document.referrer, wasDiscarded: document.wasDiscarded, prerendering: document.prerendering,
+    fragmentDirective: typeof document.fragmentDirective, pictureInPicture: document.pictureInPictureEnabled, fullscreen: document.fullscreenEnabled, hidden: document.hidden }));
+  await safe('relList', () => { const link = document.createElement('link'); return ['preload', 'modulepreload', 'prefetch', 'prerender', 'preconnect', 'dns-prefetch', 'manifest', 'compression-dictionary', 'expect', 'privacy-policy', 'terms-of-service', 'payment', 'facilitated-payment'].filter((rel) => link.relList.supports(rel)); });
+  await safe('sandboxTokens', () => { const frame = document.createElement('iframe'); return ['allow-downloads', 'allow-forms', 'allow-modals', 'allow-orientation-lock', 'allow-pointer-lock', 'allow-popups', 'allow-popups-to-escape-sandbox', 'allow-presentation', 'allow-same-origin', 'allow-scripts', 'allow-storage-access-by-user-activation', 'allow-top-navigation', 'allow-top-navigation-by-user-activation', 'allow-top-navigation-to-custom-protocols', 'allow-same-site-none-cookies'].filter((token) => frame.sandbox.supports(token)); });
+  await safe('cssSupports', () => ['selector(:has(a))', 'selector(::scroll-marker)', 'selector(:open)', 'selector(::picker(select))', 'selector(::details-content)', 'selector(:active-view-transition-type(a))', '(field-sizing: content)',
+    '(interpolate-size: allow-keywords)', '(reading-flow: flex-visual)', '(text-box: trim-both)', '(anchor-name: --a)', '(position-area: top)', '(view-transition-class: a)', '(scroll-marker-group: after)',
+    '(corner-shape: squircle)', '(dynamic-range-limit: standard)', '(appearance: base-select)', '(scroll-initial-target: nearest)', '(overscroll-area: --a)', '(caret-animation: manual)', '(-webkit-app-region: drag)',
+    'font-tech(color-COLRv1)', 'font-format(woff2)', '(color: color-mix(in oklch, red, blue))', '(width: calc-size(auto, size))', '(width: sibling-index() * 1px)', '(color: if(media(print): red; else: blue))',
+    '(-internal-foo: 1)', 'selector(:-internal-autofill-selected)'].filter((query) => CSS.supports(query)));
+  await safe('speechRecognition', () => typeof webkitSpeechRecognition + '/' + typeof SpeechRecognition);
+  await safe('builtInAi', async () => { const answers = {}; for (const name of ['LanguageModel', 'Summarizer', 'Translator', 'LanguageDetector', 'Writer', 'Rewriter', 'Proofreader']) { const api = window[name];
+      if (!api) { answers[name] = 'none'; continue; } try { answers[name] = await timed(name === 'Translator' ? api.availability({ sourceLanguage: 'en', targetLanguage: 'es' }) : api.availability(), 3000); } catch (error) { answers[name] = 'threw ' + error.name; } } return answers; });
+  await safe('related', async () => navigator.getInstalledRelatedApps ? (await timed(navigator.getInstalledRelatedApps(), 3000)) : 'none');
+  await safe('credentials', async () => ({ conditional: window.PublicKeyCredential ? await timed(PublicKeyCredential.isConditionalMediationAvailable(), 3000) : 'none',
+    platform: window.PublicKeyCredential ? await timed(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), 3000) : 'none',
+    capabilities: window.PublicKeyCredential && PublicKeyCredential.getClientCapabilities ? await timed(PublicKeyCredential.getClientCapabilities(), 3000) : 'none' }));
+  await safe('payment', async () => { if (!window.PaymentRequest) return 'none'; const request = new PaymentRequest([{ supportedMethods: 'https://google.com/pay', data: {} }], { total: { label: 't', amount: { currency: 'USD', value: '1' } } }); return await timed(request.canMakePayment(), 3000); });
+  await safe('bluetooth', async () => navigator.bluetooth ? await timed(navigator.bluetooth.getAvailability(), 3000) : 'none');
+  await safe('devices', async () => (await navigator.mediaDevices.enumerateDevices()).map((d) => d.kind).sort().join(' '));
+  await safe('gamepads', () => navigator.getGamepads().length);
+  await safe('keyboard', async () => navigator.keyboard ? [...(await timed(navigator.keyboard.getLayoutMap(), 3000)).entries?.() ?? []].length : 'none');
+  await safe('wasm', () => ({ simd: WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])),
+    names: own(WebAssembly), jspi: typeof WebAssembly.Suspending, sharedMemory: typeof SharedArrayBuffer }));
+  await safe('sent', async () => servedByTool ? (await fetch('/sent')).json() : 'not served by compare-chrome.mjs');
+  await safe('machine', () => readMachine());
+  await safe('speed', () => readSpeed());
+  return JSON.stringify(out);
+};
+// Served by compare-chrome.mjs, the page asks for a picture, a script and a style sheet,
+// so that the headers of each kind of request are recorded there.
+if (servedByTool) {
+  const picture = new Image(); picture.src = '/pixel.png';
+  const script = document.createElement('script'); script.src = '/script.js'; document.head.append(script);
+  const sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = '/style.css'; document.head.append(sheet);
+}
+
+// For a person who opened the page: read, then save the reading as a file.
+{
+  const state = document.getElementById('state'), go = document.getElementById('go');
+  let text = '';
+  const save = () => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = 'proteus-reading-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json'; link.click(); };
+  go.onclick = async () => {
+    go.disabled = true; state.textContent = 'Reading… about half a minute. Keep this tab in front.';
+    try { text = await window.read(); save(); state.textContent = 'Done. The reading was saved to your downloads folder (' + Math.round(text.length / 1024) + ' KB).'; document.getElementById('after').hidden = false; }
+    catch (error) { state.textContent = 'It failed: ' + error.message; }
+    go.disabled = false;
+  };
+  document.getElementById('save').onclick = save;
+  document.getElementById('copy').onclick = async () => { await navigator.clipboard.writeText(text); state.textContent = 'Copied.'; };
+}
+</script>

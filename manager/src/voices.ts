@@ -31,8 +31,9 @@ const GOOGLE: readonly Voice[] = [
   remote('Google polski', 'pl-PL'),
   remote('Google português do Brasil', 'pt-BR'),
   remote('Google русский', 'ru-RU'),
-  remote('Google 普通话（中国大陆）', 'zh-CN'),
-  remote('Google 粤語（香港）', 'zh-HK'),
+  // Chrome writes these two with a no-break space after "Google" (read from Chrome 158).
+  remote('Google 普通话（中国大陆）', 'zh-CN'),
+  remote('Google 粤語（香港）', 'zh-HK'),
   remote('Google 國語（臺灣）', 'zh-TW'),
 ];
 

@@ -230,6 +230,15 @@ const QUIET_DISABLED_FEATURES = [
 ];
 
 /**
+ * Features Google switches on in its own Chrome and that a Chromium build leaves off:
+ * the Topics API, attribution reporting and fenced frames. Without them a page finds
+ * some thirty names missing that every desktop Chrome has (`document.browsingTopics`,
+ * `attributionSrc` on links and images, `HTMLFencedFrameElement`, `window.fence`, …).
+ * Read side by side with Chrome 158 on Windows (tools/compare-chrome.mjs).
+ */
+export const CHROME_ONLY_FEATURES = ['BrowsingTopics', 'ConversionMeasurement', 'FencedFrames'];
+
+/**
  * Started "as administrator" on Windows, Chrome starts itself again without those
  * rights and the process that was started ends at once. Whoever started it then
  * believes the browser was closed: the manager stopped itself and left its window
@@ -286,6 +295,8 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   }
   const phoneOnly = phoneOnlyFeatures(profile.os);
   if (phoneOnly.length > 0) args.push(`--enable-blink-features=${phoneOnly.join(',')}`);
+  // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).
+  if (profile.mobile === null) args.push(`--enable-features=${CHROME_ONLY_FEATURES.join(',')}`);
   args.push(...QUIET_START_ARGS);
   // The handshake must be that of the browser the profile claims to be (transportClaim.ts).
   const disabled = [...QUIET_DISABLED_FEATURES, ...shapeSwitches(claimOf(profile))];
