@@ -33,6 +33,9 @@
 //   POST   /api/profiles/:id/tabs/:tab/navigate  {url}
 //   POST   /api/profiles/:id/tabs/:tab/evaluate  {expression}
 //   GET    /api/profiles/:id/tabs/:tab/text
+//   POST   /api/profiles/:id/tabs/:tab/click     {selector} or {x, y}: the pointer travels there and clicks, as a hand does
+//   POST   /api/profiles/:id/tabs/:tab/type      {text, selector?}: typed key by key; a selector is clicked first
+//   POST   /api/profiles/:id/tabs/:tab/scroll    {y}: the wheel turned by that many pixels, down when positive
 //   GET    /api/profiles/:id/tabs/:tab/screenshot      a PNG; ?full=1 for the whole page
 //   GET    /api/profiles/:id/cookies                   PUT /api/profiles/:id/cookies  [cookie, ...]
 //
@@ -76,6 +79,7 @@ const ROUTES = [
   'GET /api/profiles/:id/tabs', 'POST /api/profiles/:id/tabs', 'DELETE /api/profiles/:id/tabs/:tab',
   'POST /api/profiles/:id/tabs/:tab/navigate', 'POST /api/profiles/:id/tabs/:tab/evaluate',
   'GET /api/profiles/:id/tabs/:tab/text', 'GET /api/profiles/:id/tabs/:tab/screenshot',
+  'POST /api/profiles/:id/tabs/:tab/click', 'POST /api/profiles/:id/tabs/:tab/type', 'POST /api/profiles/:id/tabs/:tab/scroll',
   'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies',
   'GET /api/fingerprints', 'POST /api/fingerprints', 'GET /api/fingerprints/:id', 'DELETE /api/fingerprints/:id',
   'POST /mcp',
@@ -299,7 +303,7 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
     }
 
     // A running profile's browser.
-    const control = /^\/api\/profiles\/([^/]+)\/(tabs|cookies)(?:\/([^/]+)(?:\/(navigate|evaluate|text|screenshot))?)?$/.exec(path);
+    const control = /^\/api\/profiles\/([^/]+)\/(tabs|cookies)(?:\/([^/]+)(?:\/(navigate|evaluate|text|screenshot|click|type|scroll))?)?$/.exec(path);
     if (control) {
       const [, id, what, tab, action] = control;
       await store.getProfile(id);
@@ -330,6 +334,13 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
           return sendJson(response, 200, { value: (await browser.evaluate(address, tab, await field('expression'))) ?? null });
         }
         if (action === 'text' && method === 'GET') return sendJson(response, 200, await browser.pageText(address, tab));
+        // As a hand does it (hand.ts): the pointer travels, keys go down one by one.
+        if ((action === 'click' || action === 'type' || action === 'scroll') && method === 'POST') {
+          const body = ((await readJsonBody(request)) ?? {}) as Record<string, unknown>;
+          if (action === 'click') return sendJson(response, 200, await browser.click(address, tab, body));
+          if (action === 'type') return sendJson(response, 200, await browser.type(address, tab, body.text, body));
+          return sendJson(response, 200, await browser.scroll(address, tab, body.y));
+        }
         if (action === 'screenshot' && method === 'GET') {
           const full = new URL(request.url ?? '/', 'http://localhost').searchParams.get('full') === '1';
           const png = await browser.screenshot(address, tab, full);

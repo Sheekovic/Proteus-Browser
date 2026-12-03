@@ -317,9 +317,28 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'evaluate',
     description: 'Runs JavaScript in the page of a tab and returns the value of the expression (awaited if it is a promise). ' +
-        'Use it to read the page, fill fields or click: e.g. document.querySelector("button").click().',
+        'Use it to read the page. To click or fill a field on a page that judges its visitors, use click and type instead: a script that clicks leaves no pointer behind it.',
     inputSchema: object({ id: PROFILE_ID, tabId: TAB_ID, expression: text('JavaScript to evaluate in the page.') }, ['id', 'tabId', 'expression']),
     run: async (args, context) => ({ value: await browser.evaluate(debuggerOf(context, args.id), String(args.tabId), args.expression) ?? null }),
+  },
+  {
+    name: 'click',
+    description: 'Clicks an element (by CSS selector) or a place in the page of a tab as a hand does: the pointer travels there along a curved way and the button goes down and up inside the target. Takes about a second.',
+    inputSchema: object({ id: PROFILE_ID, tabId: TAB_ID, selector: text('CSS selector of what to click.'),
+      x: { type: 'number', description: 'Instead of a selector: pixels from the left of the view of the page.' }, y: { type: 'number', description: 'Pixels from the top of the view of the page.' } }, ['id', 'tabId']),
+    run: (args, context) => browser.click(debuggerOf(context, args.id), String(args.tabId), args),
+  },
+  {
+    name: 'type',
+    description: 'Types text into a tab key by key at the pace of a hand. With a selector, the element is clicked first. A line feed presses Enter, a tab presses Tab.',
+    inputSchema: object({ id: PROFILE_ID, tabId: TAB_ID, text: text('What to type (up to 5000 characters).'), selector: text('CSS selector of the field to type into; left out, the text goes where the cursor is.') }, ['id', 'tabId', 'text']),
+    run: (args, context) => browser.type(debuggerOf(context, args.id), String(args.tabId), args.text, { selector: args.selector }),
+  },
+  {
+    name: 'scroll',
+    description: 'Scrolls the page of a tab by turning the mouse wheel, notch after notch.',
+    inputSchema: object({ id: PROFILE_ID, tabId: TAB_ID, y: { type: 'number', description: 'Pixels to scroll: down when positive, up when negative.' } }, ['id', 'tabId', 'y']),
+    run: (args, context) => browser.scroll(debuggerOf(context, args.id), String(args.tabId), args.y),
   },
   {
     name: 'screenshot',
@@ -381,7 +400,7 @@ async function handleOne(message: unknown, context: McpContext): Promise<Json | 
         capabilities: { tools: {} },
         serverInfo: SERVER_INFO,
         instructions: 'Proteus runs browser profiles that each look like a different device. List or create a profile, ' +
-            'start it, then use the tab tools (open_tab, navigate, page_text, evaluate, screenshot) on it. Stop it when done.',
+            'start it, then use the tab tools (open_tab, navigate, page_text, click, type, scroll, evaluate, screenshot) on it. Stop it when done.',
       });
     }
     case 'ping':

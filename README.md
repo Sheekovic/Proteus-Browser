@@ -167,6 +167,9 @@ it back — still pass. Reading the same thing twice gives the same answer.
   assistants. Both are bound to `127.0.0.1` only.
 - Not only starting the browser: open tabs, go to a page, read its text, run a script
   in it, take a picture of it, read and set cookies.
+- Click, type and scroll as a hand does: the pointer travels a bent way to its
+  target, keys go down one after another at an uneven pace, the wheel turns in
+  notches, all as the browser's own trusted input.
 - Every started profile exposes a DevTools endpoint, so
   [Puppeteer, Playwright or Selenium](guide/automation.md) can drive it directly.
 
@@ -411,7 +414,9 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **A window's frame is this machine's** | The thickness of the bars around the page is not imitated for a Mac or a Linux desktop. |
 | **A phone's screen colours** | Follow the claimed system for computers and iPhones; an Android profile gets what the monitor has. |
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
-| **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card, but drawing is slow and video is decoded by the processor; on Linux there is no WebGPU adapter. |
+| **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card and VP9 and AV1 are called power-efficient as a card's are, but drawing is slow and HEVC is not played; on Linux there is no WebGPU adapter. |
+| **Protected video** | The Widevine key system answers when Chrome or Edge is installed on the machine (its module is copied beside the kernel), but the kernel is not a build Google has signed: a service that asks for a verified browser may still refuse to play. |
+| **Newer than the kernel** | A profile is the kernel's Chrome version. What the next Chrome adds is not there until the kernel follows, and Chrome's built-in AI reads as unavailable. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
 | **Cameras** | Every camera a profile lists shows the same picture, in the same list of sizes. |

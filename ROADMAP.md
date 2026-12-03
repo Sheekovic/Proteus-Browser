@@ -38,6 +38,8 @@ from tests.
 - [ ] Windows 10, macOS hosts *(needs: machines)*
 - [x] A check that Puppeteer and Playwright, driving a profile, leave nothing a page can tell them by
 - [x] The same for Selenium: a driver program built with the kernel, which leaves none of the names the stock one does
+- [x] A page that reads a browser (`docs/reading.html`) and a tool that reads Google Chrome and a profile with it and lists every difference (`manager/tools/compare-chrome.mjs`): some 17,900 readings, about 60 differing
+- [x] Clicks, typing and scrolling as a hand does, for programs and assistants that drive a profile (`manager/src/hand.ts`; routes and MCP tools `click`, `type`, `scroll`): read back in a page as trusted events with the pointer's way before the click
 
 ## 4. A kernel that gives less away
 
@@ -58,6 +60,11 @@ from tests.
 - [x] A TLS hello like stock Chrome's: without the experiment a Chromium build adds to it
 - [x] Safari's TLS and HTTP/2 shape for iPhone profiles, as recorded from an iPhone (not over HTTP/3, which they do not use)
 - [x] The machine's languages saved in the profile at its first start, so it is the same profile on another computer
+- [x] What Google's own Chrome has and a Chromium build lacks, found by reading both: the Privacy Sandbox names (switched on for computer profiles), two voices' names as Chrome spells them
+- [x] WebGL 2 for the half of the cards that state 23 uniform buffer bindings (edit 0047), and a context that cannot be made names the profile's card and not the machine's
+- [x] The Widevine key system, with the module of a Chrome or Edge installed on the machine (edit 0046) — on Windows; a service that asks for a verified browser is not answered by that
+- [x] VP9, AV1 and H.264 called power-efficient on a profile that names a card, whatever decodes them (edit 0048)
+- [ ] Chrome's built-in AI answering as Chrome's does, and the names of the Chrome after the kernel's *(the second needs the next kernel)*
 - [ ] The TLS handshake of a non-Chrome identity *(large: another network stack's fingerprint)*
 - [ ] A Firefox kernel *(large: a second engine)*
 

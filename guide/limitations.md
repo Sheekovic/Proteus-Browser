@@ -100,9 +100,28 @@ Worth knowing before relying on it:
   largest texture is 8192, and `navigator.gpu.requestAdapter()` gives nothing, as it
   does on a real machine whose card Chrome does not trust (the software adapter that
   could be given there has features no desktop card has, which says more). What
-  still tells, on either: drawing is much slower than the claimed card's, and video
-  is decoded by the processor, so VP9 and AV1 are not called power-efficient and
-  HEVC is not played.
+  still tells, on either: drawing is much slower than the claimed card's (read on a
+  Windows server: some 33 frames a second where a card gives the monitor's rate, and
+  sixty WebGL frames in most of a second), and video is decoded by the processor.
+  VP9, AV1 and H.264 are called power-efficient as the claimed card's are (edit
+  0048), but HEVC, which Chrome only plays with a card's help, is not played. A
+  profile whose card states 23 uniform buffer bindings, as half the cards read do,
+  had no WebGL 2 at all, on any machine, until edit 0047; all 66 sets of
+  capabilities were read back with both kinds of context.
+- **Protected video depends on a browser installed on the machine.** Widevine's
+  module may not be passed on with Proteus. When Chrome or Edge is installed, the
+  manager copies theirs beside the kernel, which registers it (edit 0046): the key
+  system `com.widevine.alpha` answers and gives keys, as in Chrome. Without either
+  browser a page is told there is none, which a real Chrome never says. And the
+  kernel is not a build signed by Google, so a service that asks the module for a
+  verified browser may refuse to play even though the key system is there.
+- **A profile is as new as its kernel.** A Chrome profile claims the kernel's
+  version, so what a newer Chrome adds is missing until the kernel follows. Read
+  against Google Chrome on the same machine with
+  [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
+  (`manager/tools/compare-chrome.mjs`), some 60 of 17,900 readings differ: those
+  names of the next version, the built-in AI, which reads as unavailable where
+  Chrome offers a download, and what follows from a profile's own claims.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

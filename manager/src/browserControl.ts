@@ -5,6 +5,8 @@
 // endpoint; tools that speak that protocol themselves (Puppeteer, Playwright,
 // Selenium) can connect to the same address directly.
 
+import { around, type Box, keyFor, type Point, pointerPath, pointIn, pressMs, type Random, typingPace, wheelSteps } from './hand.ts';
+
 export class BrowserError extends Error {}
 
 export interface Tab {
@@ -204,6 +206,142 @@ export async function screenshot(debuggerUrl: string, tabId: string, fullPage = 
     const reply = await session.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: fullPage });
     if (typeof reply.data !== 'string') throw new BrowserError('The browser returned no picture.');
     return Buffer.from(reply.data, 'base64');
+  });
+}
+
+// --- Clicking, typing and scrolling as a hand does (hand.ts).
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Where each tab's pointer was left, so that the next move starts there. */
+const pointers = new Map<string, Point>();
+
+/** What a click, a text or a scroll is aimed at: an element by CSS selector, or a place in the page's view. */
+export interface Aim { selector?: unknown; x?: unknown; y?: unknown }
+
+interface Found { box: Box; view: { width: number; height: number } }
+
+/** The place in the view of what `aim` names, scrolled into view first if it is not there. */
+async function locate(session: Session, aim: Aim): Promise<Found> {
+  if (typeof aim.selector === 'string' && aim.selector !== '' && aim.selector.length <= 2000) {
+    const value = await evaluateIn(session, `(async () => {
+      let element;
+      try { element = document.querySelector(${JSON.stringify(aim.selector)}); } catch { return JSON.stringify({ problem: 'not a CSS selector' }); }
+      if (!element) return JSON.stringify({ problem: 'nothing matches' });
+      let box = element.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) {
+        element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+        for (let i = 0, last = NaN; i < 40; i++) {
+          await new Promise((ok) => setTimeout(ok, 50));
+          box = element.getBoundingClientRect();
+          if (box.top === last) break;
+          last = box.top;
+        }
+      }
+      return JSON.stringify({ box: { x: box.x, y: box.y, width: box.width, height: box.height }, view: { width: innerWidth, height: innerHeight } });
+    })()`);
+    const found = JSON.parse(String(value)) as Found & { problem?: string };
+    if (found.problem) throw new BrowserError(`selector: ${found.problem}`);
+    if (!(found.box.width > 0 && found.box.height > 0)) throw new BrowserError('what the selector matches has no size: it is not shown');
+    return found;
+  }
+  const view = JSON.parse(String(await evaluateIn(session, 'JSON.stringify({ width: innerWidth, height: innerHeight })'))) as Found['view'];
+  if (typeof aim.x === 'number' && typeof aim.y === 'number' && aim.x >= 0 && aim.y >= 0 && aim.x <= view.width && aim.y <= view.height) {
+    return { box: { x: aim.x - 3, y: aim.y - 3, width: 6, height: 6 }, view };
+  }
+  throw new BrowserError('give a selector, or x and y inside the page\'s view');
+}
+
+/** Moves the tab's pointer to a point inside `found`, along a hand's way, and returns the point. */
+async function moveTo(session: Session, tabId: string, found: Found, random: Random): Promise<Point> {
+  // A pointer not yet seen in this tab comes in from somewhere in the view.
+  const from = pointers.get(tabId) ?? { x: found.view.width * (0.2 + 0.6 * random()), y: found.view.height * (0.2 + 0.6 * random()) };
+  const to = pointIn(found.box, random);
+  for (const step of pointerPath(from, to, Math.min(found.box.width, found.box.height), random)) {
+    await wait(step.waitMs);
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: step.x, y: step.y, button: 'none', buttons: 0, pointerType: 'mouse' });
+  }
+  pointers.set(tabId, to);
+  return to;
+}
+
+async function clickIn(session: Session, tabId: string, aim: Aim, random: Random): Promise<Point> {
+  const at = await moveTo(session, tabId, await locate(session, aim), random);
+  await wait(Math.round(around(70, 40, random) + 30));
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', buttons: 1, clickCount: 1, pointerType: 'mouse' });
+  await wait(pressMs(random));
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', buttons: 0, clickCount: 1, pointerType: 'mouse' });
+  return at;
+}
+
+/**
+ * Clicks what `aim` names: the pointer travels there from where it was, as a hand
+ * moves it, and the button goes down and up at a point inside the target.
+ */
+export async function click(debuggerUrl: string, tabId: string, aim: Aim, random: Random = Math.random): Promise<Point> {
+  return withTab(debuggerUrl, tabId, (session) => clickIn(session, tabId, aim, random));
+}
+
+const SHIFT = 8;
+
+/**
+ * Types `text` into the tab, key after key at a hand's pace; with a selector, into
+ * the element it names, clicked first. A line feed is Enter, a tab is Tab; a
+ * character a US keyboard has no key for is put in as an input method would.
+ */
+export async function type(debuggerUrl: string, tabId: string, text: unknown, aim: Aim = {}, random: Random = Math.random): Promise<{ typed: number }> {
+  if (typeof text !== 'string' || text === '' || text.length > 5000) throw new BrowserError('text must be 1 to 5000 characters');
+  return withTab(debuggerUrl, tabId, async (session) => {
+    if (aim.selector !== undefined || aim.x !== undefined) {
+      await clickIn(session, tabId, aim, random);
+      await wait(Math.round(around(260, 120, random) + 60));
+    }
+    const letters = [...text];
+    const pace = typingPace(text, random);
+    for (let i = 0; i < letters.length; i++) {
+      await wait(pace[i].waitMs);
+      const key = keyFor(letters[i]);
+      if (!key) {
+        await session.send('Input.insertText', { text: letters[i] });
+        continue;
+      }
+      const modifiers = key.shift ? SHIFT : 0;
+      if (key.shift) {
+        await session.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: SHIFT });
+        await wait(Math.round(around(45, 25, random) + 15));
+      }
+      const common = { key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode, nativeVirtualKeyCode: key.keyCode, modifiers };
+      await session.send('Input.dispatchKeyEvent', key.text !== ''
+          ? { type: 'keyDown', ...common, text: key.text, unmodifiedText: key.text }
+          : { type: 'rawKeyDown', ...common });
+      await wait(pace[i].holdMs);
+      await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...common });
+      if (key.shift) {
+        await wait(Math.round(around(30, 15, random) + 10));
+        await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 0 });
+      }
+    }
+    return { typed: letters.length };
+  });
+}
+
+/**
+ * Turns the mouse wheel to scroll the tab by `distance` pixels (down when positive),
+ * notch after notch, with the pointer where it was left.
+ */
+export async function scroll(debuggerUrl: string, tabId: string, distance: unknown, random: Random = Math.random): Promise<{ scrolled: number }> {
+  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance === 0 || Math.abs(distance) > 100_000) {
+    throw new BrowserError('y must be a number of pixels, at most 100000 either way');
+  }
+  return withTab(debuggerUrl, tabId, async (session) => {
+    const view = JSON.parse(String(await evaluateIn(session, 'JSON.stringify({ width: innerWidth, height: innerHeight })'))) as Found['view'];
+    const at = pointers.get(tabId) ?? { x: Math.round(view.width * (0.3 + 0.4 * random())), y: Math.round(view.height * (0.3 + 0.4 * random())) };
+    pointers.set(tabId, at);
+    for (const step of wheelSteps(distance, random)) {
+      await wait(step.waitMs);
+      await session.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: at.x, y: at.y, deltaX: 0, deltaY: step.delta, button: 'none', buttons: 0, pointerType: 'mouse' });
+    }
+    return { scrolled: Math.round(distance) };
   });
 }
 

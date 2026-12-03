@@ -30,6 +30,15 @@ script calls sees the caller in its stack (`pptr:evaluate` for Puppeteer, an `ev
 frame for Playwright), so a script should read from a page and not call into it. And
 how fast and how straight the pointer moves is the library's, not a hand's.
 
+The manager's own commands do move as a hand does. `click`, `type` and `scroll`
+(routes of the [API](api.md) and MCP tools, below) send the browser's own input:
+the pointer starts where it was left and travels a bent way to a point somewhere
+inside its target, slowly at both ends, taking longer for a far or a small one; the
+button stays down for a moment; keys go down and up one after another at an uneven
+pace, Shift before a capital; the wheel turns in notches. A page sees trusted
+events with the moves that come before a click. A script that uses a library can
+call these routes for its clicks and keep the library for reading.
+
 Selenium drives a browser through a driver program, and the stock one (chromedriver)
 gives itself away: it keeps seven names on every page it drives
 (`cdc_adoQpoasnfa76pfcZLmcfl_Array`, …), which is the first thing a site looks for.
@@ -68,10 +77,10 @@ had devices of their own uses the machine's as before.
 
 The manager is also a [Model Context Protocol](https://modelcontextprotocol.io)
 server, so an assistant can create profiles, start them and work in them. It offers
-26 tools: profiles (`list_profiles`, `create_profile`, `create_profiles`, `duplicate_profile`,
+29 tools: profiles (`list_profiles`, `create_profile`, `create_profiles`, `duplicate_profile`,
 `update_profile`, `delete_profile`, `start_profile`, `stop_profile`, `new_identity`), proxies
 (`check_proxy`), the handshake report (`transport_report`), ready-made setups (`list_presets`), devices and settings, and the browser itself (`list_tabs`, `open_tab`, `navigate`, `page_text`,
-`evaluate`, `screenshot`, `close_tab`, `get_cookies`, `set_cookies`).
+`click`, `type`, `scroll`, `evaluate`, `screenshot`, `close_tab`, `get_cookies`, `set_cookies`).
 
 - Assistants that connect over HTTP use `http://127.0.0.1:5310/mcp` while the manager
   runs.

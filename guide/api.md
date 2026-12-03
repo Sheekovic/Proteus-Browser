@@ -31,6 +31,15 @@ curl -o page.png http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/screenshot
 curl -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/evaluate \
      -H 'Content-Type: application/json' -d '{"expression": "document.title"}'
 
+# Click, type and scroll as a hand does: the pointer travels to the element along a
+# curved way, keys go down one after another, the wheel turns notch by notch
+curl -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/click \
+     -H 'Content-Type: application/json' -d '{"selector": "#search"}'
+curl -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/type \
+     -H 'Content-Type: application/json' -d '{"selector": "#search", "text": "red shoes\n"}'
+curl -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/scroll \
+     -H 'Content-Type: application/json' -d '{"y": 900}'
+
 # Move a session in: set cookies exported from another browser
 curl -X PUT http://127.0.0.1:5310/api/profiles/<id>/cookies \
      -H 'Content-Type: application/json' \
