@@ -80,3 +80,25 @@ test('a profile gets a copy of the capabilities, and a ready-made setup its card
     assert.deepEqual(identity.webgpu, read.webgpu, `${preset.id}: the WebGPU names agree with the reading`);
   }
 });
+
+test('no card that was read states less than a WebGL 2 context needs, but for what the kernel leaves alone', () => {
+  // What WebGL 2 asks of a browser at the least. A context lowered below one of
+  // these in the graphics process cannot be made: half the cards lost WebGL 2 to
+  // 23 uniform buffer bindings (kernel patch 0047). The four limits the drawing
+  // library states one short of are known and not lowered below the least; a
+  // reading that brings another one must be looked at before it is shipped.
+  const least: Record<string, number> = { 32883: 256, 3379: 2048, 34076: 2048, 35071: 256, 36063: 4, 34852: 4, 34921: 16, 35661: 32,
+    34930: 16, 35660: 16, 34024: 2048, 36347: 256, 36349: 224, 36348: 15, 35375: 24, 35371: 12, 35373: 12, 35374: 24,
+    35376: 16384, 35979: 4, 36183: 4, 37154: 64, 37157: 60, 35658: 1024, 35657: 896 };
+  const known = new Set(['35375=23', '35371=11', '35373=11', '35374=23']);
+  const data = JSON.parse(readFileSync(new URL('../src/gpus.json', import.meta.url), 'utf8'));
+  const sets = Object.values(data.caps) as Array<Record<string, { p?: Record<string, unknown> }>>;
+  assert.ok(sets.length >= 60);
+  for (const set of sets) {
+    const stated = set['2']?.p ?? {};
+    for (const [limit, needed] of Object.entries(least)) {
+      const value = stated[limit];
+      if (typeof value === 'number' && value < needed) assert.ok(known.has(`${limit}=${value}`), `limit ${limit} is ${value}, below ${needed}`);
+    }
+  }
+});
