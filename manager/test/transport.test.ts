@@ -268,7 +268,7 @@ test('the report says whether the handshake agrees with the claim, and why not',
   assert.deepEqual(agreed.differences, []);
   assert.deepEqual(agreed.claims, { browser: 'Chrome', version: KERNEL, userAgent: windows.userAgent });
   assert.deepEqual(agreed.kernel, { version: KERNEL });
-  assert.deepEqual(agreed.expected, { ja4: STOCK_JA4, http2: CHROME_HTTP2, measuredFrom: 'Chrome 157.0.8103.79, Windows 11' });
+  assert.deepEqual(agreed.expected, { ja4: STOCK_JA4, http2: CHROME_HTTP2, measuredFrom: 'Chrome 157.0.8103.79 and 158.0.8127.89, Windows 11' });
   assert.deepEqual(agreed.notes, [], 'the claimed version is the measured one');
   // The next version, on its own kernel: held to the same shape, and the report says on what grounds.
   const next = generateIdentity('windows', NEXT);
