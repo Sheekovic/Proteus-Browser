@@ -157,6 +157,7 @@ export async function openTab(debuggerUrl: string, url: unknown = 'about:blank')
 export async function closeTab(debuggerUrl: string, tabId: string): Promise<void> {
   await findTab(debuggerUrl, tabId);
   await fetch(`${debuggerUrl}/json/close/${tabId}`, { signal: AbortSignal.timeout(10_000) });
+  pointers.delete(tabId);
 }
 
 /** Sends the tab to `url` and waits (up to 30 seconds) for the page to finish loading. */
@@ -238,11 +239,14 @@ async function locate(session: Session, aim: Aim): Promise<Found> {
           last = box.top;
         }
       }
-      return JSON.stringify({ box: { x: box.x, y: box.y, width: box.width, height: box.height }, view: { width: innerWidth, height: innerHeight } });
+      // Only the part of it that is in the view can be clicked.
+      const left = Math.max(box.left, 0), top = Math.max(box.top, 0);
+      const right = Math.min(box.right, innerWidth), bottom = Math.min(box.bottom, innerHeight);
+      return JSON.stringify({ box: { x: left, y: top, width: right - left, height: bottom - top }, view: { width: innerWidth, height: innerHeight } });
     })()`);
     const found = JSON.parse(String(value)) as Found & { problem?: string };
     if (found.problem) throw new BrowserError(`selector: ${found.problem}`);
-    if (!(found.box.width > 0 && found.box.height > 0)) throw new BrowserError('what the selector matches has no size: it is not shown');
+    if (!(found.box.width > 0 && found.box.height > 0)) throw new BrowserError('what the selector matches has no size in the view: it is not shown');
     return found;
   }
   const view = JSON.parse(String(await evaluateIn(session, 'JSON.stringify({ width: innerWidth, height: innerHeight })'))) as Found['view'];

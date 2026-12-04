@@ -17,7 +17,7 @@
 // What it gives: the key system is there, as in Chrome. What it does not: services
 // that only play to a browser Google has signed (most paid video) still refuse.
 
-import { cp, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 const FOLDER = 'WidevineCdm';
@@ -127,9 +127,13 @@ export async function provideWidevine(kernelPath: string, platform: NodeJS.Platf
     await cp(join(installed.folder, 'manifest.json'), join(fresh, 'manifest.json'));
     await cp(join(installed.folder, inside), join(fresh, inside));
     for (const extra of ['LICENSE', inside + '.sig']) await cp(join(installed.folder, extra), join(fresh, extra)).catch(() => {});
-    await rm(target, { recursive: true, force: true });
-    await cp(fresh, target, { recursive: true });
-    await rm(fresh, { recursive: true, force: true });
+    // The old one is moved away whole and not deleted file by file: while a running
+    // kernel has the module open the move fails, and the old folder stays as it was.
+    const old = target + '.old';
+    await rm(old, { recursive: true, force: true });
+    if (have) await rename(target, old); else await rm(target, { recursive: true, force: true });
+    await rename(fresh, target);
+    await rm(old, { recursive: true, force: true }).catch(() => {});
     return 'copied';
   } catch {
     return (await readModule(target, inside)) ? 'there' : 'none';
