@@ -1,0 +1,317 @@
+From f86318c04a487f954dceb88c51c9c359609594bb Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Fri, 4 Dec 2026 00:07:44 +0000
+Subject: [PATCH 37/37] proteus: WebGL 2 for every card, the Widevine key
+ system, video as the card decodes it, the line of the profile
+
+---
+ base/proteus/proteus_config.cc                |  8 +++
+ base/proteus/proteus_config.h                 |  6 +++
+ chrome/common/media/cdm_registration.cc       | 43 ++++++++++++++++
+ content/browser/client_hints/client_hints.cc  | 15 ++++++
+ .../media_capabilities/media_capabilities.cc  | 10 +++-
+ .../webgl/webgl_rendering_context_base.cc     | 51 +++++++++++++++----
+ .../network/network_state_notifier.cc         | 21 ++++++++
+ .../platform/network/network_state_notifier.h |  3 +-
+ 8 files changed, 146 insertions(+), 11 deletions(-)
+
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 71942e0dd3..4718bd3559 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -533,6 +533,14 @@ Config LoadConfig() {
+     }
+   }
+   if (const DictValue* connection = dict->FindDict("connection")) {
++    // Patch 0049: only what Chrome would call "4g" (a round trip under 270
++    // milliseconds), since that is what is then said.
++    const double rtt = connection->FindDouble("rtt").value_or(0.0);
++    const double kbps = connection->FindDouble("downlinkKbps").value_or(0.0);
++    if (rtt >= 1 && rtt <= 270 && kbps >= 50 && kbps <= 1000000) {
++      config.connection_rtt_ms = static_cast<int>(rtt);
++      config.connection_downlink_kbps = static_cast<int>(kbps);
++    }
+     const std::string type = StringOrEmpty(*connection, "type");
+     if (type == "wifi" || type == "cellular" || type == "ethernet" ||
+         type == "bluetooth" || type == "other" || type == "unknown") {
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index a0237d2522..5dc8f79222 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -346,6 +346,12 @@ struct BASE_EXPORT Config {
+   std::string connection_type;
+   double connection_downlink_max = 0;
+ 
++  // The line of the profile's device, told instead of what is measured (patch
++  // 0049): a round trip in milliseconds and a speed in kilobits per second, of
++  // a connection Chrome calls "4g". 0 means what is measured is told.
++  int connection_rtt_ms = 0;
++  int connection_downlink_kbps = 0;
++
+   bool has_geolocation = false;
+   double geolocation_latitude = 0;
+   double geolocation_longitude = 0;
+diff --git a/chrome/common/media/cdm_registration.cc b/chrome/common/media/cdm_registration.cc
+index 60a79ace42..c11f1f43a9 100644
+--- a/chrome/common/media/cdm_registration.cc
++++ b/chrome/common/media/cdm_registration.cc
+@@ -33,6 +33,12 @@
+ #if BUILDFLAG(ENABLE_WIDEVINE)
+ #include "components/cdm/common/cdm_manifest.h"
+ #include "third_party/widevine/cdm/widevine_cdm_common.h"  // nogncheck
++// Proteus: see patch 0046.
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
++#include "base/base_paths.h"
++#include "base/native_library.h"
++#include "media/cdm/cdm_paths.h"  // nogncheck
++#endif
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ #include "base/native_library.h"
+ #include "chrome/common/chrome_paths.h"
+@@ -158,9 +164,43 @@ std::unique_ptr<content::CdmInfo> GetHintedWidevine() {
+ #endif  // (BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT) && (BUILDFLAG(IS_LINUX) ||
+         // BUILDFLAG(IS_CHROMEOS)))
+ 
++// Proteus: see patch 0046. The Widevine module in a folder WidevineCdm beside
++// the browser, laid out as Chrome's is; nullptr where there is none that this
++// browser can use.
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
++std::unique_ptr<content::CdmInfo> ProteusWidevineBesideTheBrowser() {
++  base::FilePath folder;
++  if (!base::PathService::Get(base::DIR_MODULE, &folder)) {
++    return nullptr;
++  }
++  folder = folder.AppendASCII(kWidevineCdmBaseDirectory);
++  base::FilePath library =
++      media::GetPlatformSpecificDirectory(folder).AppendASCII(
++          base::GetNativeLibraryName(kWidevineCdmLibraryName));
++  media::CdmCapability capability;
++  if (!base::PathExists(library) ||
++      !ParseCdmManifestFromPath(
++          folder.Append(FILE_PATH_LITERAL("manifest.json")), &capability)) {
++    return nullptr;
++  }
++  return std::make_unique<content::CdmInfo>(
++      kWidevineKeySystem, Robustness::kSoftwareSecure, std::move(capability),
++      /*supports_sub_key_systems=*/false, kWidevineCdmDisplayName,
++      kWidevineCdmType, library);
++}
++#endif
++
+ void AddSoftwareSecureWidevine(std::vector<content::CdmInfo>* cdms) {
+   DVLOG(1) << __func__;
+ 
++  // Proteus: see patch 0046. On Windows nothing else registers a module when no
++  // components are fetched.
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) && BUILDFLAG(IS_WIN)
++  if (auto beside = ProteusWidevineBesideTheBrowser()) {
++    cdms->push_back(*beside);
++  }
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+   // On Android Widevine is done by MediaDrm, and should be supported on all
+   // devices. Register Widevine without any capabilities so that it will be
+@@ -199,6 +239,9 @@ void AddSoftwareSecureWidevine(std::vector<content::CdmInfo>* cdms) {
+   std::unique_ptr<content::CdmInfo> bundled_widevine = nullptr;
+ #if BUILDFLAG(BUNDLE_WIDEVINE_CDM)
+   bundled_widevine = GetBundledWidevine();
++#elif BUILDFLAG(ENABLE_LIBRARY_CDMS) && BUILDFLAG(IS_LINUX)
++  // Proteus: see patch 0046.
++  bundled_widevine = ProteusWidevineBesideTheBrowser();
+ #endif
+ 
+   // The hinted Widevine CDM is the CDM selected by Component Update. It may be
+diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/client_hints/client_hints.cc
+index ab1cd5c2c3..9aea73cc83 100644
+--- a/content/browser/client_hints/client_hints.cc
++++ b/content/browser/client_hints/client_hints.cc
+@@ -400,6 +400,11 @@ void AddRttHeader(net::HttpRequestHeaders* headers,
+         web_holdback_ect.value());
+   } else if (network_quality_tracker) {
+     http_rtt = network_quality_tracker->GetHttpRTT();
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      http_rtt =
++          base::Milliseconds(base::proteus::GetConfig().connection_rtt_ms);
++    }
+   } else {
+     http_rtt = net::NetworkQualityEstimatorParams::GetDefaultTypicalHttpRtt(
+         net::EFFECTIVE_CONNECTION_TYPE_UNKNOWN);
+@@ -424,6 +429,11 @@ void AddDownlinkHeader(net::HttpRequestHeaders* headers,
+   } else if (network_quality_tracker) {
+     downlink_throughput_kbps =
+         network_quality_tracker->GetDownstreamThroughputKbps();
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      downlink_throughput_kbps =
++          base::proteus::GetConfig().connection_downlink_kbps;
++    }
+   } else {
+     downlink_throughput_kbps =
+         net::NetworkQualityEstimatorParams::GetDefaultTypicalDownlinkKbps(
+@@ -448,6 +458,11 @@ void AddEctHeader(net::HttpRequestHeaders* headers,
+   } else if (network_quality_tracker) {
+     effective_connection_type =
+         static_cast<int>(network_quality_tracker->GetEffectiveConnectionType());
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      effective_connection_type =
++          static_cast<int>(net::EFFECTIVE_CONNECTION_TYPE_4G);
++    }
+   } else {
+     effective_connection_type =
+         static_cast<int>(net::EFFECTIVE_CONNECTION_TYPE_UNKNOWN);
+diff --git a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+index e38a8d41d2..96b4513738 100644
+--- a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
++++ b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+@@ -14,6 +14,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "media/base/media_switches.h"
+ #include "media/base/media_util.h"
+@@ -1520,7 +1521,14 @@ void MediaCapabilities::ResolveCallbackIfReady(int callback_id) {
+ 
+   if (UseGpuFactoriesForPowerEfficient(execution_context,
+                                        pending_cb->key_system_access)) {
+-    info->setPowerEfficient(*pending_cb->is_gpu_factories_supported);
++    // Proteus: see patch 0048.
++    bool proteus_efficient = *pending_cb->is_gpu_factories_supported;
++    const base::proteus::Config& proteus = base::proteus::GetConfig();
++    if (proteus.active && !proteus.mobile && !proteus.webgpu_vendor.empty() &&
++        pending_cb->is_builtin_video_codec.value_or(true)) {
++      proteus_efficient = true;
++    }
++    info->setPowerEfficient(proteus_efficient);
+     // Builtin video codec guarantee a certain codec can be decoded under any
+     // circumstances, and if the result is not powerEfficient and the video
+     // codec is not builtin, that means the video will failed to play at the
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+index 609c5d2208..3d888f8e16 100644
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -709,15 +709,48 @@ static String ExtractWebGLContextCreationError(
+     const Platform::WebGLContextInfo& info) {
+   StringBuilder builder;
+   builder.Append("Could not create a WebGL context");
+-  FormatWebGLStatusString(
+-      "VENDOR", info.vendor_id ? Format("0x{:04x}", info.vendor_id) : "0xffff",
+-      builder);
+-  FormatWebGLStatusString(
+-      "DEVICE", info.device_id ? Format("0x{:04x}", info.device_id) : "0xffff",
+-      builder);
+-  FormatWebGLStatusString("GL_VENDOR", info.vendor_info, builder);
+-  FormatWebGLStatusString("GL_RENDERER", info.renderer_info, builder);
+-  FormatWebGLStatusString("GL_VERSION", info.driver_version, builder);
++  // Proteus: see patch 0047.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.active && !proteus.webgl_renderer.empty()) {
++    const std::string& claimed = proteus.webgl_renderer;
++    const std::string& maker = proteus.webgl_vendor;
++    const char* vendor_id = "0xffff";
++    if (maker.find("NVIDIA") != std::string::npos) {
++      vendor_id = "0x10de";
++    } else if (maker.find("AMD") != std::string::npos ||
++               maker.find("ATI") != std::string::npos) {
++      vendor_id = "0x1002";
++    } else if (maker.find("Intel") != std::string::npos) {
++      vendor_id = "0x8086";
++    } else if (maker.find("Apple") != std::string::npos) {
++      vendor_id = "0x106b";
++    }
++    // The card's number as its name states it: (0x00002B85).
++    std::string device_id = "0xffff";
++    const size_t at = claimed.find("(0x0000");
++    if (at != std::string::npos && claimed.size() >= at + 11) {
++      device_id = "0x" + claimed.substr(at + 7, 4);
++      for (char& letter : device_id) {
++        if (letter >= 'A' && letter <= 'F') {
++          letter = static_cast<char>(letter + 32);
++        }
++      }
++    }
++    FormatWebGLStatusString("VENDOR", vendor_id, builder);
++    FormatWebGLStatusString("DEVICE", String::FromUtf8(device_id), builder);
++    FormatWebGLStatusString("GL_VENDOR", String::FromUtf8(maker), builder);
++    FormatWebGLStatusString("GL_RENDERER", String::FromUtf8(claimed), builder);
++  } else {
++    FormatWebGLStatusString(
++        "VENDOR", info.vendor_id ? Format("0x{:04x}", info.vendor_id) : "0xffff",
++        builder);
++    FormatWebGLStatusString(
++        "DEVICE", info.device_id ? Format("0x{:04x}", info.device_id) : "0xffff",
++        builder);
++    FormatWebGLStatusString("GL_VENDOR", info.vendor_info, builder);
++    FormatWebGLStatusString("GL_RENDERER", info.renderer_info, builder);
++    FormatWebGLStatusString("GL_VERSION", info.driver_version, builder);
++  }
+   FormatWebGLStatusString("Sandboxed", info.sandboxed ? "yes" : "no", builder);
+   FormatWebGLStatusString("Optimus", info.optimus ? "yes" : "no", builder);
+   FormatWebGLStatusString("AMD switchable", info.amd_switchable ? "yes" : "no",
+diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.cc b/third_party/blink/renderer/platform/network/network_state_notifier.cc
+index bd079c6128..d86a750078 100644
+--- a/third_party/blink/renderer/platform/network/network_state_notifier.cc
++++ b/third_party/blink/renderer/platform/network/network_state_notifier.cc
+@@ -28,6 +28,7 @@
+ #include <array>
+ #include <memory>
+ 
++#include "base/proteus/proteus_config.h"
+ #include "base/synchronization/lock.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "net/nqe/effective_connection_type.h"
+@@ -78,6 +79,18 @@ NetworkStateNotifier& GetNetworkStateNotifier() {
+   return network_state_notifier;
+ }
+ 
++// Proteus: see patch 0049.
++NetworkStateNotifier::NetworkStateNotifier() : has_override_(false) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.connection_rtt_ms > 0) {
++    state_.effective_type = WebEffectiveConnectionType::kType4G;
++    state_.http_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    state_.transport_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    state_.downlink_throughput_mbps =
++        static_cast<double>(proteus.connection_downlink_kbps) / 1000;
++  }
++}
++
+ NetworkStateNotifier::ScopedNotifier::ScopedNotifier(
+     NetworkStateNotifier& notifier)
+     : notifier_(notifier) {
+@@ -144,6 +157,14 @@ void NetworkStateNotifier::SetNetworkQuality(WebEffectiveConnectionType type,
+                                              base::TimeDelta transport_rtt,
+                                              int downlink_throughput_kbps) {
+   DCHECK(IsMainThread());
++  // Proteus: see patch 0049.
++  if (const base::proteus::Config& proteus = base::proteus::GetConfig();
++      proteus.connection_rtt_ms > 0) {
++    type = WebEffectiveConnectionType::kType4G;
++    http_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    transport_rtt = http_rtt;
++    downlink_throughput_kbps = proteus.connection_downlink_kbps;
++  }
+   ScopedNotifier notifier(*this);
+   {
+     base::AutoLock locker(lock_);
+diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.h b/third_party/blink/renderer/platform/network/network_state_notifier.h
+index 46df15303e..fd953aa209 100644
+--- a/third_party/blink/renderer/platform/network/network_state_notifier.h
++++ b/third_party/blink/renderer/platform/network/network_state_notifier.h
+@@ -125,7 +125,8 @@ class PLATFORM_EXPORT NetworkStateNotifier {
+     const ObserverListUniqueId id_;
+   };
+ 
+-  NetworkStateNotifier() : has_override_(false) {}
++  // Proteus: defined in the .cc file, see patch 0049.
++  NetworkStateNotifier();
+   NetworkStateNotifier(const NetworkStateNotifier&) = delete;
+   NetworkStateNotifier& operator=(const NetworkStateNotifier&) = delete;
+ 
+-- 
+2.43.0
+
