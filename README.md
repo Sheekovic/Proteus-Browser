@@ -416,7 +416,7 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
 | **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card and VP9 and AV1 are called power-efficient as a card's are, but drawing is slow and HEVC is not played; on Linux there is no WebGPU adapter. |
 | **Protected video** | The Widevine key system answers when Chrome or Edge is installed on the machine (its module is copied beside the kernel), but the kernel is not a build Google has signed: a service that asks for a verified browser may still refuse to play. |
-| **Newer than the kernel** | A profile is the kernel's Chrome version. What the next Chrome adds is not there until the kernel follows, and Chrome's built-in AI reads as unavailable. |
+| **Newer than the kernel** | A profile is the kernel's Chrome version. What the next Chrome adds is not there until the kernel follows. Chrome's built-in AI is answered for as Chrome answers ("downloadable"), but its models are Google's and never arrive. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
 | **Cameras** | Every camera a profile lists shows the same picture, in the same list of sizes. |

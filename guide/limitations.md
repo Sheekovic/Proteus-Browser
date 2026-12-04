@@ -125,8 +125,19 @@ Worth knowing before relying on it:
   against Google Chrome on the same machine with
   [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
   (`manager/tools/compare-chrome.mjs`), some 60 of 17,900 readings differ: those
-  names of the next version, the built-in AI, which reads as unavailable where
-  Chrome offers a download, and what follows from a profile's own claims.
+  names of the next version and what follows from a profile's own claims.
+- **Chrome's built-in AI is answered for, not there.** A page that asks a computer
+  profile whether the language model, the summarizer or the language detector can
+  be had is told "downloadable", as a Google Chrome that never used them says, and
+  creating one without a click is refused as Chrome refuses it (edit 0050). The
+  models themselves are Google's and reach only Google Chrome: after a click the
+  page waits as it would while Chrome fetches them, and here nothing arrives. A
+  page that really uses them on its visitors gets no answer; the one that shows
+  soonest is the language detector, a small model Chrome has within seconds of
+  the click. Read against Google Chrome on the same machine, 23 of 24 answers
+  were the same and that was the one that was not. A profile that states
+  less than 8 GB of memory says "unavailable" for the language model, a line drawn
+  near Chrome's own requirements and not read from a small computer.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

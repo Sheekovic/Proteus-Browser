@@ -533,6 +533,14 @@ Config LoadConfig() {
     }
   }
   if (const DictValue* connection = dict->FindDict("connection")) {
+    // Patch 0049: only what Chrome would call "4g" (a round trip under 270
+    // milliseconds), since that is what is then said.
+    const double rtt = connection->FindDouble("rtt").value_or(0.0);
+    const double kbps = connection->FindDouble("downlinkKbps").value_or(0.0);
+    if (rtt >= 1 && rtt <= 270 && kbps >= 50 && kbps <= 1000000) {
+      config.connection_rtt_ms = static_cast<int>(rtt);
+      config.connection_downlink_kbps = static_cast<int>(kbps);
+    }
     const std::string type = StringOrEmpty(*connection, "type");
     if (type == "wifi" || type == "cellular" || type == "ethernet" ||
         type == "bluetooth" || type == "other" || type == "unknown") {

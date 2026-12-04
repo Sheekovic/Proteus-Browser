@@ -346,6 +346,12 @@ struct BASE_EXPORT Config {
   std::string connection_type;
   double connection_downlink_max = 0;
 
+  // The line of the profile's device, told instead of what is measured (patch
+  // 0049): a round trip in milliseconds and a speed in kilobits per second, of
+  // a connection Chrome calls "4g". 0 means what is measured is told.
+  int connection_rtt_ms = 0;
+  int connection_downlink_kbps = 0;
+
   bool has_geolocation = false;
   double geolocation_latitude = 0;
   double geolocation_longitude = 0;

@@ -65,7 +65,8 @@ from tests.
 - [x] The Widevine key system, with the module of a Chrome or Edge installed on the machine (edit 0046) — on Windows; a service that asks for a verified browser is not answered by that
 - [x] VP9, AV1 and H.264 called power-efficient on a profile that names a card, whatever decodes them (edit 0048)
 - [x] How fast the connection is (`navigator.connection`'s `effectiveType`, `rtt`, `downlink`, and the request headers of the same) from the profile and not from what is measured through the proxy, where a profile read "3g" beside Chrome's "4g" (edit 0049)
-- [ ] Chrome's built-in AI answering as Chrome's does, and the names of the Chrome after the kernel's *(the second needs the next kernel)*
+- [x] Chrome's built-in AI answering as a Google Chrome that never used it does: "downloadable" on a computer profile, creation without a click refused, what Chrome has in no case still "unavailable" (edit 0050). The models are Google's and do not arrive
+- [ ] The names of the Chrome after the kernel's *(needs the next kernel)*
 - [ ] The TLS handshake of a non-Chrome identity *(large: another network stack's fingerprint)*
 - [ ] A Firefox kernel *(large: a second engine)*
 

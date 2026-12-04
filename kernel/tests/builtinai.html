@@ -1,0 +1,44 @@
+<!doctype html>
+<body>
+<img src="/slow?ms=9000" alt="">
+<script>
+// Reports what Chrome's built-in AI interfaces say of themselves.
+let finished = false;
+function finish(fields) {
+  if (finished) return;
+  finished = true;
+  document.body.innerText = 'RESULT ' + fields.join(' ');
+}
+const timed = (promise, ms) => Promise.race([promise, new Promise((ok) => setTimeout(() => ok('pending'), ms))]);
+async function ask(run, ms = 4000) {
+  try {
+    const value = await timed(run(), ms);
+    return typeof value === 'string' ? value : 'made';
+  } catch (error) {
+    return error.name;
+  }
+}
+(async () => {
+  const fields = [];
+  const has = (name) => typeof window[name] === 'function';
+  fields.push('lmThere=' + has('LanguageModel'), 'sumThere=' + has('Summarizer'), 'ldThere=' + has('LanguageDetector'));
+  if (has('LanguageModel')) {
+    fields.push('lm=' + await ask(() => LanguageModel.availability()));
+    fields.push('lmStrange=' + await ask(() => LanguageModel.availability({ expectedInputs: [{ type: 'text', languages: ['tlh'] }] })));
+    fields.push('lmPicture=' + await ask(() => LanguageModel.availability({ expectedOutputs: [{ type: 'image' }] })));
+    fields.push('lmCreate=' + await ask(() => LanguageModel.create(), 1500));
+  }
+  if (has('Summarizer')) {
+    fields.push('sum=' + await ask(() => Summarizer.availability()));
+    fields.push('sumStrange=' + await ask(() => Summarizer.availability({ expectedInputLanguages: ['tlh'] })));
+    fields.push('sumCreate=' + await ask(() => Summarizer.create(), 1500));
+  }
+  if (has('LanguageDetector')) {
+    fields.push('ld=' + await ask(() => LanguageDetector.availability()));
+    fields.push('ldStrange=' + await ask(() => LanguageDetector.availability({ expectedInputLanguages: ['tlh'] })));
+    fields.push('ldCreate=' + await ask(() => LanguageDetector.create(), 1500));
+  }
+  finish(fields);
+})().catch(error => finish(['error=' + String(error).replace(/ /g, '_')]));
+setTimeout(() => finish(['error=timeout']), 30000);
+</script>
