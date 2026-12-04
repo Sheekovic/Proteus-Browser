@@ -131,10 +131,12 @@ Worth knowing before relying on it:
   be had is told "downloadable", as a Google Chrome that never used them says, and
   creating one without a click is refused as Chrome refuses it (edit 0050). The
   models themselves are Google's and reach only Google Chrome: after a click the
-  page waits as it would while Chrome fetches them, and here nothing arrives. A
+  page waits as it would while Chrome fetches them, and the profile says
+  "downloading" from then on, as Chrome does; here nothing arrives, and it never
+  comes to say "available". A
   page that really uses them on its visitors gets no answer; the one that shows
   soonest is the language detector, a small model Chrome has within seconds of
-  the click. Read against Google Chrome on the same machine, 23 of 24 answers
+  the click. Read against Google Chrome on the same machine, 27 of 28 answers
   were the same and that was the one that was not. A profile that states
   less than 8 GB of memory says "unavailable" for the language model, a line drawn
   near Chrome's own requirements and not read from a small computer.

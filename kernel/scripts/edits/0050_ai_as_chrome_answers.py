@@ -16,7 +16,9 @@ For a profile of Chrome on a computer the answers are now Chrome's:
     for, and are left as they are.
   - `create()` without a click is refused with NotAllowedError, as Chrome refuses it.
     After a click Chrome starts fetching some gigabytes and the promise stays open
-    until they are there; here it stays open, and nothing is fetched.
+    until they are there; here it stays open, and nothing is fetched. From then on
+    Chrome says "downloading" to every page, and so does the profile: that a fetch
+    was started is kept with the profile's browser data.
 
 In the browser process the two interfaces are switched on for such a profile (they
 are off in a build that is not Google's), so that its own checks of what the page
@@ -138,54 +140,9 @@ edit(
 )
 
 # --- Creating one: refused without a click as Chrome refuses it (the code that is
-# there does that, now that the answer is "downloadable"); after a click the promise
-# stays open, as it does while Chrome fetches.
-
-edit(
-    AI + "language_model_create_client.cc",
-    "    GetResolver()->RejectWithDOMException(\n"
-    "        DOMExceptionCode::kNotAllowedError,\n"
-    "        kExceptionMessageUserActivationRequired);\n"
-    "    return;\n"
-    "  }\n"
-    "\n"
-    "  // TODO(crbug.com/476192657)",
-    "    GetResolver()->RejectWithDOMException(\n"
-    "        DOMExceptionCode::kNotAllowedError,\n"
-    "        kExceptionMessageUserActivationRequired);\n"
-    "    return;\n"
-    "  }\n"
-    "\n"
-    "  // Proteus: see patch 0050.\n"
-    "  if (ProteusModelIsDownloadable(result)) {\n"
-    "    return;\n"
-    "  }\n"
-    "\n"
-    "  // TODO(crbug.com/476192657)",
-)
-
-edit(
-    AI + "ai_writing_assistance_create_client.h",
-    "      this->GetResolver()->RejectWithDOMException(\n"
-    "          DOMExceptionCode::kNotAllowedError,\n"
-    "          kExceptionMessageUserActivationRequired);\n"
-    "      return;\n"
-    "    }\n"
-    "\n"
-    "    mojo::PendingRemote<AIMojoCreateClient> client_remote;\n",
-    "      this->GetResolver()->RejectWithDOMException(\n"
-    "          DOMExceptionCode::kNotAllowedError,\n"
-    "          kExceptionMessageUserActivationRequired);\n"
-    "      return;\n"
-    "    }\n"
-    "\n"
-    "    // Proteus: see patch 0050.\n"
-    "    if (ProteusModelIsDownloadable(result)) {\n"
-    "      return;\n"
-    "    }\n"
-    "\n"
-    "    mojo::PendingRemote<AIMojoCreateClient> client_remote;\n",
-)
+# there does that, now that the answer is "downloadable"). After a click the request
+# goes to the browser process, which keeps it open (below). The language detector's
+# model is asked for in another way, and its promise is left open here.
 
 edit(
     AI + "on_device_translation/language_detector.cc",
@@ -266,4 +223,126 @@ edit(
     "          optimization_guide::model_execution::prefs::localstate::\n"
     "              kOnDeviceAiUserSettingsEnabled)) {\n"
     "    MaybeLogOnDeviceAiSettingsDisabledWarning();\n",
+)
+
+# --- A model's creation, once a page was allowed to start it: the request is kept
+# open, as it is while Chrome fetches, and from then on the answer is "downloading".
+
+edit(
+    "components/optimization_guide/core/model_execution/model_execution_prefs.cc",
+    "void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {\n",
+    "void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {\n"
+    "  // Proteus (patch 0050): a page started the fetch of the built-in model.\n"
+    '  registry->RegisterBooleanPref("proteus.ai_fetch_started", false);\n',
+)
+
+edit(
+    MANAGER,
+    '#include "base/proteus/proteus_config.h"\n',
+    '#include "base/no_destructor.h"\n'
+    '#include "base/proteus/proteus_config.h"\n',
+)
+
+edit(
+    MANAGER,
+    "bool AIManager::IsPromptApiEnabled() const {\n"
+    "  if (ProteusAnswersAsChrome()) {\n",
+    "// A fetch that a page started: its request is kept, unanswered, and the profile\n"
+    "// remembers that there was one.\n"
+    "template <typename Client>\n"
+    "static void ProteusStartFetch(mojo::PendingRemote<Client> client) {\n"
+    "  g_browser_process->local_state()->SetBoolean(\"proteus.ai_fetch_started\",\n"
+    "                                               true);\n"
+    "  static base::NoDestructor<std::vector<mojo::ScopedMessagePipeHandle>>\n"
+    "      waiting;\n"
+    "  if (waiting->size() < 512) {\n"
+    "    waiting->push_back(client.PassPipe());\n"
+    "  }\n"
+    "}\n"
+    "\n"
+    "// What is said of a model this build cannot offer, once its fetch was started.\n"
+    "static blink::mojom::ModelAvailabilityCheckResult ProteusWhileFetching(\n"
+    "    blink::mojom::ModelAvailabilityCheckResult result) {\n"
+    "  using Result = blink::mojom::ModelAvailabilityCheckResult;\n"
+    "  if (result == Result::kAvailable || result == Result::kDownloadable ||\n"
+    "      result == Result::kDownloading || !ProteusAnswersAsChrome() ||\n"
+    "      !g_browser_process->local_state()->GetBoolean(\n"
+    "          \"proteus.ai_fetch_started\")) {\n"
+    "    return result;\n"
+    "  }\n"
+    "  return Result::kDownloading;\n"
+    "}\n"
+    "\n"
+    "bool AIManager::IsPromptApiEnabled() const {\n"
+    "  if (ProteusAnswersAsChrome()) {\n",
+)
+
+edit(
+    MANAGER,
+    "  CHECK(options);\n"
+    "  if (!IsPromptApiEnabled()) {\n",
+    "  CHECK(options);\n"
+    "  // Proteus: see patch 0050.\n"
+    "  if (ProteusAnswersAsChrome()) {\n"
+    "    ProteusStartFetch(std::move(client));\n"
+    "    return;\n"
+    "  }\n"
+    "  if (!IsPromptApiEnabled()) {\n",
+)
+
+edit(
+    MANAGER,
+    "void AIManager::CreateSummarizer(\n"
+    "    mojo::PendingRemote<blink::mojom::AIManagerCreateSummarizerClient> client,\n"
+    "    blink::mojom::AISummarizerCreateOptionsPtr options,\n"
+    "    mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor) {\n",
+    "void AIManager::CreateSummarizer(\n"
+    "    mojo::PendingRemote<blink::mojom::AIManagerCreateSummarizerClient> client,\n"
+    "    blink::mojom::AISummarizerCreateOptionsPtr options,\n"
+    "    mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor) {\n"
+    "  // Proteus: see patch 0050.\n"
+    "  if (ProteusAnswersAsChrome()) {\n"
+    "    ProteusStartFetch(std::move(client));\n"
+    "    return;\n"
+    "  }\n",
+)
+
+WRAP = (
+    "  // Proteus: see patch 0050.\n"
+    "  callback = base::BindOnce(\n"
+    "      [](decltype(callback) answer,\n"
+    "         blink::mojom::ModelAvailabilityCheckResult result) {\n"
+    "        std::move(answer).Run(ProteusWhileFetching(result));\n"
+    "      },\n"
+    "      std::move(callback));\n"
+)
+
+edit(
+    MANAGER,
+    "  if (base::FeatureList::IsEnabled(\n"
+    "          optimization_guide::kOptimizationGuideManifestBroker)) {\n"
+    "    CanCreateSessionWithConfig<\n"
+    "        optimization_guide::proto::PromptApiFeatureConfig>(\n"
+    "        optimization_guide::mojom::OnDeviceFeature::kPromptApi,\n"
+    "        input_capabilities, std::move(callback));\n",
+    WRAP +
+    "  if (base::FeatureList::IsEnabled(\n"
+    "          optimization_guide::kOptimizationGuideManifestBroker)) {\n"
+    "    CanCreateSessionWithConfig<\n"
+    "        optimization_guide::proto::PromptApiFeatureConfig>(\n"
+    "        optimization_guide::mojom::OnDeviceFeature::kPromptApi,\n"
+    "        input_capabilities, std::move(callback));\n",
+)
+
+edit(
+    MANAGER,
+    "  if (base::FeatureList::IsEnabled(\n"
+    "          optimization_guide::kOptimizationGuideManifestBroker)) {\n"
+    "    CanCreateSessionWithConfig<\n"
+    "        optimization_guide::proto::SummarizerFeatureConfig>(\n",
+    WRAP +
+    "  if (base::FeatureList::IsEnabled(\n"
+    "          optimization_guide::kOptimizationGuideManifestBroker)) {\n"
+    "    CanCreateSessionWithConfig<\n"
+    "        optimization_guide::proto::SummarizerFeatureConfig>(\n",
 )
