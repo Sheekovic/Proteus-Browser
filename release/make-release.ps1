@@ -53,9 +53,9 @@ if (-not $Fetch) {
   $kernelTar = Join-Path $env:TEMP 'proteus-stage.tar'
   $bundleTar = Join-Path $env:TEMP 'proteus-release-stage.tar'
   Remove-Item $kernelTar, $bundleTar -ErrorAction SilentlyContinue
-  tar -cf $kernelTar -C "$repo\kernel" src tests -C "$repo\kernel\scripts" edits
+  & "$env:SystemRoot\System32\tar.exe" -cf $kernelTar -C "$repo\kernel" src tests -C "$repo\kernel\scripts" edits
   if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
-  tar -cf $bundleTar -C $repo --exclude 'manager/test' manager release LICENSE branding/proteus.ico
+  & "$env:SystemRoot\System32\tar.exe" -cf $bundleTar -C $repo --exclude 'manager/test' manager release LICENSE branding/proteus.ico
   if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
   scp @ssh -q $kernelTar "${h}:/opt/proteus/stage.tar"
   if ($LASTEXITCODE -ne 0) { throw 'upload failed' }
@@ -115,7 +115,10 @@ $patches = Join-Path $env:TEMP 'proteus-patches.tar'
 scp @ssh -q "${h}:/opt/proteus/patches.tar" $patches
 if ($LASTEXITCODE -ne 0) { throw 'download of the patch series failed' }
 Remove-Item "$repo\kernel\patches\*.patch", "$repo\kernel\patches\boringssl\*.patch" -ErrorAction SilentlyContinue
-tar -xf $patches -C "$repo\kernel\patches"
+# Windows' own tar by its path: started from Git Bash, plain `tar` is Git's, which takes
+# the C: of a path for the name of a machine, and the series was left empty.
+& "$env:SystemRoot\System32\tar.exe" -xf $patches -C "$repo\kernel\patches"
+if ($LASTEXITCODE -ne 0) { throw 'unpacking the patch series failed; git checkout -- kernel/patches brings the old one back' }
 Write-Host "Bundles: $out"
 Get-ChildItem $out | ForEach-Object { Write-Host ("  {0}  {1:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
 Write-Host "Patch series: kernel\patches ($((Get-ChildItem "$repo\kernel\patches\*.patch").Count) patches, and $((Get-ChildItem "$repo\kernel\patches\boringssl\*.patch").Count) for BoringSSL)"

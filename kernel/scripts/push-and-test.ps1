@@ -14,7 +14,7 @@ $ssh = '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'
 $tar = Join-Path $env:TEMP 'proteus-stage.tar'
 if (Test-Path $tar) { Remove-Item $tar }
 # Archive layout: src/..., tests/..., edits/...
-tar -cf $tar -C $kernel src tests -C "$kernel\scripts" edits
+& "$env:SystemRoot\System32\tar.exe" -cf $tar -C $kernel src tests -C "$kernel\scripts" edits
 if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
 
 scp @ssh -q $tar "${h}:/opt/proteus/stage.tar"

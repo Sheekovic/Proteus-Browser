@@ -11,7 +11,7 @@ $ssh = '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'
 
 $tar = Join-Path $env:TEMP 'proteus-manager-stage.tar'
 if (Test-Path $tar) { Remove-Item $tar }
-tar -cf $tar -C $repo manager -C "$repo\kernel" tests
+& "$env:SystemRoot\System32\tar.exe" -cf $tar -C $repo manager -C "$repo\kernel" tests
 if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
 
 scp @ssh -q $tar "${h}:/opt/proteus/manager-stage.tar"
