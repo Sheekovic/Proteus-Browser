@@ -183,9 +183,14 @@ edit(
     MANAGER,
     '#include "base/feature_list.h"\n',
     '#include "base/feature_list.h"\n'
+    '#include "base/no_destructor.h"\n'
     '#include "base/proteus/proteus_config.h"\n',
 )
 
+# With them, what a model's creation needs once a page was allowed to start it: the
+# request is kept open, as it is while Chrome fetches, and from then on the answer is
+# "downloading". (All of it in one edit: a script is run again while it is the newest,
+# and an edit whose text a later one took apart would be made twice.)
 edit(
     MANAGER,
     "bool AIManager::IsPromptApiEnabled() const {\n",
@@ -193,6 +198,32 @@ edit(
     "static bool ProteusAnswersAsChrome() {\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
     "  return proteus.active && !proteus.mobile && proteus.chrome_object;\n"
+    "}\n"
+    "\n"
+    "// A fetch that a page started: its request is kept, unanswered, and the profile\n"
+    "// remembers that there was one.\n"
+    "template <typename Client>\n"
+    "static void ProteusStartFetch(mojo::PendingRemote<Client> client) {\n"
+    "  g_browser_process->local_state()->SetBoolean(\"proteus.ai_fetch_started\",\n"
+    "                                               true);\n"
+    "  static base::NoDestructor<std::vector<mojo::ScopedMessagePipeHandle>>\n"
+    "      waiting;\n"
+    "  if (waiting->size() < 512) {\n"
+    "    waiting->push_back(client.PassPipe());\n"
+    "  }\n"
+    "}\n"
+    "\n"
+    "// What is said of a model this build cannot offer, once its fetch was started.\n"
+    "static blink::mojom::ModelAvailabilityCheckResult ProteusWhileFetching(\n"
+    "    blink::mojom::ModelAvailabilityCheckResult result) {\n"
+    "  using Result = blink::mojom::ModelAvailabilityCheckResult;\n"
+    "  if (result == Result::kAvailable || result == Result::kDownloadable ||\n"
+    "      result == Result::kDownloading || !ProteusAnswersAsChrome() ||\n"
+    "      !g_browser_process->local_state()->GetBoolean(\n"
+    "          \"proteus.ai_fetch_started\")) {\n"
+    "    return result;\n"
+    "  }\n"
+    "  return Result::kDownloading;\n"
     "}\n"
     "\n"
     "bool AIManager::IsPromptApiEnabled() const {\n"
@@ -234,47 +265,6 @@ edit(
     "void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {\n"
     "  // Proteus (patch 0050): a page started the fetch of the built-in model.\n"
     '  registry->RegisterBooleanPref("proteus.ai_fetch_started", false);\n',
-)
-
-edit(
-    MANAGER,
-    '#include "base/proteus/proteus_config.h"\n',
-    '#include "base/no_destructor.h"\n'
-    '#include "base/proteus/proteus_config.h"\n',
-)
-
-edit(
-    MANAGER,
-    "bool AIManager::IsPromptApiEnabled() const {\n"
-    "  if (ProteusAnswersAsChrome()) {\n",
-    "// A fetch that a page started: its request is kept, unanswered, and the profile\n"
-    "// remembers that there was one.\n"
-    "template <typename Client>\n"
-    "static void ProteusStartFetch(mojo::PendingRemote<Client> client) {\n"
-    "  g_browser_process->local_state()->SetBoolean(\"proteus.ai_fetch_started\",\n"
-    "                                               true);\n"
-    "  static base::NoDestructor<std::vector<mojo::ScopedMessagePipeHandle>>\n"
-    "      waiting;\n"
-    "  if (waiting->size() < 512) {\n"
-    "    waiting->push_back(client.PassPipe());\n"
-    "  }\n"
-    "}\n"
-    "\n"
-    "// What is said of a model this build cannot offer, once its fetch was started.\n"
-    "static blink::mojom::ModelAvailabilityCheckResult ProteusWhileFetching(\n"
-    "    blink::mojom::ModelAvailabilityCheckResult result) {\n"
-    "  using Result = blink::mojom::ModelAvailabilityCheckResult;\n"
-    "  if (result == Result::kAvailable || result == Result::kDownloadable ||\n"
-    "      result == Result::kDownloading || !ProteusAnswersAsChrome() ||\n"
-    "      !g_browser_process->local_state()->GetBoolean(\n"
-    "          \"proteus.ai_fetch_started\")) {\n"
-    "    return result;\n"
-    "  }\n"
-    "  return Result::kDownloading;\n"
-    "}\n"
-    "\n"
-    "bool AIManager::IsPromptApiEnabled() const {\n"
-    "  if (ProteusAnswersAsChrome()) {\n",
 )
 
 edit(

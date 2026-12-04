@@ -36,6 +36,9 @@ BASE_COMMIT=5ff9b21a37
 # with patches of its own: the commit Chromium pins, which they start from.
 BORINGSSL=third_party/boringssl/src
 BORINGSSL_BASE=ea9f3a34c3
+# So is ANGLE, which draws WebGL (third_party/angle): patch 0037 changes it.
+ANGLE=third_party/angle
+ANGLE_BASE=5325970247
 TOOLCHAIN_UPSTREAM=3bfcb536c8
 TOOLCHAIN_OURS=e1fc4eb033
 
@@ -68,21 +71,24 @@ G="git -c user.name=Proteus -c user.email=proteus@localhost"
 git add -A -- $(cd "$ROOT/stage/src" && find . -type f | sed 's|^\./||')
 # Not BoringSSL's pointer: its changes are commits in its own repository, exported below.
 git add -u -- . ":(exclude)$BORINGSSL"
-if [ -n "$(git -C "$BORINGSSL" status --short --untracked-files=no)" ]; then
-  [ -n "$MESSAGE" ] || { echo "BoringSSL has uncommitted changes: give a commit message"; exit 1; }
-  git -C "$BORINGSSL" add -u
-  $G -C "$BORINGSSL" commit -q -m "proteus: $MESSAGE"
-fi
+for inner in "$BORINGSSL" "$ANGLE"; do
+  if [ -n "$(git -C "$inner" status --short --untracked-files=no)" ]; then
+    [ -n "$MESSAGE" ] || { echo "$inner has uncommitted changes: give a commit message"; exit 1; }
+    git -C "$inner" add -u
+    $G -C "$inner" commit -q -m "proteus: $MESSAGE"
+  fi
+done
 if ! git diff --cached --quiet; then
   [ -n "$MESSAGE" ] || { echo "the kernel has uncommitted changes: give a commit message"; exit 1; }
   $G commit -q -m "proteus: $MESSAGE"
 fi
 git log --oneline -3
-rm -rf "$ROOT/patches" && mkdir -p "$ROOT/patches/boringssl"
+rm -rf "$ROOT/patches" && mkdir -p "$ROOT/patches/boringssl" "$ROOT/patches/angle"
 $G format-patch -q "$BASE_COMMIT" -o "$ROOT/patches"
 $G -C "$BORINGSSL" format-patch -q "$BORINGSSL_BASE" -o "$ROOT/patches/boringssl"
+$G -C "$ANGLE" format-patch -q "$ANGLE_BASE" -o "$ROOT/patches/angle"
 tar -cf "$ROOT/patches.tar" -C "$ROOT/patches" .
-echo "patches: $(ls "$ROOT/patches"/*.patch | wc -l), for BoringSSL: $(ls "$ROOT/patches/boringssl" | wc -l)"
+echo "patches: $(ls "$ROOT/patches"/*.patch | wc -l), for BoringSSL: $(ls "$ROOT/patches/boringssl" | wc -l), for ANGLE: $(ls "$ROOT/patches/angle" | wc -l)"
 
 echo "== 3. Windows kernel  $(date -u +%FT%TZ)"
 cd "$ROOT"
