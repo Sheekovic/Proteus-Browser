@@ -1,6 +1,6 @@
 ---
 name: proteus
-description: Drive the Proteus anti-detect browser - create and manage browser profiles (each with its own device identity and proxy), start and stop them, and work inside their pages (open tabs, read text, run scripts, take screenshots, move cookies). Use when the user asks to make, list, start, stop or change Proteus profiles, to check a proxy, to open or automate a site in a profile, or to set Proteus up for an AI assistant.
+description: Drive the Proteus anti-detect browser - create and manage browser profiles (each with its own device identity and proxy), start and stop them, and work inside their pages (open tabs, read text, click, type and scroll as a hand does, run scripts, take screenshots, move cookies). Use when the user asks to make, list, start, stop or change Proteus profiles, to check a proxy, to open or automate a site in a profile, or to set Proteus up for an AI assistant.
 ---
 
 # Proteus
@@ -39,7 +39,8 @@ Another port: `--port <n>` or `PROTEUS_PORT`; use that port in every address bel
 `GET /api` lists every route.
 
 **MCP** - the same abilities as tools (`list_profiles`, `create_profile`,
-`start_profile`, `open_tab`, `page_text`, `evaluate`, `screenshot`, ...). If tools
+`start_profile`, `open_tab`, `page_text`, `click`, `type`, `scroll`, `evaluate`,
+`screenshot`, ...). If tools
 named like that are available in this session, prefer them. To connect an assistant:
 
 - over HTTP: `http://127.0.0.1:5310/mcp` (the manager must be running);
@@ -202,10 +203,42 @@ curl -s -X PUT http://127.0.0.1:5310/api/profiles/<id>/cookies -H 'Content-Type:
      -d '[{"name": "sid", "value": "...", "domain": ".example.com", "path": "/", "secure": true}]'
 ```
 
-To act on a page (click, type), use `evaluate` for simple cases, or connect a CDP
-client to `debuggerUrl` for real input events, which sites cannot tell from a person's.
+To act on a page, use the three routes that work as a hand does (MCP: `click`, `type`,
+`scroll`). The page receives real, trusted input events: the pointer travels to its
+target along a curve, keys go down and up one by one, the wheel turns in notches.
+
+```bash
+# Click an element (CSS selector), or a place in the page's view
+curl -s -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/click -H 'Content-Type: application/json' -d '{"selector": "#submit"}'
+curl -s -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/click -H 'Content-Type: application/json' -d '{"x": 420, "y": 310}'
+
+# Type; with a selector the element is clicked first. "\n" is Enter, "\t" is Tab
+curl -s -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/type -H 'Content-Type: application/json' -d '{"selector": "input[name=q]", "text": "proteus browser\n"}'
+
+# Turn the wheel by that many pixels (down when positive)
+curl -s -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/scroll -H 'Content-Type: application/json' -d '{"y": 700}'
+```
+
+- They take time, as a hand does: a click about a second, typing about six
+  characters a second. Do not treat the wait as a failure.
+- A selector that is off the view is scrolled into it first; one that matches nothing,
+  or something not shown, is refused with a message. An element inside an iframe is
+  not reached by selector: click it by `x` and `y` instead.
+- Text is at most 5000 characters for one call.
+- Do not use `evaluate` to click or to fill a field (`element.click()`, setting
+  `value`): those events are not trusted and a page can tell. Keep `evaluate` for
+  reading. A CDP client on `debuggerUrl` is the other way to send real input.
+- These do not make a challenge go away. A CAPTCHA or a "verify you are human" step
+  is the user's to solve in the profile's window: stop and tell them.
+
 Prefer reading with `text` over screenshots; take a screenshot when layout matters or
 the user wants to see the page.
+
+What a profile shows a page besides its identity, when asked: `navigator.connection`
+and the `RTT`/`Downlink`/`ECT` headers are the profile's own and do not follow the
+proxy's speed; every profile has WebGL 2; the Widevine key system answers, and
+protected video plays only when Chrome or Edge is installed on the machine (their
+module is used; Proteus ships none).
 
 ## 6. Rules
 
@@ -230,6 +263,9 @@ the user wants to see the page.
 *"Open example.com in a new German profile through this proxy"* - check the proxy,
 create a profile with the proxy and `matchProxy: true`, start it, open a tab, read
 `text`, report what the page shows and where the proxy came out.
+
+*"Search for X on this site"* - open the tab, `type` into the search field with a
+selector and a closing `\n`, wait for the page, read `text`.
 
 *"Is my profile detected?"* - start it and open the project's test page,
 <https://sheekovic.github.io/Proteus-Browser/test.html>, then read its text: it lists
