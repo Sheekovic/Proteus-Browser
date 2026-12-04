@@ -31,11 +31,11 @@ FLAVOUR=${4:-}
 SRC="$ROOT/chromium/src"
 # The commit the patch series starts from, and the Windows toolchain package the
 # cross-build uses (upstream's hash, and the hash of the package made on this server).
-BASE_COMMIT=6dc9bc3bda
+BASE_COMMIT=5ff9b21a37
 # BoringSSL is a repository of its own inside the checkout (third_party/boringssl/src),
 # with patches of its own: the commit Chromium pins, which they start from.
 BORINGSSL=third_party/boringssl/src
-BORINGSSL_BASE=5b83e5d1ab
+BORINGSSL_BASE=ea9f3a34c3
 TOOLCHAIN_UPSTREAM=3bfcb536c8
 TOOLCHAIN_OURS=e1fc4eb033
 

@@ -229,7 +229,7 @@ edit(
 # open, as it is while Chrome fetches, and from then on the answer is "downloading".
 
 edit(
-    "components/optimization_guide/core/model_execution/model_execution_prefs.cc",
+    "components/optimization_guide/core/model_execution/on_device_prefs.cc",
     "void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {\n",
     "void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {\n"
     "  // Proteus (patch 0050): a page started the fetch of the built-in model.\n"
