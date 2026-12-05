@@ -21,7 +21,7 @@ const page = await browser.contexts()[0].newPage();
 
 [`manager/test/e2e/automation.mjs`](../manager/test/e2e/automation.mjs) checks it on the
 real kernel, with a page that looks for what detection scripts look for. Driven by
-either library, on kernel 157.0.8103.79: `navigator.webdriver` is false, nothing the
+either library, on kernel 158.0.8127.108: `navigator.webdriver` is false, nothing the
 page logs is read by the debugger client (the page's own getter is not run), no names
 are left on the page, the page area and pixel ratio stay the profile's, and a click is
 the browser's own, placed on the screen where the window is, after the pointer moved

@@ -10,7 +10,7 @@ import { buildKernelArgs } from '../src/kernelConfig.ts';
 import { identityFromPreset, listPresets } from '../src/presets.ts';
 import { type Profile, validateProfile } from '../src/profile.ts';
 
-const KERNEL = '157.0.8103.79';
+const KERNEL = '158.0.8127.108';
 const file = JSON.parse(readFileSync(new URL('../src/screens.json', import.meta.url), 'utf8'));
 const profileOf = (identity: object): Profile => ({
   ...identity, id: 'x', name: 'n', notes: '', createdAt: '', updatedAt: '', languages: [], timezone: '',

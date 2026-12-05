@@ -92,9 +92,11 @@ const SAFARI_27: Reference = {
 /** The Safari major that reference was measured from. */
 const SAFARI_REFERENCE = 27;
 
-/** The oldest and newest Chrome major the reference is taken to hold for. */
+/** The oldest and newest Chrome major that was measured as a stock browser. */
 const CHROME_REFERENCE_FROM = 157;
-const CHROME_REFERENCE_TO = 158;
+const CHROME_MEASURED_TO = 158;
+/** The newest the reference is taken to hold for: the version after, not measured. */
+const CHROME_REFERENCE_TO = 159;
 
 /**
  * The shape the claimed browser makes, when one has been measured for it. Chrome 157
@@ -168,7 +170,7 @@ export function reportTransport(profile: Pick<Profile, 'userAgent' | 'uaData' | 
     if (produces.http2 !== null && produces.http2.fingerprint !== reference.http2) {
       differences.push(`HTTP/2: produced ${produces.http2.fingerprint}, ${reference.measuredFrom} sends ${reference.http2}.`);
     }
-    if (claim.browser === 'Chrome' && claim.major !== null && claim.major > CHROME_REFERENCE_FROM) {
+    if (claim.browser === 'Chrome' && claim.major !== null && claim.major > CHROME_MEASURED_TO) {
       notes.push(`A stock Chrome ${claim.major} has not been measured: the expected shape is that of ${reference.measuredFrom}.`);
     }
     if (claim.browser === 'Safari') {

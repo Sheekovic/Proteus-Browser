@@ -25,11 +25,11 @@ Worth knowing before relying on it:
   The kernel is desktop Chrome. What it offers a page was compared, name by name, with
   what Safari on an iPhone 17 Pro Max and Chrome on a Galaxy offer
   ([`read-surface.mjs`](../manager/tools/read-surface.mjs) serves the page that reads it).
-  An iPhone profile hides everything Safari was read not to have: the 291 members of
+  An iPhone profile hides everything Safari was read not to have: the 302 members of
   the global object (`EyeDropper`, `Notification`, `requestIdleCallback`, WebUSB,
   WebXR, …; all but `MediaSource` and its buffers, kept so that video in pieces still
   plays), what Safari has in a page and not in a worker or the other way round, the
-  423 members of 117 interfaces, their static members and their constants. Read back
+  443 members of 121 interfaces, their static members and their constants. Read back
   on the kernel, four are left that nothing can remove from outside: `Symbol.dispose`
   and `Symbol.asyncDispose`, and the constants `PERSISTENT` and `TEMPORARY` of a
   page's global object. The other side, what Safari has and the kernel lacks, a page
@@ -43,13 +43,12 @@ Worth knowing before relying on it:
   would mislead a page that uses it; and `navigator.gpu` is hidden although Safari
   has it, because the kernel's would describe this machine's graphics card. An Android
   profile was compared with a Galaxy's Chrome before and after an update (152 and
-  158, one older and one newer than the kernel) and hides what neither has (window
+  158, the kernel's own version) and hides what neither has (window
   sharing, local fonts, the built-in language models, …), with `navigator.contacts`,
   `NDEFReader`, `BarcodeDetector` and the like switched on. Read back on the kernel
   it has nothing the phone's Chrome 158 lacks, in a page or in a worker, and of the
-  members the phone has, three are missing: a link's `hrefTranslate`, which waits for
-  a translating service a profile's browser does not start, and two members of a
-  resource's timing that the kernel's version of Chrome does not have yet. (The
+  members the phone has, one is missing: a link's `hrefTranslate`, which waits for
+  a translating service a profile's browser does not start. (The
   others the phone has and a desktop Chrome keeps switched off are switched on: a
   file field's `capture`, `navigator.globalPrivacyControl`, and the like.)
 - **A window's frame is this machine's.** How thick the bars around the page are
@@ -121,11 +120,14 @@ Worth knowing before relying on it:
   its own requests, and those take as long as the proxy makes them: a slow proxy
   is a slow connection to any site, whatever the browser says of itself.
 - **A profile is as new as its kernel.** A Chrome profile claims the kernel's
-  version, so what a newer Chrome adds is missing until the kernel follows. Read
-  against Google Chrome on the same machine with
+  version, so what a newer Chrome adds is missing until the kernel follows; the
+  kernel is Chrome 158, the one nearly everybody had when it moved there. Read
+  against Google Chrome 158 on the same machine with
   [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
-  (`manager/tools/compare-chrome.mjs`), some 60 of 17,900 readings differ: those
-  names of the next version and what follows from a profile's own claims.
+  (`manager/tools/compare-chrome.mjs`), 15 of 17,900 readings differ: what follows
+  from a profile's own claims (its memory, processors, screen and connection), and
+  one name, a link's `hrefTranslate`, which waits for a translating service a
+  profile's browser does not start.
 - **Chrome's built-in AI is answered for, not there.** A page that asks a computer
   profile whether the language model, the summarizer or the language detector can
   be had is told "downloadable", as a Google Chrome that never used them says, and

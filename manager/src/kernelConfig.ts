@@ -253,6 +253,15 @@ const QUIET_DISABLED_FEATURES = [
 export const CHROME_ONLY_FEATURES = ['BrowsingTopics', 'ConversionMeasurement', 'FencedFrames'];
 
 /**
+ * The other way round: what a Chromium build switches on by the list of experiments
+ * it is built with, and Google's stable Chrome does not have. Chromium 158 gives a
+ * page `navigator.globalPrivacyControl` that way; Chrome 158 on a computer has no
+ * such name (read side by side, tools/compare-chrome.mjs). Chrome on an Android
+ * phone was read to have it, and such a profile asks for it by name.
+ */
+export const CHROMIUM_ONLY_FEATURES = ['GlobalPrivacyControlApi'];
+
+/**
  * Started "as administrator" on Windows, Chrome starts itself again without those
  * rights and the process that was started ends at once. Whoever started it then
  * believes the browser was closed: the manager stopped itself and left its window
@@ -317,6 +326,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // Safari's handshake is reproduced for TLS over TCP and HTTP/2. Over QUIC the
   // kernel would be Chrome again, so a Safari profile does not use it.
   if (profile.os === 'ios') args.push('--disable-quic');
+  if (profile.os !== 'android') disabled.push(...CHROMIUM_ONLY_FEATURES);
   if (paths.networkSandbox === false) disabled.push('NetworkServiceSandbox');
   args.push(`--disable-features=${disabled.join(',')}`);
   if (paths.proxyServer !== undefined) {

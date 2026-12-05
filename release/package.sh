@@ -65,8 +65,11 @@ common() {  # common <bundle dir>
 # --- Windows
 WIN="$WORK/win/Proteus"
 common "$WIN"
+# The manifest named after the version, the newest one only: a build folder that was
+# used for an earlier Chromium still has that one's, and the manager, which reads the
+# kernel's version from the name, would not know which of two to believe.
 (cd "$KERNEL_WIN" && cp --parents chrome.exe chromedriver.exe chrome.dll chrome_elf.dll chrome_wer.dll ./*.pak icudtl.dat \
-    snapshot_blob.bin ./*.manifest d3dcompiler_47.dll dxcompiler.dll libEGL.dll libGLESv2.dll \
+    snapshot_blob.bin "$(ls -t ./*.manifest | head -n 1)" d3dcompiler_47.dll dxcompiler.dll libEGL.dll libGLESv2.dll \
     vk_swiftshader.dll vk_swiftshader_icd.json vulkan-1.dll msvcp140*.dll vcruntime140*.dll \
     vccorlib140.dll locales/*.pak "$WIN/kernel/")
 cp -r "$KERNEL_WIN/MEIPreload" "$WIN/kernel/"

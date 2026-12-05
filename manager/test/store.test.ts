@@ -361,7 +361,8 @@ test('a phone profile has no more of the web than its browser does', async () =>
   // screens, the colour picker and HID. And what only a phone has is switched on.
   const phone = await store.createProfile({ os: 'android' });
   const android = buildKernelConfig(phone).hide;
-  assert.deepEqual(android.Navigator, ['registerProtocolHandler', 'unregisterProtocolHandler']);
+  // (navigator.install came with desktop Chrome 158; the phone's 158 was read without it.)
+  assert.deepEqual(android.Navigator, ['install', 'registerProtocolHandler', 'unregisterProtocolHandler']);
   assert.ok(!('Screen' in android), 'a phone has the members for several screens');
   for (const name of ['queryLocalFonts', 'CaptureController', 'LanguageModel', 'documentPictureInPicture', 'PressureObserver']) {
     assert.ok(android.globalThis.includes(name), name);

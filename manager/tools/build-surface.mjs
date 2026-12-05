@@ -78,7 +78,10 @@ const realGlobals = allGlobals(real);
 const kernelGlobals = new Set(kernels.flatMap((kernel) => [...allGlobals(kernel)]));
 // In the page and in a worker one list is used, so a name goes only if the real
 // browser has it in neither.
-const extra = [...kernelGlobals].filter((name) => !realGlobals.has(name) && !KEEP.has(name)).sort();
+// The reading page's own functions are no part of a browser: a reading made with an
+// earlier page has fewer of them, and they would be taken for names to hide.
+const READER = new Set(['own', 'readScope', 'describe', 'readShapes', 'workerSource']);
+const extra = [...kernelGlobals].filter((name) => !realGlobals.has(name) && !KEEP.has(name) && !READER.has(name)).sort();
 
 // A beginning stands for its names when everything the kernel or the real browser has
 // with that beginning is to go.
@@ -202,7 +205,6 @@ for (const name of [...interfaceNames].sort()) {
 
 // --- What cannot be done from outside: what the real browser has and the kernel lacks ---
 // (Not the functions of the page that did the reading, which an older reading of the kernel does not have.)
-const READER = new Set(['own', 'readScope', 'describe', 'readShapes', 'workerSource']);
 const missing = [...realGlobals].filter((name) => !kernelGlobals.has(name) && !READER.has(name)).sort();
 
 // --- What can be added (kernel patch 0040) ------------------------------------------------

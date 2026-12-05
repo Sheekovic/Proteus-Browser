@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/Sheekovic/Proteus-Browser/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Sheekovic/Proteus-Browser?label=release&color=1857c9"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-22c1c9">
-  <img alt="Chromium 157" src="https://img.shields.io/badge/Chromium-157.0.8103.79-0b2559">
+  <img alt="Chromium 158" src="https://img.shields.io/badge/Chromium-158.0.8127.108-0b2559">
   <a href="https://github.com/Sheekovic/Proteus-Browser/actions/workflows/manager-tests.yml"><img alt="Manager tests" src="https://github.com/Sheekovic/Proteus-Browser/actions/workflows/manager-tests.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: BSD 3-Clause" src="https://img.shields.io/badge/license-BSD%203--Clause-1857c9"></a>
 </p>
@@ -265,7 +265,7 @@ The Proteus window opens. Create a profile and press **Start**.
 <summary><b>Building the kernel</b></summary>
 <br>
 
-The kernel is Chromium **157.0.8103.79** (pinned in
+The kernel is Chromium **158.0.8127.108** (pinned in
 [`kernel/CHROMIUM_VERSION`](kernel/CHROMIUM_VERSION)) with the patches in
 [`kernel/patches`](kernel/patches) applied in order. BoringSSL, the TLS library, and ANGLE, which draws WebGL, are
 repositories of their own inside a Chromium checkout, so the one patch that touches

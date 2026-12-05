@@ -9,7 +9,7 @@ import { generateIdentity, readCapabilities, readCardCount } from '../src/finger
 import { identityFromPreset, listPresets } from '../src/presets.ts';
 import { cleanWebGLCaps } from '../src/webglCaps.ts';
 
-const KERNEL = '157.0.8103.79';
+const KERNEL = '158.0.8127.108';
 const file = JSON.parse(readFileSync(new URL('../src/gpus.json', import.meta.url), 'utf8'));
 
 test('the file of readings holds cards a person\'s computer has, each with all it was read to do', () => {

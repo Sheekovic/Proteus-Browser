@@ -94,13 +94,13 @@ the browser claims. `GET /api/profiles/<id>/transport` measures both and sets th
 beside the claim:
 
 ```json
-{ "claims":   { "browser": "Chrome", "version": "157.0.8103.79", "userAgent": "Mozilla/5.0 …" },
-  "kernel":   { "version": "157.0.8103.79" },
+{ "claims":   { "browser": "Chrome", "version": "158.0.8127.108", "userAgent": "Mozilla/5.0 …" },
+  "kernel":   { "version": "158.0.8127.108" },
   "produces": { "tls":   { "ja4": "t13d1517h2_8daaf6152771_cb7bf5808d99", "ciphers": ["1301", "…"], "extensions": ["0000", "…"], "…": "…" },
                 "http2": { "fingerprint": "1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p", "settings": [[1, 65536], "…"],
                            "pseudoHeaders": [":method", ":authority", ":scheme", ":path"], "headers": ["sec-ch-ua", "…"] },
                 "userAgent": "Mozilla/5.0 …" },
-  "expected": { "ja4": "t13d1517h2_8daaf6152771_cb7bf5808d99", "http2": "1:65536;…|m,a,s,p", "measuredFrom": "Chrome 157.0.8103.79, Windows 11" },
+  "expected": { "ja4": "t13d1517h2_8daaf6152771_cb7bf5808d99", "http2": "1:65536;…|m,a,s,p", "measuredFrom": "Chrome 157.0.8103.79 and 158.0.8127.89, Windows 11" },
   "agrees": true, "differences": [], "notes": ["…"] }
 ```
 
@@ -120,27 +120,28 @@ A profile is started so that its handshake is the one its claim goes with
 Google's switch on an experiment Chrome has off (`AddTLSServerHandshakePadding`), which
 adds a TLS extension, `0x12e0`; with it a profile sent
 `t13d1518h2_8daaf6152771_4980c97edce0`. The manager now turns it off. What each
-ready-made setup claims and produces, measured on Windows 11 with kernel 157.0.8103.79:
+ready-made setup claims and produces, measured on Windows 11 with kernel 158.0.8127.108:
 
 | Setup | Claims | TLS (JA4) | HTTP/2 | Agrees |
 | --- | --- | --- | --- | --- |
-| `windows-office-laptop` | Chrome 157.0.8103.79, Windows | `t13d1517h2_8daaf6152771_cb7bf5808d99` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | yes |
-| `windows-laptop` | Chrome 157.0.8103.79, Windows | same | same | yes |
-| `windows-desktop` | Chrome 157.0.8103.79, Windows | same | same | yes |
-| `windows-gaming-desktop` | Chrome 157.0.8103.79, Windows | same | same | yes |
-| `macbook-air` | Chrome 157.0.8103.79, macOS | same | same | yes |
-| `macbook-pro-14` | Chrome 157.0.8103.79, macOS | same | same | yes |
-| `linux-desktop` | Chrome 157.0.8103.79, Linux | same | same | yes |
-| `pixel-8` | Chrome 157.0.8103.79, Android | same | same | yes |
-| `galaxy-a34` | Chrome 157.0.8103.79, Android | same | same | yes |
+| `windows-office-laptop` | Chrome 158.0.8127.108, Windows | `t13d1517h2_8daaf6152771_cb7bf5808d99` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | yes |
+| `windows-laptop` | Chrome 158.0.8127.108, Windows | same | same | yes |
+| `windows-desktop` | Chrome 158.0.8127.108, Windows | same | same | yes |
+| `windows-gaming-desktop` | Chrome 158.0.8127.108, Windows | same | same | yes |
+| `macbook-air` | Chrome 158.0.8127.108, macOS | same | same | yes |
+| `macbook-pro-14` | Chrome 158.0.8127.108, macOS | same | same | yes |
+| `linux-desktop` | Chrome 158.0.8127.108, Linux | same | same | yes |
+| `pixel-8` | Chrome 158.0.8127.108, Android | same | same | yes |
+| `galaxy-a34` | Chrome 158.0.8127.108, Android | same | same | yes |
 | `iphone-15` | Safari 27.2, iPhone | `t13d2013h2_a09f3c656075_7f0f34a4126d` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` | yes |
 
 Nine of them claim the Chrome the kernel is, so they produce one shape: the same as
-stock Chrome 157.0.8103.79 on the same machine, byte for byte in what the fingerprints
-cover. The kernel is that same release: stable Chrome was 157.0.8103.79 for 99% of its
-users when this was measured, with 158 at the start of its rollout, and a browser on
-a version almost nobody has yet stands out by that alone. (An earlier kernel was
-158.0.8127.37; its patch series is in the history of `kernel/patches`.) The version a
+stock Chrome 158 on the same machine (158.0.8127.89, and 157.0.8103.79 before it), byte
+for byte in what the fingerprints cover. The kernel follows the Chrome most people
+run: stable Chrome was 158.0.8127.108 for 99% of its users when the kernel moved to it,
+and a browser on a version almost nobody has yet, or one most have left, stands out by
+that alone. (The kernel before was 157.0.8103.79; its patch series is in the history
+of `kernel/patches`.) The version a
 setup names is the kernel's: the manager reads it from the kernel itself, and a Chrome
 profile made for another kernel version is moved to this one the next time it starts
 (only the version changes; the device stays the same). So a newer kernel moves claim

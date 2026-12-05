@@ -2,7 +2,7 @@
  "note": "Made by manager/tools/build-surface.mjs from a reading of the real browser. Not edited by hand.",
  "readFrom": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Mobile Safari/537.36 | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
  "readAt": "2026-11-22T11:42:00.805Z",
- "kernel": "157, 27.2",
+ "kernel": "158",
  "kept": [],
  "hiddenAnyway": {},
  "notHidden": {
@@ -12,7 +12,11 @@
   "fixedConstants": 0
  },
  "cannotAdd": {
-  "globals": 17
+  "globals": 9
+ },
+ "add": {
+  "interfaces": [],
+  "globals": {}
  },
  "globals": [
   "CaptureController",
@@ -21,6 +25,8 @@
   "DocumentPictureInPictureEvent",
   "FileSystemObserver",
   "FontData",
+  "HTMLInstallElement",
+  "InstallResultEvent",
   "LanguageModel",
   "PressureObserver",
   "PressureRecord",
@@ -29,17 +35,28 @@
   "Summarizer",
   "Translator",
   "documentPictureInPicture",
+  "oninstallresult",
   "queryLocalFonts"
  ],
- "windowGlobals": [],
+ "windowGlobals": [
+  "describe",
+  "readShapes"
+ ],
  "workerGlobals": [],
  "members": {
   "Navigator": [
+   "install",
    "registerProtocolHandler",
    "unregisterProtocolHandler"
   ],
+  "Document": [
+   "oninstallresult"
+  ],
   "Element": [
    "ariaActionsElements"
+  ],
+  "HTMLElement": [
+   "oninstallresult"
   ],
   "HTMLMediaElement": [
    "setSinkId",
@@ -48,6 +65,12 @@
   "MediaDevices": [
    "getDisplayMedia",
    "setCaptureHandleConfig"
+  ],
+  "SVGElement": [
+   "oninstallresult"
+  ],
+  "MathMLElement": [
+   "oninstallresult"
   ],
   "BrowserCaptureMediaStreamTrack": [
    "cropTo",
@@ -64,8 +87,26 @@
   "ElementInternals": [
    "ariaActionsElements"
   ],
+  "HTMLAnchorElement": [
+   "attributionSrc"
+  ],
+  "HTMLAreaElement": [
+   "attributionSrc"
+  ],
+  "HTMLImageElement": [
+   "attributionSrc"
+  ],
+  "HTMLScriptElement": [
+   "attributionSrc"
+  ],
+  "Image": [
+   "attributionSrc"
+  ],
   "SerialPort": [
    "connected"
+  ],
+  "XMLHttpRequest": [
+   "setAttributionReporting"
   ]
  },
  "statics": {

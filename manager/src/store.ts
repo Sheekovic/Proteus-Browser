@@ -66,7 +66,7 @@ export interface Settings {
 const SINGLE_LOOKUP_DEFAULT = 'https://ipwho.is/';
 
 const DEFAULT_SETTINGS: Settings = {
-  kernelPath: '', kernelVersion: '157.0.8103.79', extraArgs: [],
+  kernelPath: '', kernelVersion: '158.0.8127.108', extraArgs: [],
   exitLookupUrl: 'https://ipwho.is/ https://api.ip.sb/geoip https://ipapi.co/json/ https://ipinfo.io/json',
   exitWatchMinutes: 10,
   exitCacheMinutes: 30,
@@ -176,7 +176,7 @@ export class Store {
     }
     if (patch.kernelVersion !== undefined) {
       if (typeof patch.kernelVersion !== 'string' || !/^\d+\.\d+\.\d+\.\d+$/.test(patch.kernelVersion)) {
-        throw new ValidationError('kernelVersion must look like 157.0.8103.79');
+        throw new ValidationError('kernelVersion must look like 158.0.8127.108');
       }
       next.kernelVersion = patch.kernelVersion;
     }

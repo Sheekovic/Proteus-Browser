@@ -2,7 +2,7 @@
  "note": "Made by manager/tools/build-surface.mjs from a reading of the real browser. Not edited by hand.",
  "readFrom": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
  "readAt": "2026-11-26T10:56:05.380Z",
- "kernel": "157, 27.2",
+ "kernel": "158, 27.2",
  "kept": [
   "MediaSource",
   "SourceBuffer"
@@ -2725,6 +2725,7 @@
   "AsyncDisposableStack",
   "AudioPlaybackStats",
   "AudioSinkInfo",
+  "BarcodeDetector",
   "BatteryManager",
   "BeforeInstallPromptEvent",
   "BrowserCaptureMediaStreamTrack",
@@ -2737,7 +2738,9 @@
   "CharacterBoundsUpdateEvent",
   "ClipboardChangeEvent",
   "CloseWatcher",
+  "ContactAddress",
   "ContactsManager",
+  "ContentIndex",
   "CookieStoreManager",
   "CrashReportContext",
   "CreateMonitor",
@@ -2763,7 +2766,9 @@
   "GravitySensor",
   "Gyroscope",
   "HTMLCameraElement",
+  "HTMLFencedFrameElement",
   "HTMLGeolocationElement",
+  "HTMLInstallElement",
   "HTMLMicrophoneElement",
   "HTMLUserMediaElement",
   "IDBRecord",
@@ -2772,6 +2777,7 @@
   "ImageTrackList",
   "Ink",
   "InputDeviceCapabilities",
+  "InstallResultEvent",
   "IntegrityViolationReportBody",
   "InteractionContentfulPaint",
   "InterestEvent",
@@ -2854,7 +2860,9 @@
   "credentialless",
   "documentPictureInPicture",
   "external",
+  "fence",
   "fetchLater",
+  "getDigitalGoodsService",
   "getScreenDetails",
   "launchQueue",
   "onappinstalled",
@@ -2863,6 +2871,7 @@
   "oncontextlost",
   "oncontextrestored",
   "ondeviceorientationabsolute",
+  "oninstallresult",
   "onpointerrawupdate",
   "onscrollsnapchange",
   "onscrollsnapchanging",
@@ -2904,9 +2913,11 @@
    "getBattery",
    "getInstalledRelatedApps",
    "getUserMedia",
+   "globalPrivacyControl",
    "gpu",
    "hid",
    "ink",
+   "install",
    "keyboard",
    "login",
    "managed",
@@ -2931,6 +2942,7 @@
   "WorkerNavigator": [
    "connection",
    "deviceMemory",
+   "globalPrivacyControl",
    "gpu",
    "hid",
    "serial",
@@ -2943,6 +2955,7 @@
    "onchange"
   ],
   "Document": [
+   "browsingTopics",
    "exitFullscreen",
    "exitPointerLock",
    "featurePolicy",
@@ -2958,6 +2971,7 @@
    "onfreeze",
    "onfullscreenchange",
    "onfullscreenerror",
+   "oninstallresult",
    "onpointerlockchange",
    "onpointerlockerror",
    "onpointerrawupdate",
@@ -3030,6 +3044,7 @@
    "onbeforexrselect",
    "oncontextlost",
    "oncontextrestored",
+   "oninstallresult",
    "onpointerrawupdate",
    "onscrollsnapchange",
    "onscrollsnapchanging",
@@ -3081,6 +3096,7 @@
   "HTMLIFrameElement": [
    "adAuctionHeaders",
    "allowPaymentRequest",
+   "browsingTopics",
    "credentialless",
    "csp",
    "featurePolicy",
@@ -3157,6 +3173,7 @@
    "onbeforexrselect",
    "oncontextlost",
    "oncontextrestored",
+   "oninstallresult",
    "onpointerrawupdate",
    "onscrollsnapchange",
    "onscrollsnapchanging"
@@ -3167,6 +3184,7 @@
    "onbeforexrselect",
    "oncontextlost",
    "oncontextrestored",
+   "oninstallresult",
    "onpointerrawupdate",
    "onscrollsnapchange",
    "onscrollsnapchanging"
@@ -3189,6 +3207,7 @@
    "backgroundFetch",
    "cookies",
    "getNotifications",
+   "index",
    "paymentManager",
    "periodicSync",
    "pushManager",
@@ -3280,6 +3299,12 @@
    "ping",
    "referrerPolicy"
   ],
+  "SVGTextPathElement": [
+   "TEXTPATH_SIDETYPE_LEFT",
+   "TEXTPATH_SIDETYPE_RIGHT",
+   "TEXTPATH_SIDETYPE_UNKNOWN",
+   "side"
+  ],
   "FileSystemHandle": [
    "queryPermission",
    "remove",
@@ -3304,11 +3329,6 @@
    "getHeaderExtensionsToNegotiate",
    "getNegotiatedHeaderExtensions",
    "setHeaderExtensionsToNegotiate"
-  ],
-  "SVGTextPathElement": [
-   "TEXTPATH_SIDETYPE_LEFT",
-   "TEXTPATH_SIDETYPE_RIGHT",
-   "TEXTPATH_SIDETYPE_UNKNOWN"
   ],
   "VideoFrame": [
    "flip",
@@ -3336,6 +3356,18 @@
    "setImmediates",
    "writeTimestamp"
   ],
+  "HTMLAnchorElement": [
+   "attributionSrc",
+   "interestForElement"
+  ],
+  "HTMLAreaElement": [
+   "attributionSrc",
+   "interestForElement"
+  ],
+  "HTMLImageElement": [
+   "attributionSrc",
+   "browsingTopics"
+  ],
   "HTMLInputElement": [
    "createValueRange",
    "incremental"
@@ -3347,6 +3379,10 @@
   "IDBVersionChangeEvent": [
    "dataLoss",
    "dataLossMessage"
+  ],
+  "Image": [
+   "attributionSrc",
+   "browsingTopics"
   ],
   "IntersectionObserver": [
    "delay",
@@ -3395,6 +3431,10 @@
   "WorkerGlobalScope": [
    "onlanguagechange",
    "scheduler"
+  ],
+  "XMLHttpRequest": [
+   "setAttributionReporting",
+   "setPrivateToken"
   ],
   "AnimationEvent": [
    "pseudoTarget"
@@ -3453,12 +3493,6 @@
   "HighlightRegistry": [
    "highlightsFromPoint"
   ],
-  "HTMLAnchorElement": [
-   "interestForElement"
-  ],
-  "HTMLAreaElement": [
-   "interestForElement"
-  ],
   "HTMLButtonElement": [
    "interestForElement"
   ],
@@ -3467,6 +3501,9 @@
   ],
   "HTMLFrameSetElement": [
    "onorientationchange"
+  ],
+  "HTMLScriptElement": [
+   "attributionSrc"
   ],
   "HTMLSelectElement": [
    "showPicker"
@@ -3497,6 +3534,9 @@
   ],
   "MessageEvent": [
    "userActivation"
+  ],
+  "OfflineAudioContext": [
+   "close"
   ],
   "PaymentRequest": [
    "hasEnrolledInstrument"
@@ -3545,9 +3585,6 @@
   ],
   "WheelEvent": [
    "momentum"
-  ],
-  "XMLHttpRequest": [
-   "setPrivateToken"
   ]
  },
  "statics": {
