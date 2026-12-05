@@ -219,6 +219,13 @@ export interface LaunchPaths {
    * first page with it, so the kernel is then started without that one sandbox.
    */
   networkSandbox?: boolean;
+  /** The system the manager runs on, when it is not this one (the tests). */
+  hostPlatform?: NodeJS.Platform;
+  /**
+   * True when this machine has no screen to open a window on (a Linux server): the
+   * kernel is started without a window, which it would otherwise refuse to start for.
+   */
+  noDisplay?: boolean;
   /** Whether this machine is taken to have no graphics card a browser can draw with (graphics.ts). */
   softwareGraphics?: boolean;
 }
@@ -270,6 +277,27 @@ export const CHROMIUM_ONLY_FEATURES = ['GlobalPrivacyControlApi'];
  */
 export const DO_NOT_DE_ELEVATE = '--do-not-de-elevate';
 
+/**
+ * What Chrome has on every system but Linux, and a kernel built for Linux therefore
+ * lacks: Web Bluetooth (navigator.bluetooth and 13 interfaces) and sharing
+ * (navigator.share, navigator.canShare). A profile that claims another system is
+ * given them on a Linux machine, so that it has what its claim has. An iPhone's
+ * list of hidden names takes away what Safari does not have of them.
+ */
+export const NOT_ON_LINUX = ['WebBluetooth', 'WebShare'];
+
+/**
+ * A browser without a window has no mouse as far as a page can tell: (hover: none),
+ * (pointer: none). A computer has one, so a computer's profile started that way is
+ * told it has: a hovering, fine pointer, which is what a window gives.
+ */
+export const POINTER_OF_A_MOUSE = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
+
+/** Whether a Linux machine has no screen a window could open on. */
+export function withoutDisplay(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): boolean {
+  return platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY;
+}
+
 /** Command-line arguments for launching the kernel with `profile`. */
 export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs: readonly string[]): string[] {
   const args = [
@@ -316,8 +344,13 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     args.push('--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${picture}`);
     if (paths.silenceFile !== undefined) args.push(`--use-file-for-fake-audio-capture=${paths.silenceFile}`);
   }
-  const phoneOnly = phoneOnlyFeatures(profile.os);
-  if (phoneOnly.length > 0) args.push(`--enable-blink-features=${phoneOnly.join(',')}`);
+  const switchedOn = phoneOnlyFeatures(profile.os);
+  if ((paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
+  if (switchedOn.length > 0) args.push(`--enable-blink-features=${switchedOn.join(',')}`);
+  // No screen: no window. Asked for by hand (among the extra arguments) it is the same.
+  const windowless = extraArgs.some((arg) => /^--headless(=|$)/.test(arg));
+  if (paths.noDisplay === true && !windowless) args.push('--headless=new');
+  if ((paths.noDisplay === true || windowless) && profile.mobile === null) args.push(POINTER_OF_A_MOUSE);
   // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).
   if (profile.mobile === null) args.push(`--enable-features=${CHROME_ONLY_FEATURES.join(',')}`);
   args.push(...QUIET_START_ARGS);

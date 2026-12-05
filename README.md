@@ -176,6 +176,9 @@ it back — still pass. Reading the same thing twice gives the same answer.
 **Itself**
 - Runs on a server too: where the machine has no graphics card it draws in software,
   so pages still find the WebGL, and on Windows the WebGPU, of the card a profile claims.
+  On a Linux server without a screen a profile starts without a window, keeps a
+  computer's mouse and has what Chrome leaves out on Linux
+  ([what was read there](guide/automation.md#on-a-linux-server)).
 - A light interface in a window of its own, drawn by the kernel, so nothing heavier
   than a web page is running.
 - Starts with the computer if you tick it in the settings. Off until you do.

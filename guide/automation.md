@@ -75,6 +75,48 @@ two libraries: nothing of the above, and a page function the script calls sees a
 `eval` frame in its stack. With the stock driver of the same version it finds the
 seven names.
 
+## On a Linux server
+
+A profile of a Windows computer can run on a Linux server, and the manager does what
+it can so that a page does not find the server under it. The same profile was read
+with [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html) on
+a Windows desktop with a graphics card and on an Ubuntu server with neither card,
+screen nor sound: of 17,900 readings 144 differed, and 65 after what follows. The
+manager does these by itself:
+
+- **No screen, no window.** Where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set the
+  kernel is started with `--headless=new`; it would not start otherwise. A browser
+  without a window has the bars of a window on Windows around its page, where a
+  window on a virtual screen (`xvfb-run`) without a window manager has none at its
+  sides, which no desktop has. So on a server, no virtual screen is the better way.
+- **A computer keeps its mouse.** Without a window Chrome tells a page there is no
+  pointer (`(hover: none)`, `(pointer: none)`), which is a phone's answer or
+  nobody's. A computer's profile started without a window answers as with one.
+- **What Chrome leaves out on Linux.** `navigator.bluetooth` with its 13 interfaces
+  and `navigator.share` are in Chrome on Windows, macOS and Android and not on
+  Linux. A profile that claims another system has them on a Linux machine too
+  (Bluetooth says no adapter is there, as on a computer without one).
+
+One thing is for the machine's owner. A server has no sound card, and Chrome then
+gives a page 44,100 samples a second (`new AudioContext().sampleRate`), where nearly
+every Windows computer gives 48,000. A sound server with an output that goes nowhere
+sets it right; read back, the profile then said 48000:
+
+```bash
+apt-get install -y pulseaudio
+mkdir -p ~/.config/pulse
+echo 'default-sample-rate = 48000' > ~/.config/pulse/daemon.conf
+pulseaudio -n --daemonize=yes --exit-idle-time=-1 -L module-native-protocol-unix -L 'module-null-sink sink_name=speakers rate=48000 channels=2' -L module-always-sink
+```
+
+What still tells a server, with all of that: there is no graphics card (see
+[the limitations](limitations.md): WebGL is drawn in software with a shorter list of
+extensions, there is no WebGPU adapter, drawing is slow), HEVC and AAC recording,
+which Windows gives a browser, are missing, protected video needs Google Chrome
+installed on the machine, there is no passkey of the machine (Windows Hello), and a
+keyboard's layout map has 49 keys where Windows has 48. As root the kernel needs
+`--no-sandbox` among the extra launch arguments; an ordinary user does not.
+
 ## What a profile's camera shows
 
 A page that is allowed the camera of a profile gets a covered lens: a dark picture

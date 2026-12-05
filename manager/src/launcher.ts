@@ -12,7 +12,7 @@ import { coveredLensVideo } from './coveredLens.ts';
 import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
 import { thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
-import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength } from './kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength, withoutDisplay } from './kernelConfig.ts';
 import { alignToKernel } from './kernelVersion.ts';
 import { cameraSource, type Profile, type ProxySettings } from './profile.ts';
 import { lookupOwnAddress, lookupProxyExit, type ProxyExit, withOwnAddress, withProxyExit } from './proxyExit.ts';
@@ -485,7 +485,7 @@ export class Launcher {
     // A machine without a graphics card draws in software, in the way a page can tell least.
     const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
     const args = buildKernelArgs(profile,
-        { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile, softwareGraphics }, settings.extraArgs);
+        { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay() }, settings.extraArgs);
     const child = this.spawnKernel(settings.kernelPath, args);
 
     const spawned = new Promise<void>((resolve, reject) => {
