@@ -4,20 +4,36 @@
 
 ## Puppeteer, Playwright and Selenium
 
-A started profile is driven by connecting to its `debuggerUrl`. The profile was
-started by the manager, without the switches those libraries start a browser with, so
-what a page looks at stays a person's browser:
+A profile is driven by connecting to its browser. The profile was started by the
+manager, without the switches those libraries start a browser with, so what a page
+looks at stays a person's browser. Each profile has an address at the manager that
+stays the same for as long as the profile exists, so a script needs its id and
+nothing else:
 
 ```js
+const address = 'ws://127.0.0.1:5310/api/profiles/<id>/cdp?start=1';
+
 // Puppeteer. defaultViewport: null leaves the window as it is; without it Puppeteer
 // sets the page area to 800 by 600, whatever the profile's screen.
-const browser = await puppeteer.connect({ browserURL: status.debuggerUrl, defaultViewport: null });
+const browser = await puppeteer.connect({ browserWSEndpoint: address, defaultViewport: null });
 
 // Playwright. Use the context that is there: a new one would be a browser without
 // the profile's cookies.
-const browser = await chromium.connectOverCDP(status.debuggerUrl);
+const browser = await chromium.connectOverCDP(address);
 const page = await browser.contexts()[0].newPage();
 ```
+
+`?start=1` starts the profile if it is stopped; without it a stopped profile answers
+409. Disconnecting leaves the profile running (stop it with the API), and a script
+connected to a profile that is stopped is told so at once. The manager joins the
+script's connection to the browser and reads nothing of it, so the library speaks to
+the browser itself. The browser's own listings are there too, with their addresses
+written as addresses of this route: `/api/profiles/<id>/cdp/json/version`,
+`/json/list` and `/json/protocol`.
+
+The browser's own port is the other way in: a start's reply carries it as
+`debuggerUrl` (`http://127.0.0.1:<port>`, a new port at each start), which is what
+Selenium's driver needs, below, and what `puppeteer.connect({ browserURL })` takes.
 
 [`manager/test/e2e/automation.mjs`](../manager/test/e2e/automation.mjs) checks it on the
 real kernel, with a page that looks for what detection scripts look for. Driven by

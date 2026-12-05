@@ -195,11 +195,14 @@ curl -X POST http://127.0.0.1:5310/api/profiles/<id>/start \
 ```
 
 ```js
+// A profile's address stays the same; ?start=1 starts it if it is stopped.
+const address = 'ws://127.0.0.1:5310/api/profiles/<id>/cdp?start=1';
+
 // Puppeteer. defaultViewport: null leaves the window as the profile has it.
-const browser = await puppeteer.connect({ browserURL: status.debuggerUrl, defaultViewport: null });
+const browser = await puppeteer.connect({ browserWSEndpoint: address, defaultViewport: null });
 
 // Playwright. Use the context that is there: it has the profile's cookies.
-const browser = await chromium.connectOverCDP(status.debuggerUrl);
+const browser = await chromium.connectOverCDP(address);
 const page = await browser.contexts()[0].newPage();
 ```
 

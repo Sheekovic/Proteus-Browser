@@ -39,6 +39,10 @@
 //   GET    /api/profiles/:id/tabs/:tab/screenshot      a PNG; ?full=1 for the whole page
 //   GET    /api/profiles/:id/cookies                   PUT /api/profiles/:id/cookies  [cookie, ...]
 //
+// Its DevTools protocol, for Puppeteer and Playwright, at an address that stays (cdpPassthrough.ts):
+//   WS     /api/profiles/:id/cdp                       the browser's endpoint; ?start=1 starts a stopped profile
+//   GET    /api/profiles/:id/cdp/json/version          and /json/list, /json/protocol
+//
 //   POST   /api/proxy/check              {proxy} or {profileId}: where that proxy comes out, or why it fails
 //   GET    /api                          this list, as JSON
 //   POST   /mcp                          the same abilities as Model Context Protocol tools (mcp.ts)
@@ -46,9 +50,11 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import type { Duplex } from 'node:stream';
 
 import * as browser from './browserControl.ts';
 import { type BulkRequest, createProfiles } from './bulk.ts';
+import * as cdp from './cdpPassthrough.ts';
 import { describeCollected } from './collected.ts';
 import { generateIdentity } from './fingerprint.ts';
 import { entryStateOf, LaunchError, type Launcher, stateOf } from './launcher.ts';
@@ -81,6 +87,7 @@ const ROUTES = [
   'GET /api/profiles/:id/tabs/:tab/text', 'GET /api/profiles/:id/tabs/:tab/screenshot',
   'POST /api/profiles/:id/tabs/:tab/click', 'POST /api/profiles/:id/tabs/:tab/type', 'POST /api/profiles/:id/tabs/:tab/scroll',
   'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies',
+  'WS /api/profiles/:id/cdp', 'GET /api/profiles/:id/cdp/json/version', 'GET /api/profiles/:id/cdp/json/list',
   'GET /api/fingerprints', 'POST /api/fingerprints', 'GET /api/fingerprints/:id', 'DELETE /api/fingerprints/:id',
   'POST /mcp',
 ];
@@ -173,6 +180,25 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
   async function statusReply(id: string) {
     const status = await launcher.statusOf(await store.getProfile(id));
     return { ...status, ...stateOf(status) };
+  }
+
+  /** Where a profile's browser listens; with `start`, a stopped profile is started first. */
+  async function browserOf(id: string, start: boolean): Promise<string> {
+    const profile = await store.getProfile(id);
+    if (start && !launcher.isRunning(id)) await launcher.start(profile);
+    const status = launcher.status(id);
+    if (status.state !== 'running' || !status.debuggerUrl) throw new HttpError(409, 'start the profile first, or add ?start=1');
+    return status.debuggerUrl;
+  }
+
+  /** A script connecting to a profile's DevTools protocol (cdpPassthrough.ts). */
+  async function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+    // A web page may open a WebSocket to any address, so the same checks stand here.
+    checkLocalRequest(request);
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const route = cdp.CDP_ROUTE.exec(url.pathname);
+    if (!route || (request.headers.upgrade ?? '').toLowerCase() !== 'websocket') throw new HttpError(404, `nothing to connect to at ${url.pathname}`);
+    await cdp.join(request, socket, head, await browserOf(route[1], url.searchParams.get('start') === '1'), route[2]);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -302,6 +328,16 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
       throw new HttpError(405, `${method} is not supported on ${path}`);
     }
 
+    const protocol = cdp.CDP_ROUTE.exec(path);
+    if (protocol) {
+      if (method !== 'GET') throw new HttpError(405, `${method} is not supported on ${path}`);
+      const start = new URL(request.url ?? '/', 'http://localhost').searchParams.get('start') === '1';
+      const body = await cdp.listing(await browserOf(protocol[1], start), protocol[2], request.headers.host as string, protocol[1]);
+      response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
+      response.end(body);
+      return;
+    }
+
     // A running profile's browser.
     const control = /^\/api\/profiles\/([^/]+)\/(tabs|cookies)(?:\/([^/]+)(?:\/(navigate|evaluate|text|screenshot|click|type|scroll))?)?$/.exec(path);
     if (control) {
@@ -393,18 +429,39 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
     throw new HttpError(404, `nothing at ${path}`);
   }
 
-  return createServer((request, response) => {
+  function httpStatusOf(error: unknown): number {
+    if (error instanceof HttpError || error instanceof cdp.CdpError) return error.status;
+    if (error instanceof ValidationError) return 400;
+    if (error instanceof NotFoundError) return 404;
+    if (error instanceof LaunchError) return 502;
+    if (error instanceof browser.BrowserError) return 422;
+    return 500;
+  }
+
+  const server = createServer((request, response) => {
     route(request, response).catch((error: unknown) => {
-      let status = 500;
-      if (error instanceof HttpError) status = error.status;
-      else if (error instanceof ValidationError) status = 400;
-      else if (error instanceof NotFoundError) status = 404;
-      else if (error instanceof LaunchError) status = 502;
-      else if (error instanceof browser.BrowserError) status = 422;
+      const status = httpStatusOf(error);
       const message = error instanceof Error ? error.message : String(error);
       if (status === 500) console.error(error);
       if (response.headersSent) response.end();
       else sendJson(response, status, { error: message });
     });
   });
+  // Joined connections outlive their request: closing the server ends them too.
+  const joined = new Set<Duplex>();
+  const close = server.close.bind(server);
+  server.close = (done) => {
+    for (const socket of joined) socket.destroy();
+    return close(done);
+  };
+  server.on('upgrade', (request, socket, head) => {
+    joined.add(socket);
+    socket.once('close', () => joined.delete(socket));
+    upgrade(request, socket, head).catch((error: unknown) => {
+      const status = httpStatusOf(error);
+      if (status === 500) console.error(error);
+      cdp.refuse(socket, status, error instanceof Error ? error.message : String(error));
+    });
+  });
+  return server;
 }

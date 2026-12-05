@@ -37,6 +37,7 @@ from tests.
 - [x] A check of the public detection sites that judges every verdict, to run by hand or from a scheduler, so a regression is noticed
 - [ ] Windows 10, macOS hosts *(needs: machines)*
 - [x] A check that Puppeteer and Playwright, driving a profile, leave nothing a page can tell them by
+- [x] One address per profile for Puppeteer and Playwright (`ws://127.0.0.1:5310/api/profiles/<id>/cdp`): the same at every start, starts a stopped profile with `?start=1`, and joins the script to the browser without reading what they say
 - [x] The same for Selenium: a driver program built with the kernel, which leaves none of the names the stock one does
 - [x] A page that reads a browser (`docs/reading.html`) and a tool that reads Google Chrome and a profile with it and lists every difference (`manager/tools/compare-chrome.mjs`): some 17,900 readings, about 60 differing
 - [x] Clicks, typing and scrolling as a hand does, for programs and assistants that drive a profile (`manager/src/hand.ts`; routes and MCP tools `click`, `type`, `scroll`): read back in a page as trusted events with the pointer's way before the click

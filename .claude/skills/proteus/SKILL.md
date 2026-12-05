@@ -139,7 +139,10 @@ Starting opens a real browser window on the user's screen and returns the status
   `chromium.connectOverCDP(debuggerUrl)` and use `browser.contexts()[0]` (a new
   context has none of the profile's cookies); with Puppeteer
   `puppeteer.connect({ browserURL: debuggerUrl, defaultViewport: null })` (without
-  `defaultViewport: null` the page area becomes 800 by 600). Read from pages; do not
+  `defaultViewport: null` the page area becomes 800 by 600). The port changes at
+  each start; an address that does not is `ws://127.0.0.1:5310/api/profiles/<id>/cdp`
+  (add `?start=1` to start a stopped profile): give it to `connectOverCDP`, or to
+  Puppeteer as `browserWSEndpoint`. Read from pages; do not
   call a page's own functions, which see the caller in their stack.
 - `proxyExit` - the address the proxy comes out on, with `exitSeenAt`. With
   `matchProxy` on it is always there and the browser was matched to it; with it off
