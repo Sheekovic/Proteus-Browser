@@ -352,6 +352,11 @@ struct BASE_EXPORT Config {
   int connection_rtt_ms = 0;
   int connection_downlink_kbps = 0;
 
+  // What a page reads as the user's choice between a light and a dark look
+  // (prefers-color-scheme), in place of this machine's setting (patch 0053):
+  // "light" or "dark". Empty means the machine's.
+  std::string color_scheme;
+
   bool has_geolocation = false;
   double geolocation_latitude = 0;
   double geolocation_longitude = 0;

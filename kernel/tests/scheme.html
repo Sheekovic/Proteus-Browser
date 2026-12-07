@@ -1,0 +1,18 @@
+<!doctype html>
+<meta name="color-scheme" content="light dark">
+<body>
+<script>
+// Reports which look a page is told the user likes:
+//   dark, light   the two media queries
+//   canvas        the page's own background as the browser paints it for that look
+const fields = [
+  'dark=' + matchMedia('(prefers-color-scheme: dark)').matches,
+  'light=' + matchMedia('(prefers-color-scheme: light)').matches,
+  'canvas=' + getComputedStyle(document.documentElement).colorScheme.replace(/ /g, '_'),
+];
+const probe = document.createElement('div');
+probe.style.color = 'CanvasText';
+document.body.appendChild(probe);
+fields.push('text=' + getComputedStyle(probe).color.replace(/ /g, ''));
+document.body.innerText = 'RESULT ' + fields.join(' ');
+</script>

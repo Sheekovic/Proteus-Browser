@@ -167,6 +167,7 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   // gives no upper speed. Desktop Chrome has neither value, and Safari (below) has
   // no navigator.connection or navigator.getBattery at all.
   // How fast the connection is comes from the profile on both (lineOf).
+  if (profile.colorScheme !== '') config.colorScheme = profile.colorScheme;
   if (profile.os !== 'ios') config.connection = { ...(profile.os === 'android' ? { type: 'wifi' } : {}), ...lineOf(profile) };
   // What desktop Chrome has and the profile's browser does not (surface.ts). A kernel
   // from before patch 0029 knows only interface names and leaves the rest.

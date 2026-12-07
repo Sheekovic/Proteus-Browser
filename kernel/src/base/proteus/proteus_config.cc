@@ -497,6 +497,10 @@ Config LoadConfig() {
       config.geolocation_accuracy = accuracy > 0 ? accuracy : 50.0;
     }
   }
+  if (const std::string scheme = StringOrEmpty(*dict, "colorScheme");
+      scheme == "light" || scheme == "dark") {
+    config.color_scheme = scheme;
+  }
   if (const DictValue* devices = dict->FindDict("mediaDevices")) {
     static const char* const kKinds[] = {"audioInput", "videoInput",
                                          "audioOutput"};

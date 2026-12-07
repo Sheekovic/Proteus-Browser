@@ -65,6 +65,7 @@ const PROFILE_FIELDS: Json = {
                  properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, accuracy: { type: 'number' } } },
   startUrl: text('Page opened when the profile starts.'),
   cameraFile: text('Path of a .y4m or .mjpeg video on this machine, shown to pages as the picture of the camera (the microphone is then silent), or "machine" for the camera and microphone of the machine. Empty: a covered lens and a silent microphone, or the own devices of the machine for a profile that has none of its own.'),
+  colorScheme: { type: 'string', enum: ['', 'light', 'dark'], description: 'Whether pages are told the user likes a light or a dark look (prefers-color-scheme). Empty: as this machine is set, the same in every profile on it.' },
 };
 
 /** The DevTools address of a running profile; a clear error when it is not running. */

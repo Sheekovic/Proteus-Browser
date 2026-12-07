@@ -183,6 +183,13 @@ export interface Profile {
    * lens (coveredLens.ts). With a file or a covered lens the microphone is silent.
    */
   cameraFile: string;
+  /**
+   * Whether a page is told the user likes a light or a dark look
+   * (prefers-color-scheme): 'light' or 'dark'. Empty means what this machine is set
+   * to, which is then the same in every such profile on it. Needs a kernel with
+   * patch 0053; an older one keeps following the machine.
+   */
+  colorScheme: '' | 'light' | 'dark';
 }
 
 /** The fields a caller may set when creating or editing a profile. */
@@ -405,6 +412,7 @@ export function validateProfile(profile: Profile, chosen: { deviceMemory?: boole
   if (profile.cameraFile !== '' && profile.cameraFile !== MACHINE_CAMERA && !/\.(y4m|mjpeg)$/i.test(profile.cameraFile)) {
     fail('cameraFile must be the path of a .y4m or .mjpeg file, "machine", or empty');
   }
+  if (!['', 'light', 'dark'].includes(profile.colorScheme)) fail('colorScheme must be "light", "dark" or empty');
 }
 
 /** The value of cameraFile that asks for the machine's own camera and microphone. */
