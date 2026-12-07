@@ -6,6 +6,12 @@
 # A browser without a window has no protected video at all, so this one test opens a
 # window (off the screen's corner, small) and reads the page through DevTools.
 
+# Windows only: on the Linux build server there is nothing to read.
+case "$(uname -s)" in
+  MINGW*|MSYS*) ;;
+  *) echo "skip: a test of the Windows kernel"; return 0 ;;
+esac
+
 windowed() {  # windowed <page> [chrome flags...]  -> prints the page's RESULT line
   N=$((N + 1))
   local page=$1; shift

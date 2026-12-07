@@ -246,6 +246,15 @@ test('a profile is started without the experiment that changes its handshake', (
   const phone = { ...profile, ...generateIdentity('android', KERNEL) } as unknown as Profile;
   assert.ok(!buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).find((a) => a.startsWith('--disable-features='))!
       .includes('GlobalPrivacyControlApi'), 'Chrome on a phone was read to have it');
+  // PlayReady's key systems are Windows': only a Windows profile keeps what they need.
+  const disabledFor = (p: Profile) => buildKernelArgs(p, { userDataDir: 'u', configFile: 'c' }, [])
+      .find((a) => a.startsWith('--disable-features='))!.split('=')[1].split(',');
+  assert.ok(!disabledFor(profile).includes('HardwareSecureDecryption'), 'a Windows profile has PlayReady');
+  assert.ok(disabledFor(phone).includes('HardwareSecureDecryption'), 'a phone has not');
+  for (const os of ['linux', 'macos', 'ios'] as const) {
+    const other = { ...profile, ...generateIdentity(os, KERNEL) } as unknown as Profile;
+    assert.ok(disabledFor(other).includes('HardwareSecureDecryption'), os + ' has not');
+  }
   assert.ok(!buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).includes('--disable-quic'));
   assert.ok(!('transport' in buildKernelConfig(profile)), 'a Chrome profile asks for nothing');
 });

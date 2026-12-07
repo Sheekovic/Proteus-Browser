@@ -4,6 +4,12 @@
 # Chrome or Edge on the machine into a folder WidevineCdm beside the kernel. Without
 # that folder there is nothing to read, and the test says so.
 
+# Windows only: on the Linux build server there is nothing to read.
+case "$(uname -s)" in
+  MINGW*|MSYS*) ;;
+  *) echo "skip: a test of the Windows kernel"; return 0 ;;
+esac
+
 # The module does its work in real time, in a process of its own.
 VT_FLAGS=""
 if [ ! -d "$(dirname "$KERNEL")/WidevineCdm" ]; then

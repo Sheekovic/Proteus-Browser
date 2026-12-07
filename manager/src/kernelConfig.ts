@@ -269,6 +269,9 @@ export const CHROME_ONLY_FEATURES = ['BrowsingTopics', 'ConversionMeasurement', 
  */
 export const CHROMIUM_ONLY_FEATURES = ['GlobalPrivacyControlApi'];
 
+/** Without it a browser on Windows has no PlayReady key system (see buildKernelArgs). */
+export const WINDOWS_ONLY_FEATURE = 'HardwareSecureDecryption';
+
 /**
  * Started "as administrator" on Windows, Chrome starts itself again without those
  * rights and the process that was started ends at once. Whoever started it then
@@ -363,6 +366,10 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // kernel would be Chrome again, so a Safari profile does not use it.
   if (profile.os === 'ios') args.push('--disable-quic');
   if (profile.os !== 'android') disabled.push(...CHROMIUM_ONLY_FEATURES);
+  // PlayReady is Windows' own: Chrome on Windows 11 has its key systems and no other
+  // Chrome does. A kernel on Windows answers them where the machine can (patch 0055),
+  // so a profile that is not a Windows one is started without what they need.
+  if (profile.os !== 'windows') disabled.push(WINDOWS_ONLY_FEATURE);
   if (paths.networkSandbox === false) disabled.push('NetworkServiceSandbox');
   args.push(`--disable-features=${disabled.join(',')}`);
   if (paths.proxyServer !== undefined) {

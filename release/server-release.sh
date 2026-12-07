@@ -99,7 +99,8 @@ if [ "$(cat build-win.done)" != "0" ]; then
 fi
 
 if [ "$FLAVOUR" = official ]; then
-  for target in linux win; do
+  # Windows first: it is the kernel most of the people who use this run.
+  for target in win linux; do
     echo "== 3b. official $target kernel  $(date -u +%FT%TZ)"
     bash ./server-build.sh "$target" "$JOBS" "$TOOLCHAIN_UPSTREAM" "$TOOLCHAIN_OURS" official > "build-$target-official.log" 2>&1 || true
     if [ "$(cat "build-$target-official.done")" != "0" ]; then
