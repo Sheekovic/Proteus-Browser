@@ -1,0 +1,214 @@
+From b32718fbd662b468fecaa6bacb4563029d3127c7 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Mon, 7 Dec 2026 15:26:55 +0000
+Subject: [PATCH 39/39] proteus: edits 0051 to 0053: speakers and keyboard of
+ the profile, processor tier from its cores, light or dark from the profile
+
+---
+ base/proteus/proteus_config.cc                |  4 ++++
+ base/proteus/proteus_config.h                 |  5 +++++
+ .../browser/chrome_content_browser_client.cc  |  9 ++++++++
+ .../media/renderer_webaudiodevice_impl.cc     | 11 ++++++++++
+ .../renderer/renderer_blink_platform_impl.cc  | 20 ++++++++++++++----
+ third_party/angle                             |  2 +-
+ .../core/frame/navigator_cpu_performance.cc   | 21 +++++++++++++++++++
+ .../dom/dom_keyboard_layout_map_ozone.cc      | 12 +++++++++++
+ 8 files changed, 79 insertions(+), 5 deletions(-)
+
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 4718bd3559..327b1f7105 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -497,6 +497,10 @@ Config LoadConfig() {
+       config.geolocation_accuracy = accuracy > 0 ? accuracy : 50.0;
+     }
+   }
++  if (const std::string scheme = StringOrEmpty(*dict, "colorScheme");
++      scheme == "light" || scheme == "dark") {
++    config.color_scheme = scheme;
++  }
+   if (const DictValue* devices = dict->FindDict("mediaDevices")) {
+     static const char* const kKinds[] = {"audioInput", "videoInput",
+                                          "audioOutput"};
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index 5dc8f79222..5535a05165 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -352,6 +352,11 @@ struct BASE_EXPORT Config {
+   int connection_rtt_ms = 0;
+   int connection_downlink_kbps = 0;
+ 
++  // What a page reads as the user's choice between a light and a dark look
++  // (prefers-color-scheme), in place of this machine's setting (patch 0053):
++  // "light" or "dark". Empty means the machine's.
++  std::string color_scheme;
++
+   bool has_geolocation = false;
+   double geolocation_latitude = 0;
+   double geolocation_longitude = 0;
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index c39fb070f5..0427eb34ea 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -4177,6 +4177,15 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
+   }
+ #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
+ 
++  // Patch 0053: the profile's choice, for pages and not for the browser's own.
++  if (const std::string& scheme = base::proteus::GetConfig().color_scheme;
++      !scheme.empty() && !security_principal.IsWebUI()) {
++    preferred_color_scheme = scheme == "dark"
++                                 ? blink::mojom::PreferredColorScheme::kDark
++                                 : blink::mojom::PreferredColorScheme::kLight;
++    preferred_root_scrollbar_color_scheme = preferred_color_scheme;
++  }
++
+   // To prevent a UI flicker when the CS param is enforcing dark mode, force set
+   // the blink renderer so the initial load respects the prefers-color-scheme
+   // media query.
+diff --git a/content/renderer/media/renderer_webaudiodevice_impl.cc b/content/renderer/media/renderer_webaudiodevice_impl.cc
+index 7a7a77a34a..512f03fad3 100644
+--- a/content/renderer/media/renderer_webaudiodevice_impl.cc
++++ b/content/renderer/media/renderer_webaudiodevice_impl.cc
+@@ -13,6 +13,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/ptr_util.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/notreached.h"
+ #include "base/sequence_checker.h"
+@@ -284,6 +285,16 @@ void RendererWebAudioDeviceImpl::HandleDeviceStatus(
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+   media::OutputDeviceStatus status = device_info.device_status();
+   original_sink_params_ = device_info.output_params();
++  // Patch 0051: the parameters of a device that is not there are not what a
++  // profile's speakers give.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.has_media_devices && !config.media_devices[2].empty() &&
++      original_sink_params_.IsValid() &&
++      (status != media::OUTPUT_DEVICE_STATUS_OK ||
++       original_sink_params_.format() ==
++           media::AudioParameters::AUDIO_FAKE)) {
++    original_sink_params_ = GetFallbackAudioParameters();
++  }
+ 
+   // On systems without audio hardware the returned parameters may be invalid.
+   // In which case just choose whatever we want for the fake device.
+diff --git a/content/renderer/renderer_blink_platform_impl.cc b/content/renderer/renderer_blink_platform_impl.cc
+index a5041175f1..e99f518730 100644
+--- a/content/renderer/renderer_blink_platform_impl.cc
++++ b/content/renderer/renderer_blink_platform_impl.cc
+@@ -22,6 +22,7 @@
+ #include "base/logging.h"
+ #include "base/metrics/field_trial.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/pattern.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/sys_string_conversions.h"
+@@ -164,10 +165,21 @@ media::AudioParameters GetAudioHardwareParams() {
+     return media::AudioParameters::UnavailableDeviceParams();
+   }
+ 
+-  return blink::AudioDeviceFactory::GetInstance()
+-      ->GetOutputDeviceInfo(render_frame->GetWebFrame()->GetLocalFrameToken(),
+-                            std::string())
+-      .output_params();
++  const media::OutputDeviceInfo info =
++      blink::AudioDeviceFactory::GetInstance()->GetOutputDeviceInfo(
++          render_frame->GetWebFrame()->GetLocalFrameToken(), std::string());
++  // Patch 0051: a machine without sound output answers with the parameters of
++  // a device that is not there (44,100 samples a second). A profile that names
++  // speakers answers as speakers do.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.has_media_devices && !config.media_devices[2].empty() &&
++      (info.device_status() != media::OUTPUT_DEVICE_STATUS_OK ||
++       info.output_params().format() == media::AudioParameters::AUDIO_FAKE)) {
++    return media::AudioParameters(
++        media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
++        media::ChannelLayoutConfig::Stereo(), 48000, 480);
++  }
++  return info.output_params();
+ }
+ 
+ viz::WebGLContextType ToGpuContextType(blink::Platform::WebGLContextType type) {
+diff --git a/third_party/angle b/third_party/angle
+index 5325970247..d1f853aad0 160000
+--- a/third_party/angle
++++ b/third_party/angle
+@@ -1 +1 @@
+-Subproject commit 5325970247c108762b103c803fda46d81ce23c67
++Subproject commit d1f853aad0311f32771612100fad63a5c5e0aae2
+diff --git a/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc b/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
+index 1b2753e576..3955be9fa1 100644
+--- a/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
++++ b/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "third_party/blink/renderer/core/frame/navigator_cpu_performance.h"
+ 
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/public/mojom/cpu_performance.mojom-blink.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/core/frame/navigator.h"
+@@ -13,6 +14,26 @@ namespace blink {
+ 
+ // static
+ uint16_t NavigatorCPUPerformance::cpuPerformance(Navigator& navigator) {
++  // Patch 0052: the processor the profile states, by the rules of
++  // content/browser/cpu_performance for a processor it knows only the cores
++  // of.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.hardware_concurrency) {
++    const int cores = *config.hardware_concurrency;
++    const bool apple = config.navigator_platform == "MacIntel" &&
++                       config.ua_data &&
++                       config.ua_data->architecture == "arm";
++    if (cores <= 1) {
++      return 1;
++    }
++    if (cores <= 4) {
++      return 2;
++    }
++    if (cores <= 10) {
++      return apple && cores >= 8 ? 4 : 3;
++    }
++    return 4;
++  }
+   mojom::blink::PerformanceTier tier =
+       Platform::Current()->GetCpuPerformanceTier();
+   probe::ApplyCPUPerformanceOverride(
+diff --git a/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc b/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
+index c5f0ab3e47..4af0daf990 100644
+--- a/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
++++ b/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
+@@ -7,6 +7,7 @@
+ 
+ #include "base/check_op.h"
+ #include "base/containers/flat_map.h"
++#include "base/proteus/proteus_config.h"
+ #include "ui/events/keycodes/dom/dom_code.h"
+ #include "ui/events/keycodes/dom/dom_key.h"
+ #include "ui/events/keycodes/dom/dom_keyboard_layout_map_base.h"
+@@ -50,6 +51,17 @@ ui::DomKey DomKeyboardLayoutMapOzone::GetDomKeyFromDomCodeForLayout(
+   DCHECK_NE(dom_code, ui::DomCode::NONE);
+   DCHECK_EQ(keyboard_layout_index, 0U);
+ 
++  // Patch 0051: Windows gives a US keyboard no yen key, and a backslash for
++  // the key beside the left Shift.
++  if (base::proteus::GetConfig().navigator_platform == "Win32") {
++    if (dom_code == ui::DomCode::INTL_YEN) {
++      return ui::DomKey::NONE;
++    }
++    if (dom_code == ui::DomCode::INTL_BACKSLASH) {
++      return ui::DomKey::FromCharacter('\\');
++    }
++  }
++
+   ui::KeyboardLayoutEngine* const keyboard_layout_engine =
+       ui::KeyboardLayoutEngineManager::GetKeyboardLayoutEngine();
+ 
+-- 
+2.43.0
+

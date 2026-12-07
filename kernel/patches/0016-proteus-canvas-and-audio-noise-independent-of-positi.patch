@@ -1,7 +1,7 @@
 From 0568f271a074517bc590cda9989b6d742cfb508c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 02:16:33 +0000
-Subject: [PATCH 16/38] proteus: canvas and audio noise independent of position
+Subject: [PATCH 16/39] proteus: canvas and audio noise independent of position
  and channel
 
 ---

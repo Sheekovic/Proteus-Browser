@@ -1,7 +1,7 @@
 From 351a0fce64f31e43bc4059b6a85b775f6d219fa7 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Sun, 15 Nov 2026 13:41:08 +0000
-Subject: [PATCH 05/38] proteus: user agent, client hints and
+Subject: [PATCH 05/39] proteus: user agent, client hints and
  navigator.platform overrides
 
 ---

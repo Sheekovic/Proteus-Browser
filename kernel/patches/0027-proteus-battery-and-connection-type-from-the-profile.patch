@@ -1,7 +1,7 @@
 From 70e7d4a19d96a748b214d3489b7c2e79793b1044 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 22:14:46 +0000
-Subject: [PATCH 27/38] proteus: battery and connection type from the profile
+Subject: [PATCH 27/39] proteus: battery and connection type from the profile
 
 ---
  content/child/runtime_features.cc             |  7 ++++++
