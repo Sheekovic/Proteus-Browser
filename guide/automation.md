@@ -97,10 +97,12 @@ manager does these by itself:
   Linux. A profile that claims another system has them on a Linux machine too
   (Bluetooth says no adapter is there, as on a computer without one).
 
-One thing is for the machine's owner. A server has no sound card, and Chrome then
-gives a page 44,100 samples a second (`new AudioContext().sampleRate`), where nearly
-every Windows computer gives 48,000. A sound server with an output that goes nowhere
-sets it right; read back, the profile then said 48000:
+One thing is for the machine's owner, with the kernel of 0.1.5. A server has no sound
+card, and Chrome then gives a page 44,100 samples a second
+(`new AudioContext().sampleRate`), where nearly every Windows computer gives 48,000.
+The kernel after 0.1.5 answers 48,000 by itself for a profile that names speakers.
+Until then a sound server with an output that goes nowhere sets it right; read back,
+the profile then said 48000:
 
 ```bash
 apt-get install -y pulseaudio
@@ -113,8 +115,9 @@ What still tells a server, with all of that: there is no graphics card (see
 [the limitations](limitations.md): WebGL is drawn in software with a shorter list of
 extensions, there is no WebGPU adapter, drawing is slow), HEVC and AAC recording,
 which Windows gives a browser, are missing, protected video needs Google Chrome
-installed on the machine, there is no passkey of the machine (Windows Hello), and a
-keyboard's layout map has 49 keys where Windows has 48. As root the kernel needs
+installed on the machine, there is no passkey of the machine (Windows Hello), and,
+with the kernel of 0.1.5, a keyboard's layout map has 49 keys where Windows has 48
+(the kernel after it gives a Windows profile Windows' 48). As root the kernel needs
 `--no-sandbox` among the extra launch arguments; an ordinary user does not.
 
 ## What a profile's camera shows

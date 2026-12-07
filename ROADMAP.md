@@ -38,8 +38,8 @@ from tests.
 - [ ] Windows 10, macOS hosts *(needs: machines)*
 - [x] A check that Puppeteer and Playwright, driving a profile, leave nothing a page can tell them by
 - [x] A Windows profile on a Linux server, read beside itself on a Windows desktop (144 of 17,900 readings differed, 65 now): started without a window where there is no screen, a computer keeps its mouse there (`hover`, `pointer`), and it has the Bluetooth and share interfaces Chrome leaves out on Linux
-- [ ] On a machine without sound a page reads 44,100 samples a second and not the 48,000 of a Windows computer *(a kernel edit; until then a null sound output, see the automation guide)*
-- [ ] A keyboard's layout map on a Linux machine has 49 keys, Windows 48 *(a kernel edit)*
+- [x] On a machine without sound a page read 44,100 samples a second and not the 48,000 of a Windows computer. A profile that names speakers reads 48,000 there (edit 0051, in the kernel after 0.1.5; with 0.1.5 a null sound output, see the automation guide)
+- [x] A keyboard's layout map on a Linux machine without a window had 49 keys, Windows 48: a yen key, and "<" beside the left Shift. A profile that claims Windows has Windows' 48 (edit 0051, in the kernel after 0.1.5)
 - [x] One address per profile for Puppeteer and Playwright (`ws://127.0.0.1:5310/api/profiles/<id>/cdp`): the same at every start, starts a stopped profile with `?start=1`, and joins the script to the browser without reading what they say
 - [x] The same for Selenium: a driver program built with the kernel, which leaves none of the names the stock one does
 - [x] A page that reads a browser (`docs/reading.html`) and a tool that reads Google Chrome and a profile with it and lists every difference (`manager/tools/compare-chrome.mjs`): some 17,900 readings, about 60 differing

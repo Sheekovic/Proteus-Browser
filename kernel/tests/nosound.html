@@ -1,0 +1,31 @@
+<!doctype html>
+<body>
+<script>
+// Reports what a page reads of the machine's sound output and keyboard:
+//   rate, channels, latency   of a new AudioContext
+//   keys                      how many keys navigator.keyboard.getLayoutMap() has
+//   yen, beside               the yen key (or "absent") and the key beside the left Shift
+// A character that would break the line is printed as its code point.
+const safe = (text) => text === undefined ? 'absent' : [...text].map((c) => /[A-Za-z0-9]/.test(c) ? c : 'U' + c.codePointAt(0).toString(16)).join('');
+(async () => {
+  const fields = [];
+  try {
+    const context = new AudioContext();
+    fields.push('rate=' + context.sampleRate);
+    fields.push('channels=' + context.destination.maxChannelCount);
+    fields.push('latency=' + Math.round(context.baseLatency * 1000));
+  } catch (error) {
+    fields.push('rate=failed');
+  }
+  try {
+    const map = await navigator.keyboard.getLayoutMap();
+    fields.push('keys=' + map.size);
+    fields.push('yen=' + safe(map.get('IntlYen')));
+    fields.push('beside=' + safe(map.get('IntlBackslash')));
+    fields.push('a=' + safe(map.get('KeyA')));
+  } catch (error) {
+    fields.push('keys=failed');
+  }
+  document.body.innerText = 'RESULT ' + fields.join(' ');
+})();
+</script>
