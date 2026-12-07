@@ -81,7 +81,8 @@ A profile of a Windows computer can run on a Linux server, and the manager does 
 it can so that a page does not find the server under it. The same profile was read
 with [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html) on
 a Windows desktop with a graphics card and on an Ubuntu server with neither card,
-screen nor sound: of 17,900 readings 144 differed, and 65 after what follows. The
+screen nor sound: of 17,900 readings 144 differed, and 65 after what follows (61 with the kernel
+after 0.1.5). The
 manager does these by itself:
 
 - **No screen, no window.** Where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set the
