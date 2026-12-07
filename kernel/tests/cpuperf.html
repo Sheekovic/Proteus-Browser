@@ -1,0 +1,9 @@
+<!doctype html>
+<body>
+<script>
+// Reports how strong a processor a page is told of, beside how many cores.
+//   tier    navigator.cpuPerformance, or "absent" where the browser has no such name
+//   cores   navigator.hardwareConcurrency
+const tier = 'cpuPerformance' in navigator ? navigator.cpuPerformance : 'absent';
+document.body.innerText = 'RESULT tier=' + tier + ' cores=' + navigator.hardwareConcurrency;
+</script>
