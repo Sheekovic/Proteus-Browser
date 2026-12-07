@@ -94,12 +94,17 @@ export async function join(request: IncomingMessage, socket: Duplex, head: Buffe
     lines.push(`${name}: ${request.rawHeaders[i + 1]}`);
   }
   const upstream = connect(Number(browser.port), browser.hostname);
+  let refused = false;
   const end = () => {
     upstream.destroy();
-    socket.destroy();
+    // A refusal ends the script's connection by itself, once its answer is sent.
+    if (!refused) socket.destroy();
   };
   upstream.once('error', () => {
-    if (upstream.connecting || !joined) refuse(socket, 502, "The profile's browser does not answer");
+    if (!joined) {
+      refused = true;
+      refuse(socket, 502, "The profile's browser does not answer");
+    }
     end();
   });
   socket.once('error', end);
