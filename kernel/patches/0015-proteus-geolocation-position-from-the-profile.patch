@@ -1,7 +1,7 @@
 From 2c9a16d4a93446d0f978efff5225826cbd8cdc3e Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 02:11:58 +0000
-Subject: [PATCH 15/39] proteus: geolocation position from the profile
+Subject: [PATCH 15/40] proteus: geolocation position from the profile
 
 ---
  base/proteus/proteus_config.cc                | 13 +++++++++++

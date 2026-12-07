@@ -1,7 +1,7 @@
 From 8c056922fe636efaa28af76f37c35f354fc9c55c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Fri, 4 Dec 2026 00:07:44 +0000
-Subject: [PATCH 37/39] proteus: WebGL 2 for every card, the Widevine key
+Subject: [PATCH 37/40] proteus: WebGL 2 for every card, the Widevine key
  system, video as the card decodes it, the line of the profile
 
 ---

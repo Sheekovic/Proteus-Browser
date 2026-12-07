@@ -1,7 +1,7 @@
 From 4513ac95a836f0be2717f0b709fc0f15cdc95081 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 19:12:44 +0000
-Subject: [PATCH 25/39] proteus: the browser calls itself Proteus
+Subject: [PATCH 25/40] proteus: the browser calls itself Proteus
 
 ---
  chrome/app/theme/chromium/BRANDING | 4 ++--

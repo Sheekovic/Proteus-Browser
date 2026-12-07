@@ -1,7 +1,7 @@
 From a47b71aef70ce3ba44a31eea8f267954dc84b7dd Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 06:32:07 +0000
-Subject: [PATCH 21/39] proteus: phone profiles through built-in device
+Subject: [PATCH 21/40] proteus: phone profiles through built-in device
  emulation
 
 ---

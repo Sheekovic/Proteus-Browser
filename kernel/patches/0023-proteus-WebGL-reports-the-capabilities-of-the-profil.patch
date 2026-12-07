@@ -1,7 +1,7 @@
 From 9fcdaf31ae16d8fd12cc453f114daecb1c42f6b2 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 15:00:45 +0000
-Subject: [PATCH 23/39] proteus: WebGL reports the capabilities of the
+Subject: [PATCH 23/40] proteus: WebGL reports the capabilities of the
  profile's graphics card
 
 ---

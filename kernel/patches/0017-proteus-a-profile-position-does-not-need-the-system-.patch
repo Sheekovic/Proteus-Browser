@@ -1,7 +1,7 @@
 From 1de1c72ba9b78774c32d07e13d73aee2ce4646c0 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 02:34:14 +0000
-Subject: [PATCH 17/39] proteus: a profile position does not need the system
+Subject: [PATCH 17/40] proteus: a profile position does not need the system
  location switch
 
 ---
