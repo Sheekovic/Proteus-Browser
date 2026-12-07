@@ -1,0 +1,51 @@
+<!doctype html>
+<body>
+<img src="/slow?ms=12000" alt="">
+<script>
+// Reports the first message the Widevine module writes for a licence request:
+//   has      whether the key system answers at all
+//   type     the message's type
+//   length   its length in bytes
+//   head     its first bytes, joined by dots
+//   names    whether the client's description can be read in it
+(async () => {
+  const fields = [];
+  try {
+    const hex = (h) => h.match(/../g).map((b) => parseInt(b, 16));
+    // A Widevine "pssh" box naming one made-up key; nothing is sent to any service.
+    const pssh = new Uint8Array([0, 0, 0, 0x34, 0x70, 0x73, 0x73, 0x68, 0, 0, 0, 0,
+      ...hex('edef8ba979d64acea3c827dcd51d21ed'), 0, 0, 0, 0x14, 0x08, 0x01, 0x12, 0x10,
+      ...hex('0123456789abcdef0123456789abcdef')]);
+    let access = null;
+    try {
+      access = await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+        initDataTypes: ['cenc'],
+        videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }],
+      }]);
+    } catch (error) {}
+    fields.push('has=' + !!access);
+    if (access) {
+      const keys = await access.createMediaKeys();
+      const session = keys.createSession();
+      const message = new Promise((ok) => {
+        session.addEventListener('message', ok, { once: true });
+        setTimeout(() => ok(null), 9000);
+      });
+      await session.generateRequest('cenc', pssh);
+      const event = await message;
+      if (!event) {
+        fields.push('type=none');
+      } else {
+        const bytes = new Uint8Array(event.message);
+        let text = '';
+        for (const b of bytes) text += b >= 32 && b < 127 ? String.fromCharCode(b) : '|';
+        fields.push('type=' + event.messageType, 'length=' + bytes.length,
+          'head=' + [...bytes.slice(0, 2)].join('.'), 'names=' + /ChromeCDM|company_name/.test(text));
+      }
+    }
+  } catch (error) {
+    fields.push('error=' + String(error.name || error).replace(/ /g, '_'));
+  }
+  document.body.innerText = 'RESULT ' + fields.join(' ');
+})();
+</script>
