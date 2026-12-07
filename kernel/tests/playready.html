@@ -1,0 +1,29 @@
+<!doctype html>
+<body>
+<img src="/slow?ms=12000" alt="">
+<script>
+// Reports whether the two PlayReady key systems Chrome on Windows 11 has answer a page:
+//   plain    "com.microsoft.playready.recommendation" asked for robustness 3000
+//   secure   "com.microsoft.playready.recommendation.3000"
+//   other    a PlayReady name Chrome does not have, which must stay unanswered
+(async () => {
+  const video = (robustness) => [{
+    initDataTypes: ['cenc'],
+    videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"', ...(robustness ? { robustness } : {}) }],
+  }];
+  const asks = async (system, config) => {
+    try {
+      const access = await navigator.requestMediaKeySystemAccess(system, config);
+      return 'yes,' + access.getConfiguration().persistentState;
+    } catch (error) {
+      return String(error.name);
+    }
+  };
+  const fields = [
+    'plain=' + await asks('com.microsoft.playready.recommendation', video('3000')),
+    'secure=' + await asks('com.microsoft.playready.recommendation.3000', video('')),
+    'other=' + await asks('com.microsoft.playready', video('')),
+  ];
+  document.body.innerText = 'RESULT ' + fields.join(' ');
+})();
+</script>
