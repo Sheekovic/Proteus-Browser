@@ -62,7 +62,12 @@ const SITES = {
       const at = name => { const i = lines.indexOf(name); return i >= 0 ? name + ': ' + lines[i + 1] : ''; };
       const verdict = lines.find(l => /^(trustworthy|suspicious|unreliable|not reliable)/i.test(l)) || '?';
       const score = lines[lines.indexOf('MX SCORE') - 1];
-      return ['verdict: ' + verdict, at('HARDWARE'), at('SOFTWARE'), 'score: ' + score].filter(Boolean).join(' | ');
+      // What it holds against the browser is written under SIGNALS, up to the next heading.
+      const from = lines.indexOf('SIGNALS');
+      const upto = lines.indexOf('HARDWARE', from);
+      const signals = from >= 0 && upto > from ? 'signals: ' + lines.slice(from + 1, upto).join(' / ') : '';
+      return ['verdict: ' + verdict, at('BROWSER'), at('HARDWARE'), at('SOFTWARE'), 'score: ' + score, signals]
+        .filter(Boolean).join(' | ');
     })()`,
   },
   // Decides "human or bot" from automation signals.
