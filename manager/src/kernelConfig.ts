@@ -279,12 +279,14 @@ export const DO_NOT_DE_ELEVATE = '--do-not-de-elevate';
 
 /**
  * What Chrome has on every system but Linux, and a kernel built for Linux therefore
- * lacks: Web Bluetooth (navigator.bluetooth and 13 interfaces) and sharing
- * (navigator.share, navigator.canShare). A profile that claims another system is
+ * lacks: Web Bluetooth (navigator.bluetooth and 13 interfaces), sharing
+ * (navigator.share, navigator.canShare) and payment by a passkey (the
+ * "extension:payment" a page reads of PublicKeyCredential.getClientCapabilities()).
+ * A profile that claims another system is
  * given them on a Linux machine, so that it has what its claim has. An iPhone's
  * list of hidden names takes away what Safari does not have of them.
  */
-export const NOT_ON_LINUX = ['WebBluetooth', 'WebShare'];
+export const NOT_ON_LINUX = ['WebBluetooth', 'WebShare', 'SecurePaymentConfirmation'];
 
 /**
  * A browser without a window has no mouse as far as a page can tell: (hover: none),

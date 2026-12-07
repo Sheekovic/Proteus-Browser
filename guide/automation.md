@@ -95,7 +95,8 @@ manager does these by itself:
   nobody's. A computer's profile started without a window answers as with one.
 - **What Chrome leaves out on Linux.** `navigator.bluetooth` with its 13 interfaces
   and `navigator.share` are in Chrome on Windows, macOS and Android and not on
-  Linux. A profile that claims another system has them on a Linux machine too
+  Linux, and so is payment by a passkey (`extension:payment` of
+  `PublicKeyCredential.getClientCapabilities()`). A profile that claims another system has them on a Linux machine too
   (Bluetooth says no adapter is there, as on a computer without one).
 
 One thing is for the machine's owner, with the kernel of 0.1.5. A server has no sound
