@@ -1,7 +1,7 @@
-From 57cc964571a83147a18f29834d7b1d8df634641c Mon Sep 17 00:00:00 2001
+From d43424b547ea7d3059c58dd037761df8174e1037 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 2 Dec 2026 12:39:18 +0000
-Subject: [PATCH 36/37] proteus: A Windows machine without a graphics card has
+Subject: [PATCH 36/38] proteus: A Windows machine without a graphics card has
  a WebGPU adapter (0045)
 
 ---
@@ -10,7 +10,7 @@ Subject: [PATCH 36/37] proteus: A Windows machine without a graphics card has
  2 files changed, 44 insertions(+), 4 deletions(-)
 
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 16ca021d14..ad16190d6c 100644
+index aac28018fd..749d93bb88 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -23,6 +23,7 @@
@@ -21,7 +21,7 @@ index 16ca021d14..ad16190d6c 100644
  #include "base/strings/string_split.h"
  #include "base/task/bind_post_task.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -418,6 +419,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -441,6 +442,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
    WebGPUPowerPreference use_webgpu_power_preference_ =
        WebGPUPowerPreference::kNone;
    bool force_fallback_adapter_ = false;
@@ -31,7 +31,7 @@ index 16ca021d14..ad16190d6c 100644
    bool webgpu_on_vk_gl_interop_ = false;
    bool force_webgpu_compat_ = false;
    std::vector<std::string> require_enabled_toggles_;
-@@ -1229,9 +1233,19 @@ ContextResult WebGPUDecoderImpl::Initialize(
+@@ -1264,9 +1268,19 @@ ContextResult WebGPUDecoderImpl::Initialize(
    // overrides the OpenGLES backend and gives SwiftShader/Vk with Compat
    // validation. Fix this is dawn, and then remove the "!= OpenGLES" clause
    // below.
@@ -52,7 +52,7 @@ index 16ca021d14..ad16190d6c 100644
      force_fallback_adapter_ = true;
    }
  
-@@ -1785,7 +1799,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1837,7 +1851,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      wgpu::AdapterInfo adapter_info = {};
      adapter.GetInfo(&adapter_info);
  

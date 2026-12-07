@@ -1,7 +1,7 @@
-From 021ecbf27c5281bb7d93d1a9cedb0549bd882f3b Mon Sep 17 00:00:00 2001
+From 861c03e5381f50ed413f057c9eee8e096c1ca633 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 26 Nov 2026 13:40:27 +0000
-Subject: [PATCH 33/37] proteus: a profile run without a window has a window
+Subject: [PATCH 33/38] proteus: a profile run without a window has a window
  bars, the screen colours follow the claimed system, and a first window is
  never larger than its screen
 
@@ -13,10 +13,10 @@ Subject: [PATCH 33/37] proteus: a profile run without a window has a window
  4 files changed, 74 insertions(+), 14 deletions(-)
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index e54da9559f..9ae32c9124 100644
+index 9579a3284c..b2efe5ae65 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3103,6 +3103,11 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3105,6 +3105,11 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
      command_line->AppendSwitchASCII(base::proteus::kConfigDataSwitch,
                                      proteus_config.serialized);
    }
@@ -29,7 +29,7 @@ index e54da9559f..9ae32c9124 100644
    std::unique_ptr<metrics::ClientInfo> client_info =
        GoogleUpdateSettings::LoadMetricsClientInfo();
 diff --git a/chrome/browser/ui/browser_window_state.cc b/chrome/browser/ui/browser_window_state.cc
-index e703b413c8..6065e598d1 100644
+index 6da3ce658f..59b75f76bc 100644
 --- a/chrome/browser/ui/browser_window_state.cc
 +++ b/chrome/browser/ui/browser_window_state.cc
 @@ -193,8 +193,10 @@ void UpdateWindowBoundsAndShowStateFromCommandLine(
@@ -95,10 +95,10 @@ index c7c4e9a2cb..d525f47f9a 100644
        frame->GetPage()->GetChromeClient().GetScreenInfo(*frame)));
  }
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index 6e1b3aaa32..9682b45c25 100644
+index 7457fd8ec2..db21e0260f 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1828,6 +1828,21 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
+@@ -1829,6 +1829,21 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
    return gfx::Vector2d(window.x() - x, window.y() - y);
  }
  
@@ -120,7 +120,7 @@ index 6e1b3aaa32..9682b45c25 100644
  // Proteus: where the page's area is on the machine's screen, in the machine's
  // units; empty for a frame whose page's main frame is in another process.
  static gfx::Rect ProteusViewOnScreen(LocalFrame* frame) {
-@@ -1884,14 +1899,22 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
+@@ -1885,14 +1900,22 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
    }
    // Along one axis, from the window's edge: the machine's units up to the
    // page's area, the page's pixels inside it, the machine's again after it.
@@ -148,7 +148,7 @@ index 6e1b3aaa32..9682b45c25 100644
  }
  
  // Proteus: the window's size as a page reads it: its bars, which are drawn at
-@@ -1906,18 +1929,20 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
+@@ -1907,18 +1930,20 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
        frame->GetPage()->GetChromeClient().RootWindowRect(*frame);
    const float scale = ProteusScreenScale();
    const gfx::Rect view = ProteusViewOnScreen(frame);

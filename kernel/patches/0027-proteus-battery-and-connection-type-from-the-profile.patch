@@ -1,7 +1,7 @@
-From 491383e527efa0ef49f83443650d3648dcb91e15 Mon Sep 17 00:00:00 2001
+From 70e7d4a19d96a748b214d3489b7c2e79793b1044 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 22:14:46 +0000
-Subject: [PATCH 27/37] proteus: battery and connection type from the profile
+Subject: [PATCH 27/38] proteus: battery and connection type from the profile
 
 ---
  content/child/runtime_features.cc             |  7 ++++++
@@ -10,7 +10,7 @@ Subject: [PATCH 27/37] proteus: battery and connection type from the profile
  3 files changed, 51 insertions(+)
 
 diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.cc
-index fcf03ba0b3..8815cfa330 100644
+index 6a3c4650a0..5cf804753b 100644
 --- a/content/child/runtime_features.cc
 +++ b/content/child/runtime_features.cc
 @@ -10,6 +10,7 @@
@@ -21,7 +21,7 @@ index fcf03ba0b3..8815cfa330 100644
  #include "base/logging.h"
  #include "base/memory/stack_allocated.h"
  #include "base/metrics/field_trial.h"
-@@ -607,6 +608,12 @@ void SetRuntimeFeaturesDefaultsAndUpdateFromArgs(
+@@ -605,6 +606,12 @@ void SetRuntimeFeaturesDefaultsAndUpdateFromArgs(
      WebRuntimeFeatures::EnableXSLT(value == "true");
    }
  

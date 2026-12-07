@@ -1,7 +1,7 @@
-From f86318c04a487f954dceb88c51c9c359609594bb Mon Sep 17 00:00:00 2001
+From 8c056922fe636efaa28af76f37c35f354fc9c55c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Fri, 4 Dec 2026 00:07:44 +0000
-Subject: [PATCH 37/37] proteus: WebGL 2 for every card, the Widevine key
+Subject: [PATCH 37/38] proteus: WebGL 2 for every card, the Widevine key
  system, video as the card decodes it, the line of the profile
 
 ---
@@ -123,7 +123,7 @@ index 60a79ace42..c11f1f43a9 100644
  
    // The hinted Widevine CDM is the CDM selected by Component Update. It may be
 diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/client_hints/client_hints.cc
-index ab1cd5c2c3..9aea73cc83 100644
+index c29c3f657c..c6c7213764 100644
 --- a/content/browser/client_hints/client_hints.cc
 +++ b/content/browser/client_hints/client_hints.cc
 @@ -400,6 +400,11 @@ void AddRttHeader(net::HttpRequestHeaders* headers,
@@ -163,7 +163,7 @@ index ab1cd5c2c3..9aea73cc83 100644
      effective_connection_type =
          static_cast<int>(net::EFFECTIVE_CONNECTION_TYPE_UNKNOWN);
 diff --git a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
-index e38a8d41d2..96b4513738 100644
+index f1fe983506..4c4a837559 100644
 --- a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
 +++ b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
 @@ -14,6 +14,7 @@
@@ -174,7 +174,7 @@ index e38a8d41d2..96b4513738 100644
  #include "base/task/single_thread_task_runner.h"
  #include "media/base/media_switches.h"
  #include "media/base/media_util.h"
-@@ -1520,7 +1521,14 @@ void MediaCapabilities::ResolveCallbackIfReady(int callback_id) {
+@@ -1569,7 +1570,14 @@ void MediaCapabilities::ResolveCallbackIfReady(int callback_id) {
  
    if (UseGpuFactoriesForPowerEfficient(execution_context,
                                         pending_cb->key_system_access)) {
@@ -191,10 +191,10 @@ index e38a8d41d2..96b4513738 100644
      // circumstances, and if the result is not powerEfficient and the video
      // codec is not builtin, that means the video will failed to play at the
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 609c5d2208..3d888f8e16 100644
+index 0eb743becb..c7b5950874 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-@@ -709,15 +709,48 @@ static String ExtractWebGLContextCreationError(
+@@ -710,15 +710,48 @@ static String ExtractWebGLContextCreationError(
      const Platform::WebGLContextInfo& info) {
    StringBuilder builder;
    builder.Append("Could not create a WebGL context");
@@ -253,7 +253,7 @@ index 609c5d2208..3d888f8e16 100644
    FormatWebGLStatusString("Optimus", info.optimus ? "yes" : "no", builder);
    FormatWebGLStatusString("AMD switchable", info.amd_switchable ? "yes" : "no",
 diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.cc b/third_party/blink/renderer/platform/network/network_state_notifier.cc
-index bd079c6128..d86a750078 100644
+index ad1c85e337..9afd765534 100644
 --- a/third_party/blink/renderer/platform/network/network_state_notifier.cc
 +++ b/third_party/blink/renderer/platform/network/network_state_notifier.cc
 @@ -28,6 +28,7 @@
@@ -264,7 +264,7 @@ index bd079c6128..d86a750078 100644
  #include "base/synchronization/lock.h"
  #include "base/task/single_thread_task_runner.h"
  #include "net/nqe/effective_connection_type.h"
-@@ -78,6 +79,18 @@ NetworkStateNotifier& GetNetworkStateNotifier() {
+@@ -77,6 +78,18 @@ NetworkStateNotifier& GetNetworkStateNotifier() {
    return network_state_notifier;
  }
  
@@ -283,7 +283,7 @@ index bd079c6128..d86a750078 100644
  NetworkStateNotifier::ScopedNotifier::ScopedNotifier(
      NetworkStateNotifier& notifier)
      : notifier_(notifier) {
-@@ -144,6 +157,14 @@ void NetworkStateNotifier::SetNetworkQuality(WebEffectiveConnectionType type,
+@@ -143,6 +156,14 @@ void NetworkStateNotifier::SetNetworkQuality(WebEffectiveConnectionType type,
                                               base::TimeDelta transport_rtt,
                                               int downlink_throughput_kbps) {
    DCHECK(IsMainThread());
@@ -299,10 +299,10 @@ index bd079c6128..d86a750078 100644
    {
      base::AutoLock locker(lock_);
 diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.h b/third_party/blink/renderer/platform/network/network_state_notifier.h
-index 46df15303e..fd953aa209 100644
+index 931199134e..a6c06ac76d 100644
 --- a/third_party/blink/renderer/platform/network/network_state_notifier.h
 +++ b/third_party/blink/renderer/platform/network/network_state_notifier.h
-@@ -125,7 +125,8 @@ class PLATFORM_EXPORT NetworkStateNotifier {
+@@ -124,7 +124,8 @@ class PLATFORM_EXPORT NetworkStateNotifier {
      const ObserverListUniqueId id_;
    };
  

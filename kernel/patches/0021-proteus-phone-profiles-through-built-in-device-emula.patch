@@ -1,7 +1,7 @@
-From dbdc9db069ebbcb1a2ccf365363dc7811bce8fb0 Mon Sep 17 00:00:00 2001
+From a47b71aef70ce3ba44a31eea8f267954dc84b7dd Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 06:32:07 +0000
-Subject: [PATCH 21/37] proteus: phone profiles through built-in device
+Subject: [PATCH 21/38] proteus: phone profiles through built-in device
  emulation
 
 ---
@@ -59,7 +59,7 @@ index 9638cdbee4..1b4b894460 100644
    double geolocation_latitude = 0;
    double geolocation_longitude = 0;
 diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
-index 210e182a80..e66b0cc149 100644
+index 9dc9609f44..6f58291012 100644
 --- a/third_party/blink/renderer/core/exported/web_view_impl.cc
 +++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
 @@ -29,6 +29,9 @@
@@ -72,7 +72,7 @@ index 210e182a80..e66b0cc149 100644
  #include <algorithm>
  #include <memory>
  #include <utility>
-@@ -2156,6 +2159,42 @@ std::string WebViewImpl::GetNullFrameReasonForBug1139104() const {
+@@ -2233,6 +2236,42 @@ std::string WebViewImpl::GetNullFrameReasonForBug1139104() const {
    return WebLocalFrameImpl::GetNullFrameReasonForBug1139104(local_frame);
  }
  
@@ -115,7 +115,7 @@ index 210e182a80..e66b0cc149 100644
  void WebViewImpl::DidAttachLocalMainFrame() {
    DCHECK(MainFrameImpl());
    DCHECK(!remote_main_frame_host_remote_);
-@@ -2198,6 +2237,12 @@ void WebViewImpl::DidAttachLocalMainFrame() {
+@@ -2275,6 +2314,12 @@ void WebViewImpl::DidAttachLocalMainFrame() {
        local_frame->View()->InitializeRootScroller();
      }
    }
@@ -129,7 +129,7 @@ index 210e182a80..e66b0cc149 100644
  
  void WebViewImpl::DidAttachRemoteMainFrame(
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
-index 44e834ea71..55a1d72983 100644
+index eb087d3642..81d19cc290 100644
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 @@ -30,6 +30,9 @@

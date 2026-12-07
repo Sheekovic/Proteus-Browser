@@ -1,7 +1,7 @@
-From 4671492a3314b4b31081e188e9c076c7b6eecbfa Mon Sep 17 00:00:00 2001
+From f1382f409a8405a87289ea413b9167dd7bb8daa6 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Fri, 27 Nov 2026 16:12:49 +0000
-Subject: [PATCH 34/37] proteus: A proxy that changes its exit moves the
+Subject: [PATCH 34/38] proteus: A proxy that changes its exit moves the
  running profile (0043)
 
 ---
@@ -22,10 +22,10 @@ Subject: [PATCH 34/37] proteus: A proxy that changes its exit moves the
  create mode 100644 base/proteus/proteus_place.h
 
 diff --git a/base/BUILD.gn b/base/BUILD.gn
-index be5ef5369c..1516f3acb0 100644
+index 291083e277..0c62579845 100644
 --- a/base/BUILD.gn
 +++ b/base/BUILD.gn
-@@ -275,6 +275,8 @@ component("base") {
+@@ -279,6 +279,8 @@ component("base") {
      "base64.h",
      "proteus/proteus_config.cc",
      "proteus/proteus_config.h",
@@ -411,7 +411,7 @@ index 0000000000..3c254b55fd
 +
 +#endif  // BASE_PROTEUS_PROTEUS_PLACE_H_
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 9ae32c9124..355507f79b 100644
+index b2efe5ae65..c39fb070f5 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -42,6 +42,7 @@
@@ -422,7 +422,7 @@ index 9ae32c9124..355507f79b 100644
  #include "base/stl_util.h"
  #include "base/strings/strcat.h"
  #include "base/strings/string_number_conversions.h"
-@@ -3103,6 +3104,12 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3105,6 +3106,12 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
      command_line->AppendSwitchASCII(base::proteus::kConfigDataSwitch,
                                      proteus_config.serialized);
    }
@@ -436,7 +436,7 @@ index 9ae32c9124..355507f79b 100644
    if (base::CommandLine::ForCurrentProcess()->HasSwitch("headless") &&
        !command_line->HasSwitch("proteus-headless")) {
 diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
-index 212002505a..f134139fbf 100644
+index 337ae40c13..3d7ec76d1d 100644
 --- a/chrome/browser/net/profile_network_context_service.cc
 +++ b/chrome/browser/net/profile_network_context_service.cc
 @@ -24,6 +24,8 @@
@@ -448,7 +448,7 @@ index 212002505a..f134139fbf 100644
  #include "base/strings/strcat.h"
  #include "base/strings/string_split.h"
  #include "base/strings/string_util.h"
-@@ -538,6 +540,11 @@ ProfileNetworkContextService::ProfileNetworkContextService(Profile* profile)
+@@ -536,6 +538,11 @@ ProfileNetworkContextService::ProfileNetworkContextService(Profile* profile)
        base::BindRepeating(&ProfileNetworkContextService::UpdateReferrersEnabled,
                            base::Unretained(this)));
    cookie_settings_ = CookieSettingsFactory::GetForProfile(profile);
@@ -460,7 +460,7 @@ index 212002505a..f134139fbf 100644
    cookie_settings_observation_.Observe(cookie_settings_.get());
  
    DisableQuicIfNotAllowed();
-@@ -715,7 +722,7 @@ void ProfileNetworkContextService::OnThirdPartyCookieBlockingChanged(
+@@ -713,7 +720,7 @@ void ProfileNetworkContextService::OnThirdPartyCookieBlockingChanged(
  
  std::string ProfileNetworkContextService::ComputeAcceptLanguage() const {
    if (const std::string& forced =

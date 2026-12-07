@@ -1,0 +1,152 @@
+From d1f853aad0311f32771612100fad63a5c5e0aae2 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Sat, 5 Dec 2026 18:54:11 +0000
+Subject: [PATCH] proteus: Chrome 158.0.8127.108, built-in AI answered for as
+ Chrome answers, ANGLE limits in the series
+
+---
+ src/libANGLE/Context.cpp | 121 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 121 insertions(+)
+
+diff --git a/src/libANGLE/Context.cpp b/src/libANGLE/Context.cpp
+index 5c0f686891..bec44d6d5e 100644
+--- a/src/libANGLE/Context.cpp
++++ b/src/libANGLE/Context.cpp
+@@ -4317,6 +4317,122 @@ Extensions Context::generateSupportedExtensions() const
+     return supportedExtensions;
+ }
+ 
++// Proteus: lowers the capabilities of a WebGL context to those of the profile's
++// graphics card, where that card has less (see patch 0037 of Proteus). The limits
++// come from the graphics process as "1:name=value,...;2:name=value,...;", by
++// version of WebGL and by the numbers of the parameters.
++static void ProteusLowerCaps(int webGLVersion, Caps *caps)
++{
++    const std::string all = angle::GetEnvironmentVar("PROTEUS_GL_LIMITS");
++    const std::string head = (webGLVersion >= 2 ? "2:" : "1:");
++    const size_t start = all.find(head);
++    if (start == std::string::npos)
++    {
++        return;
++    }
++    const size_t end = all.find(';', start);
++    std::istringstream limits(all.substr(
++        start + 2, end == std::string::npos ? std::string::npos : end - start - 2));
++    const auto lower = [](GLint *cap, long limit) {
++        if (limit > 0 && limit < *cap)
++        {
++            *cap = static_cast<GLint>(limit);
++        }
++    };
++    std::string pair;
++    while (std::getline(limits, pair, ','))
++    {
++        const size_t equals = pair.find('=');
++        if (equals == std::string::npos)
++        {
++            continue;
++        }
++        const long name   = strtol(pair.c_str(), nullptr, 10);
++        const long first  = strtol(pair.c_str() + equals + 1, nullptr, 10);
++        const size_t by   = pair.find('x', equals);
++        const long second = by == std::string::npos ? first : strtol(pair.c_str() + by + 1, nullptr, 10);
++        switch (name)
++        {
++            case 0x0D33:  // MAX_TEXTURE_SIZE
++                lower(&caps->max2DTextureSize, first);
++                break;
++            case 0x851C:  // MAX_CUBE_MAP_TEXTURE_SIZE
++                lower(&caps->maxCubeMapTextureSize, first);
++                break;
++            case 0x8073:  // MAX_3D_TEXTURE_SIZE
++                lower(&caps->max3DTextureSize, first);
++                break;
++            case 0x88FF:  // MAX_ARRAY_TEXTURE_LAYERS
++                lower(&caps->maxArrayTextureLayers, first);
++                break;
++            case 0x84E8:  // MAX_RENDERBUFFER_SIZE
++                lower(&caps->maxRenderbufferSize, first);
++                break;
++            case 0x0D3A:  // MAX_VIEWPORT_DIMS
++                lower(&caps->maxViewportWidth, first);
++                lower(&caps->maxViewportHeight, second);
++                break;
++            case 0x8869:  // MAX_VERTEX_ATTRIBS
++                lower(&caps->maxVertexAttributes, first);
++                break;
++            case 0x8B4D:  // MAX_COMBINED_TEXTURE_IMAGE_UNITS
++                lower(&caps->maxCombinedTextureImageUnits, first);
++                break;
++            case 0x8872:  // MAX_TEXTURE_IMAGE_UNITS
++                lower(&caps->maxShaderTextureImageUnits[ShaderType::Fragment], first);
++                break;
++            case 0x8B4C:  // MAX_VERTEX_TEXTURE_IMAGE_UNITS
++                lower(&caps->maxShaderTextureImageUnits[ShaderType::Vertex], first);
++                break;
++            case 0x8DFB:  // MAX_VERTEX_UNIFORM_VECTORS
++                lower(&caps->maxVertexUniformVectors, first);
++                lower(&caps->maxShaderUniformComponents[ShaderType::Vertex], first * 4);
++                break;
++            case 0x8DFD:  // MAX_FRAGMENT_UNIFORM_VECTORS
++                lower(&caps->maxFragmentUniformVectors, first);
++                lower(&caps->maxShaderUniformComponents[ShaderType::Fragment], first * 4);
++                break;
++            case 0x8B4A:  // MAX_VERTEX_UNIFORM_COMPONENTS
++                lower(&caps->maxShaderUniformComponents[ShaderType::Vertex], first);
++                lower(&caps->maxVertexUniformVectors, first / 4);
++                break;
++            case 0x8B49:  // MAX_FRAGMENT_UNIFORM_COMPONENTS
++                lower(&caps->maxShaderUniformComponents[ShaderType::Fragment], first);
++                lower(&caps->maxFragmentUniformVectors, first / 4);
++                break;
++            case 0x8DFC:  // MAX_VARYING_VECTORS
++                lower(&caps->maxVaryingVectors, first);
++                lower(&caps->maxVaryingComponents, first * 4);
++                break;
++            case 0x8B4B:  // MAX_VARYING_COMPONENTS
++                lower(&caps->maxVaryingComponents, first);
++                lower(&caps->maxVaryingVectors, first / 4);
++                break;
++            case 0x9122:  // MAX_VERTEX_OUTPUT_COMPONENTS
++                lower(&caps->maxVertexOutputComponents, first);
++                break;
++            case 0x9125:  // MAX_FRAGMENT_INPUT_COMPONENTS
++                lower(&caps->maxFragmentInputComponents, first);
++                break;
++            case 0x8824:  // MAX_DRAW_BUFFERS
++                lower(&caps->maxDrawBuffers, first);
++                break;
++            case 0x8CDF:  // MAX_COLOR_ATTACHMENTS
++                lower(&caps->maxColorAttachments, first);
++                break;
++            case 0x8A2F:  // MAX_UNIFORM_BUFFER_BINDINGS
++                // Patch 0047: never below what a WebGL 2 context needs to be made.
++                lower(&caps->maxUniformBufferBindings, first < 24 ? 24 : first);
++                break;
++            case 0x8C8B:  // MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS
++                lower(&caps->maxTransformFeedbackSeparateAttributes, first);
++                break;
++            default:
++                break;
++        }
++    }
++}
++
+ void Context::initCaps()
+ {
+     Caps *caps = mState.getMutableCaps();
+@@ -4448,6 +4564,11 @@ void Context::initCaps()
+ 
+     const Limitations &limitations = getLimitations();
+ 
++    if (mWebGLContext)
++    {
++        ProteusLowerCaps(getClientVersion() >= Version(3, 0) ? 2 : 1, caps);
++    }
++
+     if (mWebGLContext && limitations.webGLTextureSizeLimit > 0)
+     {
+         ANGLE_LIMIT_CAP(caps->max2DTextureSize, limitations.webGLTextureSizeLimit);
+-- 
+2.43.0
+

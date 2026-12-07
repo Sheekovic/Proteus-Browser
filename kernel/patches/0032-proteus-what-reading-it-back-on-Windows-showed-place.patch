@@ -1,23 +1,23 @@
-From a34c17941909cb4fe291129ce2ba80b245de398c Mon Sep 17 00:00:00 2001
+From 104e7d3514f575e005a8eb320ba2d013711e5028 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 26 Nov 2026 11:26:10 +0000
-Subject: [PATCH 32/37] proteus: what reading it back on Windows showed: places
+Subject: [PATCH 32/38] proteus: what reading it back on Windows showed: places
  a driving program gives are in the page own pixels, a step of the wheel is
  exact, the one screen has the profile scale, and the fonts folder reaches the
  font service pages ask on Windows
 
 ---
  .../devtools/protocol/input_handler.cc        | 12 +++++++
- .../blink/renderer/core/events/wheel_event.cc | 30 ++++++++++++++---
+ .../blink/renderer/core/events/wheel_event.cc | 29 ++++++++++++++---
  .../modules/screen_details/screen_detailed.cc |  4 +++
  ui/gfx/win/direct_write.cc                    | 32 +++++++++++++++++++
- 4 files changed, 74 insertions(+), 4 deletions(-)
+ 4 files changed, 73 insertions(+), 4 deletions(-)
 
 diff --git a/content/browser/devtools/protocol/input_handler.cc b/content/browser/devtools/protocol/input_handler.cc
-index 8468f4d256..4594ed1c0e 100644
+index b2e8d01379..fda950c11b 100644
 --- a/content/browser/devtools/protocol/input_handler.cc
 +++ b/content/browser/devtools/protocol/input_handler.cc
-@@ -14,6 +14,7 @@
+@@ -16,6 +16,7 @@
  #include "base/check.h"
  #include "base/check_deref.h"
  #include "base/functional/bind.h"
@@ -25,7 +25,7 @@ index 8468f4d256..4594ed1c0e 100644
  #include "base/functional/callback.h"
  #include "base/functional/callback_helpers.h"
  #include "base/memory/raw_ptr.h"
-@@ -1557,6 +1558,17 @@ float InputHandler::ScaleFactor() {
+@@ -1567,6 +1568,17 @@ float InputHandler::ScaleFactor() {
            : web_contents_->GetPrimaryMainFrame()->GetRenderWidgetHost();
    float scale_factor = blink::ZoomLevelToZoomFactor(
        web_contents_->GetPendingZoomLevel(widget_host_for_zoom_level));
@@ -44,29 +44,29 @@ index 8468f4d256..4594ed1c0e 100644
    if (host_) {
      if (RenderWidgetHostImpl* widget_host = host_->GetRenderWidgetHost()) {
 diff --git a/third_party/blink/renderer/core/events/wheel_event.cc b/third_party/blink/renderer/core/events/wheel_event.cc
-index 3d176df3ec..318a7f5ffb 100644
+index 94481f341f..0f3f40c8b5 100644
 --- a/third_party/blink/renderer/core/events/wheel_event.cc
 +++ b/third_party/blink/renderer/core/events/wheel_event.cc
-@@ -23,12 +23,18 @@
+@@ -23,6 +23,9 @@
  
  #include "third_party/blink/renderer/core/events/wheel_event.h"
  
 +#include "base/proteus/proteus_config.h"
 +#include "ui/display/screen_info.h"
 +
+ #include "base/check_op.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_wheel_event_init.h"
  #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
- #include "third_party/blink/renderer/core/dom/events/event_dispatcher.h"
- #include "third_party/blink/renderer/core/event_interface_names.h"
+@@ -31,6 +34,8 @@
  #include "third_party/blink/renderer/core/frame/intervention.h"
  #include "third_party/blink/renderer/core/frame/local_dom_window.h"
-+#include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
 +#include "third_party/blink/renderer/core/page/chrome_client.h"
 +#include "third_party/blink/renderer/core/page/page.h"
  #include "third_party/blink/renderer/core/frame/web_feature.h"
  #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
  #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
-@@ -38,6 +44,24 @@ namespace blink {
+@@ -41,6 +46,24 @@ namespace blink {
  
  namespace {
  
@@ -91,7 +91,7 @@ index 3d176df3ec..318a7f5ffb 100644
  unsigned ConvertDeltaMode(const WebMouseWheelEvent& event) {
    // WebMouseWheelEvent only supports these units for the delta.
    DCHECK(event.delta_units == ui::ScrollGranularity::kScrollByPage ||
-@@ -107,10 +131,8 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
+@@ -106,10 +129,8 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
        wheel_delta_(
            (event.wheel_ticks_x * kTickMultiplier) / window.devicePixelRatio(),
            (event.wheel_ticks_y * kTickMultiplier) / window.devicePixelRatio()),

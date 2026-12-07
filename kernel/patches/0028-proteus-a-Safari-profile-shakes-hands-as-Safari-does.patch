@@ -1,17 +1,17 @@
-From f7c5b39d4830c604f3bf8c7dcececd3e6d4e9fda Mon Sep 17 00:00:00 2001
+From 02f6d5679cd722f80a98517fa8370a65b5dfba1e Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 19 Nov 2026 20:34:29 +0000
-Subject: [PATCH 28/37] proteus: a Safari profile shakes hands as Safari does
+Subject: [PATCH 28/38] proteus: a Safari profile shakes hands as Safari does
 
 ---
  base/proteus/proteus_config.cc       |  1 +
  base/proteus/proteus_config.h        |  7 ++++
- net/http/http_network_session.cc     | 17 +++++++-
- net/socket/ssl_client_socket_impl.cc | 58 ++++++++++++++++++++++++----
- net/spdy/spdy_http_utils.cc          | 49 +++++++++++++++++++++++
+ net/http/http_network_session.cc     | 17 ++++++++-
+ net/socket/ssl_client_socket_impl.cc | 55 +++++++++++++++++++++++++---
+ net/spdy/spdy_http_utils.cc          | 49 +++++++++++++++++++++++++
  net/spdy/spdy_session.cc             | 13 ++++++-
- net/ssl/cert_compression.cc          | 30 ++++++++++++++
- 7 files changed, 166 insertions(+), 9 deletions(-)
+ net/ssl/cert_compression.cc          | 30 +++++++++++++++
+ 7 files changed, 164 insertions(+), 8 deletions(-)
 
 diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
 index 0df0f76b94..c914c979ca 100644
@@ -86,7 +86,7 @@ index 05fc047000..e98ec526e6 100644
        time_func(&base::TimeTicks::Now) {
    enable_early_data =
 diff --git a/net/socket/ssl_client_socket_impl.cc b/net/socket/ssl_client_socket_impl.cc
-index f586acfe0f..86a56b9ba0 100644
+index 84c03f84e7..0642e27764 100644
 --- a/net/socket/ssl_client_socket_impl.cc
 +++ b/net/socket/ssl_client_socket_impl.cc
 @@ -17,6 +17,7 @@
@@ -97,17 +97,7 @@ index f586acfe0f..86a56b9ba0 100644
  #include "base/functional/bind.h"
  #include "base/functional/callback_helpers.h"
  #include "base/lazy_instance.h"
-@@ -208,7 +209,8 @@ class SSLClientSocketImpl::SSLContext {
-     SSL_CTX_set_timeout(ssl_ctx_.get(), 1 * 60 * 60 /* one hour */);
- 
-     SSL_CTX_set_grease_enabled(ssl_ctx_.get(), 1);
--    if (base::FeatureList::IsEnabled(features::kTlsGreaseSigalgs)) {
-+    if (base::FeatureList::IsEnabled(features::kTlsGreaseSigalgs) &&
-+        !base::proteus::GetConfig().safari_transport) {
-       SSL_CTX_set_grease_sigalgs_enabled(ssl_ctx_.get(), 1);
-     }
- 
-@@ -701,8 +703,16 @@ int SSLClientSocketImpl::Init() {
+@@ -698,8 +699,16 @@ int SSLClientSocketImpl::Init() {
      return ERR_UNEXPECTED;
    }
  
@@ -125,7 +115,7 @@ index f586acfe0f..86a56b9ba0 100644
    if (!SSL_set1_group_ids(ssl_.get(), supported_groups.data(),
                            supported_groups.size())) {
      return ERR_UNEXPECTED;
-@@ -772,7 +782,8 @@ int SSLClientSocketImpl::Init() {
+@@ -769,7 +778,8 @@ int SSLClientSocketImpl::Init() {
  
    // Use BoringSSL defaults, but disable 3DES and HMAC-SHA1 ciphers in ECDSA.
    // These are the remaining CBC-mode ECDSA ciphers.
@@ -135,7 +125,7 @@ index f586acfe0f..86a56b9ba0 100644
  
    if (ssl_config_.require_ecdhe)
      command.append(":!kRSA");
-@@ -811,6 +822,34 @@ int SSLClientSocketImpl::Init() {
+@@ -808,6 +818,34 @@ int SSLClientSocketImpl::Init() {
                                        std::size(kVerifyPrefs))) {
      return ERR_UNEXPECTED;
    }
@@ -170,7 +160,7 @@ index f586acfe0f..86a56b9ba0 100644
  
    SSL_set_alps_use_new_codepoint(
        ssl_.get(),
-@@ -823,7 +862,8 @@ int SSLClientSocketImpl::Init() {
+@@ -820,7 +858,8 @@ int SSLClientSocketImpl::Init() {
  
      for (NextProto proto : ssl_config_.alpn_protos) {
        auto iter = ssl_config_.application_settings.find(proto);
@@ -180,7 +170,7 @@ index f586acfe0f..86a56b9ba0 100644
          const char* proto_string = NextProtoToString(proto);
          if (!SSL_add_application_settings(
                  ssl_.get(), reinterpret_cast<const uint8_t*>(proto_string),
-@@ -861,10 +901,10 @@ int SSLClientSocketImpl::Init() {
+@@ -858,10 +897,10 @@ int SSLClientSocketImpl::Init() {
      return rv;
    }
  
@@ -193,7 +183,7 @@ index f586acfe0f..86a56b9ba0 100644
      if (!SSL_set1_requested_trust_anchors(
              ssl_.get(), ssl_config_.trust_anchor_ids->data(),
              ssl_config_.trust_anchor_ids->size())) {
-@@ -879,7 +919,8 @@ int SSLClientSocketImpl::Init() {
+@@ -876,7 +915,8 @@ int SSLClientSocketImpl::Init() {
    }
  
    // Configure BoringSSL to ask for server padding, if provided.
@@ -203,7 +193,7 @@ index f586acfe0f..86a56b9ba0 100644
      SSL_set_server_padding_request(
          ssl_.get(), ssl_config_.server_padding_to_request.value());
    }
-@@ -1819,6 +1860,9 @@ int SSLClientSocketImpl::MapLastOpenSSLError(
+@@ -1816,6 +1856,9 @@ int SSLClientSocketImpl::MapLastOpenSSLError(
  }
  
  int SSLClientSocketImpl::ConfigureEch() {

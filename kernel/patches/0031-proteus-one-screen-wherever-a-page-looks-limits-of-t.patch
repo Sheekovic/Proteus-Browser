@@ -1,7 +1,7 @@
-From 7b1780f40487f02ed0790077c9868be9bd605e44 Mon Sep 17 00:00:00 2001
+From 2af45dfadd9afb13da44aa20c748a5004e6bdc7d Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 26 Nov 2026 05:04:28 +0000
-Subject: [PATCH 31/37] proteus: one screen wherever a page looks, limits of
+Subject: [PATCH 31/38] proteus: one screen wherever a page looks, limits of
  the claimed card held where the drawing is done, pages laid out at the
  profile scale with the window at the machine scale, a camera from a file in
  the sizes a camera has, fonts that come with Proteus counted as installed,
@@ -12,7 +12,7 @@ Subject: [PATCH 31/37] proteus: one screen wherever a page looks, limits of
  base/proteus/proteus_config.h                 |  79 ++++-
  chrome/app/chrome_main_delegate.cc            |   8 +
  chrome/browser/ui/browser_window_state.cc     |  15 +
- .../chrome/devtools_client_impl.cc            |  27 +-
+ .../chrome/devtools_client_impl.cc            |  28 +-
  .../dwrite_font_proxy_impl_win.cc             |  22 ++
  content/gpu/gpu_main.cc                       |  28 ++
  .../video/file_video_capture_device.cc        |  53 +++-
@@ -41,7 +41,7 @@ Subject: [PATCH 31/37] proteus: one screen wherever a page looks, limits of
  .../renderer/platform/fonts/font_cache.cc     |  17 ++
  ui/gfx/font_render_params_linux.cc            |  12 +
  ui/gfx/linux/fontconfig_util.cc               |   8 +
- 33 files changed, 1096 insertions(+), 68 deletions(-)
+ 33 files changed, 1096 insertions(+), 69 deletions(-)
 
 diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
 index dae67506b3..71942e0dd3 100644
@@ -439,7 +439,7 @@ index 70a5627a41..a0237d2522 100644
  };
  
 diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
-index 0447c4084b..88001a27ab 100644
+index 33a3b3844a..ed2ed0741b 100644
 --- a/chrome/app/chrome_main_delegate.cc
 +++ b/chrome/app/chrome_main_delegate.cc
 @@ -91,6 +91,7 @@
@@ -448,9 +448,9 @@ index 0447c4084b..88001a27ab 100644
  #include "ui/base/resource/scoped_startup_resource_bundle.h"
 +#include "base/proteus/proteus_config.h"
  #include "ui/base/ui_base_switches.h"
+ #include "ui/webui/buildflags.h"
  
- 
-@@ -1192,6 +1193,13 @@ void ChromeMainDelegate::SetupTracing() {
+@@ -1194,6 +1195,13 @@ void ChromeMainDelegate::SetupTracing() {
  std::optional<int> ChromeMainDelegate::BasicStartupComplete() {
    crash_reporter::InitializeCrashKeys();
  
@@ -465,7 +465,7 @@ index 0447c4084b..88001a27ab 100644
    ash::BootTimesRecorder::Get()->SaveChromeMainStats();
  #endif
 diff --git a/chrome/browser/ui/browser_window_state.cc b/chrome/browser/ui/browser_window_state.cc
-index f337b9b3e0..e703b413c8 100644
+index f7eec9ad25..6da3ce658f 100644
 --- a/chrome/browser/ui/browser_window_state.cc
 +++ b/chrome/browser/ui/browser_window_state.cc
 @@ -4,6 +4,11 @@
@@ -498,10 +498,10 @@ index f337b9b3e0..e703b413c8 100644
        *show_state = ui::mojom::WindowShowState::kNormal;
      }
 diff --git a/chrome/test/chromedriver/chrome/devtools_client_impl.cc b/chrome/test/chromedriver/chrome/devtools_client_impl.cc
-index fccf14f67a..c3c8ffc706 100644
+index aafdeeb0e1..c3c8ffc706 100644
 --- a/chrome/test/chromedriver/chrome/devtools_client_impl.cc
 +++ b/chrome/test/chromedriver/chrome/devtools_client_impl.cc
-@@ -582,29 +582,10 @@ Status DevToolsClientImpl::SetUpDevTools() {
+@@ -582,30 +582,10 @@ Status DevToolsClientImpl::SetUpDevTools() {
      // To avoid such flakiness we enable the Page domain first.
      SendCommandAndIgnoreResponse("Page.enable", base::DictValue());
  
@@ -513,6 +513,7 @@ index fccf14f67a..c3c8ffc706 100644
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Object = window.Object;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Promise = window.Promise;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Proxy = window.Proxy;"
+-        "window.cdc_adoQpoasnfa76pfcZLmcfl_ShadowRoot = window.ShadowRoot;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol = window.Symbol;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_JSON = window.JSON;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Window = window.Window;"
@@ -576,7 +577,7 @@ index 6b59bf2072..7f755e8445 100644
    // sideloaded font has been added using SideLoadFontForTesting().
    HRESULT hr = GetLocalFontCollection(factory3_, &collection_);
 diff --git a/content/gpu/gpu_main.cc b/content/gpu/gpu_main.cc
-index 543e347e14..7b080efe58 100644
+index 3448a2c75b..04a757c239 100644
 --- a/content/gpu/gpu_main.cc
 +++ b/content/gpu/gpu_main.cc
 @@ -14,6 +14,10 @@
@@ -590,7 +591,7 @@ index 543e347e14..7b080efe58 100644
  #include "base/feature_list.h"
  #include "base/files/scoped_file.h"
  #include "base/functional/bind.h"
-@@ -239,6 +243,30 @@ int GpuMain(MainFunctionParams parameters) {
+@@ -264,6 +268,30 @@ int GpuMain(MainFunctionParams parameters) {
  
    const base::CommandLine& command_line = *parameters.command_line;
  
@@ -1218,10 +1219,10 @@ index 7f9b51bb4d..cebf9a6a3e 100644
    initializer->setScreenY(screen_point.y());
    initializer->setClientX(client_point.x());
 diff --git a/third_party/blink/renderer/core/events/wheel_event.cc b/third_party/blink/renderer/core/events/wheel_event.cc
-index a1f0b96e54..3d176df3ec 100644
+index 4f876dd6a0..94481f341f 100644
 --- a/third_party/blink/renderer/core/events/wheel_event.cc
 +++ b/third_party/blink/renderer/core/events/wheel_event.cc
-@@ -107,8 +107,10 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
+@@ -106,8 +106,10 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
        wheel_delta_(
            (event.wheel_ticks_x * kTickMultiplier) / window.devicePixelRatio(),
            (event.wheel_ticks_y * kTickMultiplier) / window.devicePixelRatio()),
@@ -1235,7 +1236,7 @@ index a1f0b96e54..3d176df3ec 100644
        delta_mode_(ConvertDeltaMode(event)),
        native_event_(event),
 diff --git a/third_party/blink/renderer/core/exported/web_view_impl.h b/third_party/blink/renderer/core/exported/web_view_impl.h
-index 1c4e22e2d7..1df71ac06a 100644
+index b2315840f5..5c86fbe11e 100644
 --- a/third_party/blink/renderer/core/exported/web_view_impl.h
 +++ b/third_party/blink/renderer/core/exported/web_view_impl.h
 @@ -40,6 +40,7 @@
@@ -1282,7 +1283,7 @@ index 8b52967c36..4062be7b65 100644
    auto selection_rect = gfx::ScaleToEnclosingRect(local_selection_rect,
                                                    1.f / device_scale_factor);
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index f2aeb1ac0c..6e1b3aaa32 100644
+index 3c8005efb9..7457fd8ec2 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
 @@ -26,11 +26,13 @@
@@ -1299,7 +1300,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
  #include "base/metrics/histogram_macros.h"
  #include "base/task/single_thread_task_runner.h"
  #include "base/trace_event/trace_id_helper.h"
-@@ -1715,7 +1717,7 @@ int LocalDOMWindow::outerHeight() const {
+@@ -1716,7 +1718,7 @@ int LocalDOMWindow::outerHeight() const {
          lroundf(chrome_client.RootWindowRect(*frame).height() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -1308,7 +1309,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      height = static_cast<int>(lroundf(
          height * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1747,7 +1749,7 @@ int LocalDOMWindow::outerWidth() const {
+@@ -1748,7 +1750,7 @@ int LocalDOMWindow::outerWidth() const {
          lroundf(chrome_client.RootWindowRect(*frame).width() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -1317,7 +1318,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      width = static_cast<int>(lroundf(
          width * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1806,6 +1808,151 @@ int LocalDOMWindow::innerWidth() const {
+@@ -1807,6 +1809,151 @@ int LocalDOMWindow::innerWidth() const {
                                            GetFrame()->LayoutZoomFactor());
  }
  
@@ -1469,7 +1470,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
  int LocalDOMWindow::screenX() const {
    LocalFrame* frame = GetFrame();
    if (!frame) {
-@@ -1823,7 +1970,10 @@ int LocalDOMWindow::screenX() const {
+@@ -1824,7 +1971,10 @@ int LocalDOMWindow::screenX() const {
          lroundf(chrome_client.RootWindowRect(*frame).x() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -1481,7 +1482,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      screenX = static_cast<int>(lroundf(
          screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1848,7 +1998,10 @@ int LocalDOMWindow::screenY() const {
+@@ -1849,7 +1999,10 @@ int LocalDOMWindow::screenY() const {
          lroundf(chrome_client.RootWindowRect(*frame).y() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -1493,7 +1494,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      screenY = static_cast<int>(lroundf(
          screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -2135,7 +2288,7 @@ void LocalDOMWindow::moveBy(int x, int y) const {
+@@ -2136,7 +2289,7 @@ void LocalDOMWindow::moveBy(int x, int y) const {
    }
  
    gfx::Rect window_rect = page->GetChromeClient().RootWindowRect(*frame);
@@ -1502,7 +1503,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
      page->GetChromeClient().MoveWindowTo(window_rect.origin(), *frame);
    } else {
-@@ -2160,10 +2313,10 @@ void LocalDOMWindow::moveTo(int x, int y) const {
+@@ -2161,10 +2314,10 @@ void LocalDOMWindow::moveTo(int x, int y) const {
    }
  
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
@@ -1515,7 +1516,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
      page->GetChromeClient().SetWindowRect(window_rect, *frame);
    }
  }
-@@ -2192,7 +2345,8 @@ void LocalDOMWindow::resizeBy(int x,
+@@ -2193,7 +2346,8 @@ void LocalDOMWindow::resizeBy(int x,
    }
  
    gfx::Rect fr = page->GetChromeClient().RootWindowRect(*frame);
@@ -1525,7 +1526,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
      page->GetChromeClient().ResizeWindowTo(dest, *frame);
    } else {
-@@ -2223,7 +2377,7 @@ void LocalDOMWindow::resizeTo(int width,
+@@ -2224,7 +2378,7 @@ void LocalDOMWindow::resizeTo(int width,
      return;
    }
  
@@ -1535,7 +1536,7 @@ index f2aeb1ac0c..6e1b3aaa32 100644
      page->GetChromeClient().ResizeWindowTo(dest, *frame);
    } else {
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
-index d9457ae5f0..4c64ab5511 100644
+index b58d38a884..e86aee0c94 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.h
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.h
 @@ -40,6 +40,9 @@
@@ -1569,10 +1570,10 @@ index d9457ae5f0..4c64ab5511 100644
    int screenTop() const { return screenY(); }
    double scrollX() const;
 diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
-index 5cf4b1e38e..f7e9a36dc4 100644
+index 08b1cfec3b..5d180a8798 100644
 --- a/third_party/blink/renderer/core/frame/local_frame.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame.cc
-@@ -1942,6 +1942,11 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
+@@ -1934,6 +1934,11 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
    return mojo_handler_->GetDevicePosture();
  }
  
@@ -1584,7 +1585,7 @@ index 5cf4b1e38e..f7e9a36dc4 100644
  double LocalFrame::DevicePixelRatio() const {
    if (!page_) {
      return 0;
-@@ -3720,8 +3725,7 @@ void LocalFrame::UpdateWindowControlsOverlay(
+@@ -3716,8 +3721,7 @@ void LocalFrame::UpdateWindowControlsOverlay(
    // window control overlay.
    LocalFrame& local_frame_root = LocalFrameRoot();
    const float window_to_viewport_factor =
@@ -1595,10 +1596,10 @@ index 5cf4b1e38e..f7e9a36dc4 100644
    const float scale_factor = zoom_factor / window_to_viewport_factor;
    gfx::Rect window_controls_overlay_rect =
 diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/blink/renderer/core/frame/local_frame.h
-index 68130b23d9..5a01d0a359 100644
+index ca87f40929..40298fed23 100644
 --- a/third_party/blink/renderer/core/frame/local_frame.h
 +++ b/third_party/blink/renderer/core/frame/local_frame.h
-@@ -445,6 +445,9 @@ class CORE_EXPORT LocalFrame final
+@@ -447,6 +447,9 @@ class CORE_EXPORT LocalFrame final
  
    void SetLayoutZoomFactor(float);
    float LayoutZoomFactor() const { return layout_zoom_factor_; }
@@ -1609,10 +1610,10 @@ index 68130b23d9..5a01d0a359 100644
    float TextZoomFactor() const { return text_zoom_factor_; }
    void SetCssZoomFactor(float);
 diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-index e42771a344..0f4387f683 100644
+index 265ed63910..0ddd69f6f4 100644
 --- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-@@ -594,7 +594,7 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
+@@ -603,7 +603,7 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
    // page.
    blink::LocalFrame& local_frame_root = frame_->LocalFrameRoot();
    const float window_to_viewport_factor =
@@ -1622,7 +1623,7 @@ index e42771a344..0f4387f683 100644
    const float scale_factor = zoom_factor / window_to_viewport_factor;
    gfx::Rect scaled_rect(keyboard_rect.x() / scale_factor,
 diff --git a/third_party/blink/renderer/core/page/chrome_client_impl.cc b/third_party/blink/renderer/core/page/chrome_client_impl.cc
-index 8a9acc6dc7..7027d61498 100644
+index 72ba271753..4f09dc7470 100644
 --- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
 +++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
 @@ -37,6 +37,7 @@
@@ -1633,7 +1634,7 @@ index 8a9acc6dc7..7027d61498 100644
  #include "base/feature_list.h"
  #include "build/build_config.h"
  #include "cc/animation/animation_host.h"
-@@ -645,6 +646,11 @@ float ChromeClientImpl::WindowToViewportScalar(LocalFrame* frame,
+@@ -647,6 +648,11 @@ float ChromeClientImpl::WindowToViewportScalar(LocalFrame* frame,
      return scalar_value;
    }
  
@@ -1646,10 +1647,10 @@ index 8a9acc6dc7..7027d61498 100644
      return widget->DIPsToBlinkSpace(scalar_value);
    }
 diff --git a/third_party/blink/renderer/core/page/create_window.cc b/third_party/blink/renderer/core/page/create_window.cc
-index cdcd831f42..9d21b23695 100644
+index 0c0a2e5ee2..18da79a12a 100644
 --- a/third_party/blink/renderer/core/page/create_window.cc
 +++ b/third_party/blink/renderer/core/page/create_window.cc
-@@ -344,6 +344,25 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
+@@ -401,6 +401,25 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
    if (features.height) {
      features.height = std::max(features.height, min_size);
    }
@@ -1676,10 +1677,10 @@ index cdcd831f42..9d21b23695 100644
    // Sandboxed frames cannot open new auxiliary browsing contexts.
    if (opener_window.IsSandboxed(
 diff --git a/third_party/blink/renderer/modules/accessibility/ax_object.cc b/third_party/blink/renderer/modules/accessibility/ax_object.cc
-index 7c76983c0f..81330d2c91 100644
+index d6df95e3c9..f1b89cd3c4 100644
 --- a/third_party/blink/renderer/modules/accessibility/ax_object.cc
 +++ b/third_party/blink/renderer/modules/accessibility/ax_object.cc
-@@ -7851,8 +7851,7 @@ void AXObject::GetRelativeBounds(AXObject** out_container,
+@@ -7929,8 +7929,7 @@ void AXObject::GetRelativeBounds(AXObject** out_container,
          // Accessibility expects device scale factor applied here which is
          // unapplied at the destination AXTree.
          float scale_factor =
@@ -1830,10 +1831,10 @@ index f9a3507e1d..2a9237d360 100644
      SynthesizeGLError(GL_INVALID_VALUE, function_name, "samples < 0");
      return;
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index c68e8a117c..609c5d2208 100644
+index 1733d0e254..0eb743becb 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-@@ -1370,6 +1370,7 @@ WebGLRenderingContextBase::WebGLRenderingContextBase(
+@@ -1423,6 +1423,7 @@ WebGLRenderingContextBase::WebGLRenderingContextBase(
    max_viewport_dims_ = {};
    context_provider->ContextGL()->GetIntegerv(GL_MAX_VIEWPORT_DIMS,
                                               max_viewport_dims_.data());
@@ -1841,7 +1842,7 @@ index c68e8a117c..609c5d2208 100644
    InitializeWebGLContextLimits(context_provider.get());
  
    scoped_refptr<DrawingBuffer> buffer =
-@@ -1477,35 +1478,42 @@ void WebGLRenderingContextBase::InitializeNewContext() {
+@@ -1530,35 +1531,42 @@ void WebGLRenderingContextBase::InitializeNewContext() {
    GLint num_combined_texture_image_units = 0;
    ContextGL()->GetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,
                             &num_combined_texture_image_units);
@@ -1884,7 +1885,7 @@ index c68e8a117c..609c5d2208 100644
    // These two values from EXT_draw_buffers are lazily queried.
    max_draw_buffers_ = 0;
    max_color_attachments_ = 0;
-@@ -3906,6 +3914,21 @@ ScriptValue WebGLRenderingContextBase::ProteusForceParameter(
+@@ -3982,6 +3990,21 @@ ScriptValue WebGLRenderingContextBase::ProteusForceParameter(
    return stock;
  }
  
@@ -1906,7 +1907,7 @@ index c68e8a117c..609c5d2208 100644
  static bool ProteusExtensionHidden(bool webgl2, const String& name) {
    const base::proteus::Config::WebGLCaps& caps = ProteusCaps(webgl2);
    if (!caps.has_extensions) {
-@@ -5592,6 +5615,12 @@ void WebGLRenderingContextBase::renderbufferStorage(GLenum target,
+@@ -5669,6 +5692,12 @@ void WebGLRenderingContextBase::renderbufferStorage(GLenum target,
    }
    if (!ValidateSize(function_name, width, height))
      return;
@@ -1919,7 +1920,7 @@ index c68e8a117c..609c5d2208 100644
    RenderbufferStorageImpl(target, 0, internalformat, width, height,
                            function_name);
    ApplyDepthAndStencilTest();
-@@ -9420,6 +9449,8 @@ GLint WebGLRenderingContextBase::MaxDrawBuffers() {
+@@ -9491,6 +9520,8 @@ GLint WebGLRenderingContextBase::MaxDrawBuffers() {
    if (!max_color_attachments_)
      ContextGL()->GetIntegerv(GL_MAX_COLOR_ATTACHMENTS_EXT,
                               &max_color_attachments_);
@@ -1928,7 +1929,7 @@ index c68e8a117c..609c5d2208 100644
    // WEBGL_draw_buffers requires MAX_COLOR_ATTACHMENTS >= MAX_DRAW_BUFFERS.
    return std::min(max_draw_buffers_, max_color_attachments_);
  }
-@@ -9431,6 +9462,7 @@ GLint WebGLRenderingContextBase::MaxColorAttachments() {
+@@ -9502,6 +9533,7 @@ GLint WebGLRenderingContextBase::MaxColorAttachments() {
    if (!max_color_attachments_)
      ContextGL()->GetIntegerv(GL_MAX_COLOR_ATTACHMENTS_EXT,
                               &max_color_attachments_);
@@ -1937,7 +1938,7 @@ index c68e8a117c..609c5d2208 100644
  }
  
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
-index 76851e7ef6..4c8d92d796 100644
+index e29acf9f5f..64e49072f2 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
 @@ -32,6 +32,7 @@
@@ -1948,7 +1949,7 @@ index 76851e7ef6..4c8d92d796 100644
  #include "base/memory/raw_ptr_exclusion.h"
  #include "base/memory/scoped_refptr.h"
  #include "base/numerics/checked_math.h"
-@@ -324,6 +325,12 @@ class MODULES_EXPORT WebGLRenderingContextBase
+@@ -325,6 +326,12 @@ class MODULES_EXPORT WebGLRenderingContextBase
    // behave as always.
    bool proteus_in_stock_parameter_ = false;
    static bool ProteusHasForcedParameter(bool webgl2, GLenum pname);
@@ -2011,7 +2012,7 @@ index ac0fdf8ee2..1fa0cb28a4 100644
  }
  
 diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
-index 0066dbbb18..9b397cefd0 100644
+index eb440d2b71..5a7b6d512d 100644
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
 @@ -28,6 +28,8 @@
