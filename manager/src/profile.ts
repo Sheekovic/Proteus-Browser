@@ -186,8 +186,9 @@ export interface Profile {
   /**
    * Whether a page is told the user likes a light or a dark look
    * (prefers-color-scheme): 'light' or 'dark'. Empty means what this machine is set
-   * to, which is then the same in every such profile on it. Needs a kernel with
-   * patch 0053; an older one keeps following the machine.
+   * to, which is then the same in every such profile on it. A new profile is
+   * 'light'; one saved before this existed is left to the machine. Needs a kernel
+   * with patch 0053; an older one keeps following the machine.
    */
   colorScheme: '' | 'light' | 'dark';
 }

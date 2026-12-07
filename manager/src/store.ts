@@ -339,7 +339,7 @@ export class Store {
       matchProxy: true,
       startUrl: '',
       cameraFile: '',
-      colorScheme: '',
+      colorScheme: 'light',
       ...(fromDevice ?? generateIdentity(os, settings.kernelVersion)),
       ...input,
       id: randomUUID(),

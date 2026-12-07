@@ -10,11 +10,16 @@ import { test } from 'node:test';
 import { buildKernelConfig } from '../src/kernelConfig.ts';
 import { Store } from '../src/store.ts';
 
-test('a profile follows the machine until it states a look, and a copy keeps it', async () => {
+test('a new profile is light; one left to the machine tells the kernel nothing; a copy keeps its look', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'proteus-scheme-'));
   try {
     const store = new Store(dir);
-    const profile = await store.createProfile({ os: 'windows' });
+    // A new profile is light, the commoner choice, and not what this machine is set to.
+    const fresh = await store.createProfile({ os: 'windows' });
+    assert.equal(fresh.colorScheme, 'light');
+    assert.equal(buildKernelConfig(fresh).colorScheme, 'light');
+
+    const profile = await store.createProfile({ os: 'windows', colorScheme: '' });
     assert.equal(profile.colorScheme, '');
     assert.equal('colorScheme' in buildKernelConfig(profile), false, 'nothing is told to the kernel');
 
