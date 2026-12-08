@@ -316,9 +316,12 @@ function hostIsWindows11(): boolean | undefined {
  * On a machine that is not Windows a new Windows profile is Windows 11. iphey.com was
  * read from an Ubuntu server with fresh Windows profiles: the nine of Windows 11 were
  * all "Trustworthy" and the six of Windows 10 all "an inconsistent browser fingerprint",
- * with the same kernel and nothing else different that a page was seen to read. What
- * it tells Windows 10 by there was not found (not the fonts, which every way of
- * looking finds alike, and not the scrollbar's width). A profile that is given the
+ * with the same kernel. It goes by the fonts and not by the version: a Windows 10
+ * profile given any of WINDOWS_11_FONTS (the Cascadia pair, the Segoe UI Variable
+ * three, or the other two) read "Trustworthy", and a Windows 11 profile given
+ * Windows 10's read "inconsistent"; so it did on a Windows 11 machine. Whether it
+ * tells a real Windows 10 computer the same way is not known, so a Windows 10
+ * profile is not given fonts its system does not have. A profile that is given the
  * version by hand keeps it.
  */
 export function platformVersionsFor(os: DesktopOs, all: readonly string[], host: boolean | undefined = hostIsWindows11()): readonly string[] {
