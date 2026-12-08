@@ -122,6 +122,23 @@ an entry is struck from the README in the commit that ticks its item here.
 - [ ] **Tested on few machines** — Windows 10, Windows Server, macOS and more Linux hosts in the site check *(needs: machines; Windows Server 2022 was run once, by hand)*
 - [ ] **No protection is complete** — stays: address reputation, behaviour and account history are not a browser's to control. The entry is kept and says only that.
 
+## 7. Ahead of Kameleo and GoLogin
+
+From a study of how both build profiles (2026-12-08, their files on one machine; our
+own way, nothing of theirs copied). Done from it: the profile window's Advanced part
+(threads, memory, noise, position, launch arguments, notes) and bringing cookies,
+history and bookmarks from the user's own Chrome.
+
+- [ ] **A common canvas, not a unique one** — a page's canvas drawing answered with a real output of the claimed browser, system and card class, recorded by our own reading page, with the seed's noise where there is none *(needs: readings of many machines)*
+- [ ] **UDP through a SOCKS5 proxy** — WebRTC and HTTP/3 through the proxy, so a profile has a WebRTC address and QUIC as Chrome does, instead of neither
+- [ ] **A card's whole WebGPU adapter** — device, description, subgroup sizes, fallback flag, limits and features of the claimed card, not the machine's *(needs: readings of cards)*
+- [ ] **Fonts of a machine that is used** — optional layers (Office, Adobe, language packs) on the default installation, so profiles do not all share one fresh-install list *(needs: stand-ins of the same measures)*
+- [ ] **Voices of the claimed language** — a German Windows has German voices *(needs: readings of other-language systems)*
+- [ ] **A fingerprint inspector** — per profile, which fingerprinting APIs each site read
+- [ ] **One mode model per field** — real, protected, manual, block, or from the proxy, for each surface
+- [ ] **A profile in one file** — export and import of settings and browser data together
+- [ ] **Passwords at rest in the system's key store** — proxy passwords out of profile.json
+
 ## Done before this list existed
 
 Kernel patches 0001–0025 (0026 and 0027 are the two items ticked in section 4) (identity, hardware, graphics and their capabilities, canvas,
