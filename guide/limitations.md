@@ -47,8 +47,9 @@ Worth knowing before relying on it:
   sharing, local fonts, the built-in language models, …), with `navigator.contacts`,
   `NDEFReader`, `BarcodeDetector` and the like switched on. Read back on the kernel
   it has nothing the phone's Chrome 158 lacks, in a page or in a worker, and of the
-  members the phone has, one is missing: a link's `hrefTranslate`, which waits for
-  a translating service a profile's browser does not start. (The
+  members the phone has, one is missing up to 0.1.7: a link's `hrefTranslate`, which
+  waited for a translating service a profile's browser does not start; the kernel
+  after 0.1.7 gives the member without the service (edit 0056). (The
   others the phone has and a desktop Chrome keeps switched off are switched on: a
   file field's `capture`, `navigator.globalPrivacyControl`, and the like.)
 - **A window's frame is this machine's.** How thick the bars around the page are
@@ -126,8 +127,9 @@ Worth knowing before relying on it:
   [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
   (`manager/tools/compare-chrome.mjs`), 15 of 17,900 readings differ: what follows
   from a profile's own claims (its memory, processors, screen and connection), and
-  one name, a link's `hrefTranslate`, which waits for a translating service a
-  profile's browser does not start.
+  one name, a link's `hrefTranslate`, which waited for a translating service a
+  profile's browser does not start. The kernel after 0.1.7 gives that member too
+  (edit 0056), and then nothing but a profile's own claims differs.
 - **Chrome's built-in AI is answered for, not there.** A page that asks a computer
   profile whether the language model, the summarizer or the language detector can
   be had is told "downloadable", as a Google Chrome that never used them says, and

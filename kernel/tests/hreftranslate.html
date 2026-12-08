@@ -1,0 +1,13 @@
+<!doctype html>
+<body>
+<a id="link" href="/statics.html" hreftranslate="fr">a link</a>
+<script>
+// Reports whether a link has hrefTranslate:
+//   member   the name on the prototype
+//   value    what the link of this page gives for it
+//   set      whether it can be set and read back
+const link = document.getElementById('link');
+const fields = ['member=' + ('hrefTranslate' in HTMLAnchorElement.prototype), 'value=' + link.hrefTranslate];
+try { link.hrefTranslate = 'de'; fields.push('set=' + link.getAttribute('hreftranslate')); } catch (error) { fields.push('set=' + error.name); }
+document.body.innerText = 'RESULT ' + fields.join(' ');
+</script>

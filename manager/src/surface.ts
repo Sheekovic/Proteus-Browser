@@ -105,9 +105,9 @@ export function keptConstantsFor(os: OsFamily): Record<string, readonly string[]
  * `navigator.globalPrivacyControl`, the style and layout times of a long frame, the
  * side of text on a path, an offline audio context's `close()`, and three members
  * of WebTransport. Some are Android's alone, the others Chrome turns on from its
- * servers; either way the phone has them. One stays missing: a link's
- * `hrefTranslate`, which waits for a translating service the profile's browser does
- * not start (it would call home).
+ * servers; either way the phone has them. A link's `hrefTranslate` is not among
+ * them: it waits for a translating service the profile's browser does not start (it
+ * would call home), and the kernel gives the member without the service (patch 0056).
  */
 const ANDROID_MEMBERS = [
   'MediaCapture', 'GlobalPrivacyControl', 'LongAnimationFrameStyleDuration', 'SVGTextPathSideAttribute',
