@@ -3,7 +3,8 @@
 // before a release, or on a schedule), so that a regression — ours, or a site getting
 // stricter — is noticed instead of discovered by a user.
 //
-// usage: node site-check.mjs <kernel executable> [system ...]     (default: windows android ios)
+// usage: node site-check.mjs <kernel executable> [system ...] [--kernel-argument ...]
+//        (default systems: windows android ios)
 //
 // The sites are third parties: they change, time out and occasionally block. A row
 // marked "no verdict" means the site gave nothing to judge, which is not a failure of
@@ -12,7 +13,10 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [kernel, ...asked] = process.argv.slice(2);
+// Arguments that begin with "--" go to the kernel (a root user on Linux needs --no-sandbox).
+const [kernel, ...rest] = process.argv.slice(2);
+const asked = rest.filter((a) => !a.startsWith('--'));
+const kernelArgs = rest.filter((a) => a.startsWith('--'));
 if (!kernel) {
   console.error('usage: site-check.mjs <kernel executable> [system ...]');
   process.exit(2);
@@ -65,16 +69,25 @@ const EXPECT = {
 let worst = 0;
 for (const os of systems) {
   console.log(`\n== ${os}`);
-  const run = spawnSync(process.execPath, [join(here, 'probe-profile.mjs'), kernel, 'sites', os, 'all'],
+  const run = spawnSync(process.execPath, [join(here, 'probe-profile.mjs'), kernel, 'sites', os, 'all', ...kernelArgs],
                         { encoding: 'utf8', timeout: 20 * 60_000 });
   const lines = (run.stdout || '').split('\n');
+  let read = 0;
   for (const [site, judge] of Object.entries(EXPECT)) {
     const line = lines.find((l) => l.startsWith(site + ':'));
     const text = line ? line.slice(site.length + 1).trim() : '';
     const verdict = text === '' ? 'none' : judge(text, os);
     if (verdict === 'bad') worst = 1;
+    if (text !== '') read++;
     const label = { ok: 'ok        ', bad: 'WORSE     ', none: 'no verdict', info: 'info      ' }[verdict];
     console.log(`${label} ${site.padEnd(12)} ${text.slice(0, 150)}`);
+  }
+  // No site read at all is not a quiet day on the web: the browser did not start, or
+  // nothing was reached. That must not pass for a check.
+  if (read === 0) {
+    worst = 1;
+    const said = (run.stderr || run.stdout || 'no output').trim().split('\n').slice(-2).join(' / ');
+    console.log(`NOTHING READ for ${os}: ${said.slice(0, 300)}`);
   }
 }
 console.log(worst ? '\nSITE-CHECK-FAIL' : '\nSITE-CHECK-OK');
