@@ -56,6 +56,9 @@ const EXPECT = {
   iphey: (text) => /Trustworthy/i.test(text) ? 'ok' : /Unreliable|Suspicious|Not reliable/i.test(text) ? 'bad' : 'none',
   areyouabot: (text) => /You are human/i.test(text) ? 'ok' : /You are a bot/i.test(text) ? 'bad' : 'none',
   // Shows a similarity to headless browsers that an unmodified browser also gets; reported, not judged.
+  // It is a count of sixteen signs. Google Chrome 158 on Windows has three of them (no
+  // ContentIndex, no ContactsManager, no downlinkMax: 19%), and a fourth is preferring a
+  // light page, which a new profile does (25%) and so does every Chrome set to light.
   creepjs: () => 'info',
 };
 
