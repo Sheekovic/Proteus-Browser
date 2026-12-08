@@ -299,6 +299,9 @@ export const NOT_ON_LINUX = ['WebBluetooth', 'WebShare', 'SecurePaymentConfirmat
  */
 export const POINTER_OF_A_MOUSE = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
 
+/** How much smaller than its screen, each way, a profile's window is asked for without a window. */
+export const WINDOWLESS_ROOM = 40;
+
 /** Whether a Linux machine has no screen a window could open on. */
 export function withoutDisplay(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): boolean {
   return platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY;
@@ -306,6 +309,14 @@ export function withoutDisplay(platform: NodeJS.Platform = process.platform, env
 
 /** Command-line arguments for launching the kernel with `profile`. */
 export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs: readonly string[]): string[] {
+  // No screen: no window. Asked for by hand (among the extra arguments) it is the same.
+  const windowless = extraArgs.some((arg) => /^--headless(=|$)/.test(arg));
+  // Without a window the page gets the whole size asked for, less the browser's own
+  // bars, and the kernel states a window's frame around it a little way in from the
+  // screen's corner: asked for at the screen's size, the window a page read was wider
+  // than its screen (2576 on a screen of 2560) and ran off its right and lower edges.
+  // So it is asked for smaller, by more than the frame and the corner take together.
+  const room = paths.noDisplay === true || windowless ? WINDOWLESS_ROOM : 0;
   const args = [
     `--user-data-dir=${paths.userDataDir}`,
     `--proteus-config=${paths.configFile}`,
@@ -322,7 +333,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     // enough to show it under the browser's own toolbar.
     profile.mobile !== null
         ? `--window-size=${Math.max(520, profile.mobile.viewWidth + 40)},${profile.mobile.viewHeight + 140}`
-        : `--window-size=${profile.screen.availWidth},${profile.screen.availHeight}`,
+        : `--window-size=${profile.screen.availWidth - room},${profile.screen.availHeight - room}`,
   ];
   // A computer's pixel ratio is the scale its system shows things at. The browser is
   // started at the profile's, so everything that follows from it (the ratio a page
@@ -353,8 +364,6 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   const switchedOn = phoneOnlyFeatures(profile.os);
   if ((paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
   if (switchedOn.length > 0) args.push(`--enable-blink-features=${switchedOn.join(',')}`);
-  // No screen: no window. Asked for by hand (among the extra arguments) it is the same.
-  const windowless = extraArgs.some((arg) => /^--headless(=|$)/.test(arg));
   if (paths.noDisplay === true && !windowless) args.push('--headless=new');
   if ((paths.noDisplay === true || windowless) && profile.mobile === null) args.push(POINTER_OF_A_MOUSE);
   // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).

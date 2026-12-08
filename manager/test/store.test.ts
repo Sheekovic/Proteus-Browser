@@ -258,6 +258,12 @@ test('kernel arguments reflect the profile', async () => {
   assert.ok(args.includes('--proxy-server=socks5://10.0.0.5:1080'));
   assert.ok(args.includes(`--window-size=${profile.screen.availWidth},${profile.screen.availHeight}`));
   assert.ok(args.includes('--extra-flag'));
+  // Without a window it is asked for smaller: the frame the kernel states around the
+  // page would otherwise run off the profile's screen.
+  const smaller = `--window-size=${profile.screen.availWidth - 40},${profile.screen.availHeight - 40}`;
+  const paths = { userDataDir: '/data/browser', configFile: '/data/kernel.json' };
+  assert.ok(buildKernelArgs(profile, paths, ['--headless=new']).includes(smaller), 'asked for by hand');
+  assert.ok(buildKernelArgs(profile, { ...paths, noDisplay: true }, []).includes(smaller), 'on a machine without a screen');
   assert.equal(args.at(-1), 'https://example.com/', 'the start URL comes last');
 });
 

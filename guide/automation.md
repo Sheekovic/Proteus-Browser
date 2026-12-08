@@ -89,6 +89,9 @@ manager does these by itself:
   without a window has the bars of a window on Windows around its page, where a
   window on a virtual screen (`xvfb-run`) without a window manager has none at its
   sides, which no desktop has. So on a server, no virtual screen is the better way.
+  (Up to 0.1.7 that window was stated at the screen's own size plus its bars, wider
+  than the screen it was on: 2576 on a screen of 2560. It is now asked for a little
+  smaller than the screen and lies inside it.)
 - **A computer keeps its mouse.** Without a window Chrome tells a page there is no
   pointer (`(hover: none)`, `(pointer: none)`), which is a phone's answer or
   nobody's. A computer's profile started without a window answers as with one.
