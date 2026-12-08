@@ -52,7 +52,7 @@ echo "== 1. Linux kernel and its tests  $(date -u +%FT%TZ)"
 FAILED=0
 for file in stage/tests/*.test.sh; do
   name=$(basename "$file" .test.sh)
-  [ "$name" = "fonts-win" ] && continue          # Needs Windows' fonts.
+  case "$name" in *-win) continue ;; esac       # Tests for the Windows kernel.
   # The first run applies the sources and rebuilds; the others find nothing to build.
   if ./server-test.sh "$name" "$JOBS" > "release-test-$name.log" 2>&1; then result=ok; else result=FAILED; FAILED=1; fi
   echo "$name $result ok=$(grep -ac '^ok' "release-test-$name.log") fail=$(grep -ac '^FAIL' "release-test-$name.log")" | tee -a release-tests.log

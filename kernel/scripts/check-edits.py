@@ -65,7 +65,7 @@ for rel in changed:
     top = rel.split("/")[0]
     for ninja in (OUT / "obj" / top).rglob("*.ninja"):
         text = ninja.read_text(errors="replace")
-        edge = re.search(r"^build \S+/%s\.obj?: cxx %s\b.*$" % (re.escape(stem), re.escape("../../" + rel)), text, re.M)
+        edge = re.search(r"^build \S+/%s\.o(?:bj)?: cxx %s\b.*$" % (re.escape(stem), re.escape("../../" + rel)), text, re.M)
         if edge:
             found = (text, edge)
             break

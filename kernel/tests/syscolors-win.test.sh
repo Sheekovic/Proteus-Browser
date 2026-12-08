@@ -1,0 +1,40 @@
+# A Linux profile on Windows has Linux's CSS system colours and system fonts.
+# Sourced by win-test.sh, which provides run/field/check/differ/show and $WORK.
+#
+# Patch 0062, the other way round from 0059 and 0061 (syscolors, sysfont). Read on
+# Windows 11 and on a Linux server, one Linux profile differed in nine colour names of
+# the light scheme and one of the dark, and in the fonts of menus, small captions and
+# the status bar. Windows only: on Linux these are the machine's.
+
+decode() { python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$1"; }
+
+echo '{"seed": "1", "uaData": {"platform": "Linux"}}' > "$WORK/wcollinux.json"
+echo '{"seed": "1", "uaData": {"platform": "Windows"}}' > "$WORK/wcolwin.json"
+
+PLAIN=$(run syscolors.html)
+LINUX=$(run syscolors.html --proteus-config="$WORK/wcollinux.json")
+WIN=$(run syscolors.html --proteus-config="$WORK/wcolwin.json")
+show "no profile"    "$PLAIN"
+show "Linux profile" "$LINUX"
+
+# ActiveText LinkText VisitedText ButtonFace ButtonHighlight ButtonShadow ThreeDFace GrayText Highlight Canvas CanvasText
+LINUX_LIGHT='255,0,0|0,0,238|85,26,139|239,239,239|239,239,239|239,239,239|239,239,239|128,128,128|0,65,198,0.8|255,255,255|0,0,0'
+differ "control: this machine's colours are not Linux's" "$(decode "$(field "$PLAIN" light)")" "$LINUX_LIGHT"
+check  "a Linux profile has Linux's colours"              "$(decode "$(field "$LINUX" light)")" "$LINUX_LIGHT"
+check  "a Windows profile keeps the machine's"            "$(field "$WIN" light)" "$(field "$PLAIN" light)"
+case "$(decode "$(field "$LINUX" dark)")" in
+  *'|0,65,198,0.8|18,18,18|255,255,255') echo "ok   in the dark scheme the highlight is Linux's too" ;;
+  *) echo "FAIL the dark scheme ($(decode "$(field "$LINUX" dark)"))"; FAIL=1 ;;
+esac
+check  "and a Windows profile's dark scheme is the machine's" "$(field "$WIN" dark)" "$(field "$PLAIN" dark)"
+
+FPLAIN=$(run sysfont.html)
+FLINUX=$(run sysfont.html --proteus-config="$WORK/wcollinux.json")
+FWIN=$(run sysfont.html --proteus-config="$WORK/wcolwin.json")
+show "Linux profile's fonts" "$FLINUX"
+check  "control: on Windows the menu font is Segoe UI at 12px" "$(decode "$(field "$FPLAIN" menu)")" "Segoe UI/12px"
+check  "a Linux profile's menu font is the default one"        "$(decode "$(field "$FLINUX" menu)")" "Arial/16px"
+check  "its small caption font"                                "$(decode "$(field "$FLINUX" smallCaption)")" "Arial/16px"
+check  "its status bar font"                                   "$(decode "$(field "$FLINUX" statusBar)")" "Arial/16px"
+check  "caption stays as it was"                               "$(field "$FLINUX" caption)" "$(field "$FPLAIN" caption)"
+check  "a Windows profile keeps Windows' menu font"            "$(field "$FWIN" menu)" "$(field "$FPLAIN" menu)"
