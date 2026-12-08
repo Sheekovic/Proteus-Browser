@@ -110,6 +110,9 @@ Worth knowing before relying on it:
   still tells, on either: drawing is much slower than the claimed card's (read on a
   Windows server: some 33 frames a second where a card gives the monitor's rate, and
   sixty WebGL frames in most of a second), and video is decoded by the processor.
+  The frame rate alone is not the tell: Google Chrome on a Windows server with a real
+  card (an RTX 4060) also counted 33 frames a second and 35 animation frames, as a
+  machine reached over a remote desktop does. Sixty WebGL frames took it 41.5 ms.
   VP9, AV1 and H.264 are called power-efficient as the claimed card's are (edit
   0048), but HEVC, which Chrome only plays with a card's help, is not played. A
   profile whose card states 23 uniform buffer bindings, as half the cards read do,
