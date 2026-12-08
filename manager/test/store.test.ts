@@ -447,3 +447,19 @@ test('an Android profile is one real phone model, consistently', async () => {
   assert.ok(!('mobile' in buildKernelConfig(desktop)));
   await assert.rejects(store.createProfile({ os: 'android', mobile: { viewWidth: 5000, viewHeight: 700, deviceScaleFactor: 2, maxTouchPoints: 5 } }), ValidationError);
 });
+
+test('a profile\'s own launch arguments reach its browser, and the identity\'s switches are refused', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'proteus-args-'));
+  try {
+    const store = new Store(dir);
+    const profile = await store.createProfile({ os: 'windows', launchArgs: ['--blink-settings=imagesEnabled=false', '--mute-audio'] });
+    assert.deepEqual((await store.getProfile(profile.id)).launchArgs, ['--blink-settings=imagesEnabled=false', '--mute-audio']);
+    for (const bad of ['--user-agent=x', '--lang=de', '--proxy-server=1.2.3.4:8', '--enable-features=X', '--No-Sandbox', 'mute-audio', '--']) {
+      await assert.rejects(store.updateProfile(profile.id, { launchArgs: [bad] }), ValidationError, bad);
+    }
+    // A copy keeps them.
+    assert.deepEqual((await store.duplicateProfile(profile.id)).launchArgs, ['--blink-settings=imagesEnabled=false', '--mute-audio']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

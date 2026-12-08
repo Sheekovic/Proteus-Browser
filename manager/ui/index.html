@@ -176,6 +176,10 @@
   .drawer form { flex: 1; overflow-y: auto; padding: 18px 22px; display: grid; gap: 18px; align-content: start; }
   .drawer fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; }
   .drawer legend { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding: 0; margin-bottom: 4px; }
+  .drawer details.advanced { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .drawer details.advanced > summary { cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .drawer details.advanced[open] > summary { margin-bottom: 12px; }
+  .drawer details.advanced fieldset + fieldset { margin-top: 14px; }
   .drawer footer { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
 
   dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text);
@@ -399,6 +403,45 @@
         <label class="check"><input name="chromeBookmarks" type="checkbox" checked>Bookmarks</label>
       </div>
     </fieldset>
+    <details class="advanced" id="advanced">
+      <summary>Advanced</summary>
+      <fieldset>
+        <legend>Hardware</legend>
+        <p class="note">Generated values agree with the device's graphics card and screen. Change them only for a reason: a computer with an odd mix is easier to tell apart.</p>
+        <div class="fields">
+          <label>Processor threads
+            <select name="cores"><option value="">As generated</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>14</option><option>16</option><option>20</option><option>24</option><option>28</option><option>32</option></select>
+          </label>
+          <label>Memory (GB, as pages see it)
+            <select name="memory"><option value="">As generated</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Fingerprint noise</legend>
+        <label class="check"><input name="noiseCanvas" type="checkbox" checked>Canvas and WebGL pictures: a faint pattern of this profile's own, the same on every visit</label>
+        <label class="check"><input name="noiseAudio" type="checkbox" checked>Audio: the same, for sound pages work out</label>
+      </fieldset>
+      <fieldset>
+        <legend>Location</legend>
+        <p class="note">Empty: where the proxy comes out (with matching on), or the time zone's city. Pages see it only after you allow them.</p>
+        <div class="fields">
+          <label>Latitude<input name="geoLat" type="number" step="any" min="-90" max="90" placeholder="52.52"></label>
+          <label>Longitude<input name="geoLon" type="number" step="any" min="-180" max="180" placeholder="13.40"></label>
+          <label>Accuracy (metres)<input name="geoAcc" type="number" min="1" max="100000" placeholder="50"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Browser</legend>
+        <label class="check"><input name="noImages" type="checkbox">Do not load pictures (faster, less traffic through the proxy)</label>
+        <label class="check"><input name="muteAudio" type="checkbox">Mute every tab</label>
+        <label>More launch arguments, one per line
+          <textarea name="launchArgs" spellcheck="false" placeholder="--disable-notifications"></textarea>
+          <small>Switches Proteus sets for the identity (user agent, language, window size, proxy, features…) are refused.</small>
+        </label>
+        <label>Notes<textarea name="notes" maxlength="4000" placeholder="What this profile is for"></textarea></label>
+      </fieldset>
+    </details>
     <fieldset>
       <legend>Start</legend>
       <label>Start page<input name="startUrl" placeholder="https://example.com"></label>
@@ -677,6 +720,7 @@ function drawer(open, profile = null) {
   if (open) {
     editing = profile;
     f.reset();
+    $('advanced').open = false;
     $('proxy-note').textContent = '';
     $('drawer-title').textContent = profile ? `Edit “${profile.name}”` : 'New profile';
     $('drawer-sub').textContent = profile ? 'Changes take effect the next time the profile starts. Its device identity stays.'
@@ -692,6 +736,7 @@ function drawer(open, profile = null) {
       f.startUrl.value = profile.startUrl;
       f.cameraFile.value = profile.cameraFile || '';
       f.colorScheme.value = profile.colorScheme || '';
+      fillAdvanced(f, profile);
       f.webrtc.value = profile.webrtc;
       f.webrtcPublicIp.value = profile.webrtcPublicIp;
       f.matchProxy.checked = profile.matchProxy;
@@ -853,6 +898,39 @@ for (const [value, label] of [['', 'This computer’s'], ['windows', 'Windows'],
   $('systems').append(wrap);
 }
 
+// The drawer's Advanced part. Two switches stand for launch arguments of their own.
+const NO_IMAGES = '--blink-settings=imagesEnabled=false', MUTE = '--mute-audio';
+function fillAdvanced(f, p) {
+  for (const [select, value] of [[f.cores, p.hardwareConcurrency], [f.memory, p.deviceMemory]]) {
+    if (![...select.options].some((o) => o.value === String(value))) select.add(new Option(String(value)));
+    select.value = String(value);
+  }
+  f.noiseCanvas.checked = p.noise.canvas;
+  f.noiseAudio.checked = p.noise.audio;
+  f.geoLat.value = p.geolocation ? p.geolocation.latitude : '';
+  f.geoLon.value = p.geolocation ? p.geolocation.longitude : '';
+  f.geoAcc.value = p.geolocation ? p.geolocation.accuracy : '';
+  const args = p.launchArgs || [];
+  f.noImages.checked = args.includes(NO_IMAGES);
+  f.muteAudio.checked = args.includes(MUTE);
+  f.launchArgs.value = args.filter((a) => a !== NO_IMAGES && a !== MUTE).join('\n');
+  f.notes.value = p.notes || '';
+  $('advanced').open = Boolean(p.geolocation || args.length || p.notes);
+}
+function advancedFields(f) {
+  const fields = {
+    notes: f.notes.value.trim(),
+    noise: { canvas: f.noiseCanvas.checked, audio: f.noiseAudio.checked },
+    launchArgs: [...(f.noImages.checked ? [NO_IMAGES] : []), ...(f.muteAudio.checked ? [MUTE] : []),
+      ...f.launchArgs.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)],
+  };
+  if (f.cores.value) fields.hardwareConcurrency = Number(f.cores.value);
+  if (f.memory.value) fields.deviceMemory = Number(f.memory.value);
+  const lat = f.geoLat.value.trim(), lon = f.geoLon.value.trim();
+  if (lat !== '' && lon !== '') fields.geolocation = { latitude: Number(lat), longitude: Number(lon), accuracy: Number(f.geoAcc.value) || 50 };
+  else if (editing) fields.geolocation = null;
+  return fields;
+}
 // The profiles of the user's own Chrome, for the drawer's "From my Chrome" choice.
 async function loadChromeProfiles() {
   const select = $('create').chromeProfile;
@@ -894,6 +972,7 @@ $('create').addEventListener('submit', async (event) => {
     colorScheme: f.colorScheme.value,
     tags: f.tags.value.split(',').map((s) => s.trim()).filter(Boolean),
     matchProxy: f.matchProxy.checked,
+    ...advancedFields(f),
   };
   const count = editing ? 1 : Math.max(1, Number(f.count.value) || 1);
   try {

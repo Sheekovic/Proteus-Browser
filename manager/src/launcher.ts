@@ -491,7 +491,7 @@ export class Launcher {
     // A machine without a graphics card draws in software, in the way a page can tell least.
     const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
     const args = buildKernelArgs(profile,
-        { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay() }, settings.extraArgs);
+        { userDataDir, configFile, proxyServer, networkSandbox, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay() }, [...settings.extraArgs, ...profile.launchArgs]);
     const child = this.spawnKernel(settings.kernelPath, args);
 
     const spawned = new Promise<void>((resolve, reject) => {

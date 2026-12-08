@@ -191,6 +191,34 @@ export interface Profile {
    * with patch 0053; an older one keeps following the machine.
    */
   colorScheme: '' | 'light' | 'dark';
+  /**
+   * Switches of the user's own for this profile's browser, after those of the settings
+   * (`extraArgs`): `--blink-settings=imagesEnabled=false`, `--mute-audio`, ... The
+   * switches Proteus sets for the identity are refused (FORBIDDEN_SWITCHES): given
+   * again they would replace its own, and the identity would come apart.
+   */
+  launchArgs: string[];
+}
+
+/** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */
+export const FORBIDDEN_SWITCHES = [
+  'user-data-dir', 'profile-directory', 'proteus-config', 'proxy-server', 'proxy-pac-url', 'proxy-bypass-list', 'no-proxy-server',
+  'remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address', 'lang', 'accept-lang', 'user-agent',
+  'window-size', 'force-device-scale-factor', 'enable-features', 'disable-features', 'enable-blink-features', 'disable-blink-features',
+  'use-fake-device-for-media-stream', 'use-file-for-fake-video-capture', 'use-file-for-fake-audio-capture', 'touch-events',
+  'force-webrtc-ip-handling-policy', 'webrtc-ip-handling-policy', 'host-resolver-rules', 'host-rules', 'disable-quic',
+  'no-sandbox', 'disable-web-security', 'user-agent-client-hints',
+] as const;
+
+/** Why `arg` cannot be one of a profile's launch arguments, or '' when it can. */
+export function launchArgProblem(arg: unknown): string {
+  if (typeof arg !== 'string' || arg.length > 1000) return 'each launch argument must be a string of at most 1000 characters';
+  const match = /^--([a-z0-9][a-z0-9-]*)(=.*)?$/i.exec(arg);
+  if (!match) return `"${arg}" is not a switch (--name or --name=value)`;
+  if ((FORBIDDEN_SWITCHES as readonly string[]).includes(match[1].toLowerCase())) {
+    return `--${match[1]} is set by Proteus for the identity and cannot be given here`;
+  }
+  return '';
 }
 
 /** The fields a caller may set when creating or editing a profile. */
@@ -414,6 +442,11 @@ export function validateProfile(profile: Profile, chosen: { deviceMemory?: boole
     fail('cameraFile must be the path of a .y4m or .mjpeg file, "machine", or empty');
   }
   if (!['', 'light', 'dark'].includes(profile.colorScheme)) fail('colorScheme must be "light", "dark" or empty');
+  if (!Array.isArray(profile.launchArgs) || profile.launchArgs.length > 40) fail('launchArgs must be a list of at most 40 switches');
+  for (const arg of profile.launchArgs) {
+    const problem = launchArgProblem(arg);
+    if (problem !== '') fail(problem);
+  }
 }
 
 /** The value of cameraFile that asks for the machine's own camera and microphone. */
