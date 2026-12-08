@@ -202,6 +202,9 @@ test('with the fonts that come with Proteus, stand-ins are those and the same on
   for (const [font, list] of Object.entries(buildFontSubstitutes(claimed, { host: 'linux', shippedFor: 'windows' }))) {
     assert.ok(!list.slice(0, 2).some((s) => ['Arimo', 'Tinos', 'Cousine'].includes(s)), `${font} is not drawn as the generic family is: ${list}`);
   }
+  // Ubuntu's CJK families are drawn with the shipped Japanese part of the same family.
+  const ubuntu = buildFontSubstitutes(['Noto Sans CJK SC', 'Noto Sans CJK KR'], { host: 'windows', shippedFor: 'linux' });
+  assert.deepEqual([ubuntu['Noto Sans CJK SC'][0], ubuntu['Noto Sans CJK KR'][0]], ['Noto Sans JP', 'Noto Sans JP']);
   // Android answers to names it has no font for, with its own faces.
   const android = buildFontSubstitutes(['Arial', 'Georgia', 'Courier New', 'Monaco', 'Noto Sans CJK JP'], { host: 'windows', shippedFor: 'android' });
   assert.deepEqual(Object.values(android).map((list) => list[0]), ['Roboto', 'Noto Serif', 'Cutive Mono', 'Droid Sans Mono', 'Noto Sans JP']);

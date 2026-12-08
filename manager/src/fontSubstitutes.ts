@@ -80,13 +80,18 @@ export const SHIPPED_FONTS: readonly string[] = [
   'Arimo', 'Tinos', 'Cousine', 'Carlito', 'Caladea', 'Gelasio',
 ];
 
-/** The shipped font with the measures of a font that cannot be shipped. */
+/** The shipped font with the measures of a font that is not shipped. */
 const SAME_MEASURES: Record<string, string> = {
   arial: 'Arimo', helvetica: 'Arimo', 'times new roman': 'Tinos', times: 'Tinos',
   'courier new': 'Cousine', courier: 'Cousine', calibri: 'Carlito', cambria: 'Caladea', georgia: 'Gelasio',
   // Linux's own fonts of those measures: Liberation is the same drawing as these three.
   'liberation sans': 'Arimo', 'liberation serif': 'Tinos', 'liberation mono': 'Cousine',
   'nimbus sans': 'Arimo', 'nimbus roman': 'Tinos', 'nimbus mono ps': 'Cousine',
+  // Noto Sans JP is the Japanese part of Noto Sans CJK: drawn in Chrome at 400 and 700,
+  // Latin, kana and the Han characters it has came out as wide as in each of these
+  // (within 0.02%); Hangul it has not.
+  'noto sans cjk jp': 'Noto Sans JP', 'noto sans cjk sc': 'Noto Sans JP', 'noto sans cjk tc': 'Noto Sans JP',
+  'noto sans cjk kr': 'Noto Sans JP', 'noto sans cjk hk': 'Noto Sans JP',
 };
 
 /**
