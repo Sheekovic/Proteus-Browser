@@ -17,8 +17,15 @@ other way round. Read from one Linux profile on Windows 11 and on a Linux server
                            "Segoe UI" 12px      Arial 16px
 
 The other 33 colour names and the other three system fonts read the same on both. A
-profile whose system is Linux now reads Linux's on Windows. A Mac profile is not
-touched: what a Mac reads has not been read.
+profile whose system is Linux now reads Linux's on Windows.
+
+An Android profile read Windows' too (LinkText rgb(0, 102, 204), "Segoe UI" 12px).
+Chrome on Android takes these from the same place as Chrome on Linux: only Windows and
+the Mac map their own colours onto the names (ui/color/css_system_color_mixer.cc), and
+Android's system fonts are the default ones (layout_theme_font_provider_default.cc).
+It now reads as a Linux profile does, but for Highlight, where a phone has its own.
+This is from the source: no phone was read for it. A Mac and an iPhone profile are
+not touched: neither has been read.
 
 Not here: a text field's own width (177 on Windows, 205 on Linux), which follows how
 each system measures the font and is patch 0060's subject for Windows profiles only.
@@ -50,17 +57,25 @@ edit(
     "// Proteus: see patch 0059. The colours Chrome on Windows 11 gives these names,\n",
     "#if BUILDFLAG(IS_WIN)\n"
     "// Proteus: see patch 0062. The colours Chrome on Linux gives these names, where\n"
-    "// they are not what Windows gives them. False when the name is not one of them\n"
-    "// or the profile is not a Linux computer's.\n"
+    "// they are not what Windows gives them, and on Android, which has the same\n"
+    "// ones. False when the name is not one of them or the profile is neither's.\n"
     "static bool ProteusLinuxSystemColor(CSSValueID css_value_id,\n"
     "                                    mojom::blink::ColorScheme color_scheme,\n"
     "                                    Color* color) {\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
-    "  if (!proteus.active || proteus.mobile || !proteus.ua_data ||\n"
-    '      proteus.ua_data->platform != "Linux") {\n'
+    "  if (!proteus.active || !proteus.ua_data) {\n"
+    "    return false;\n"
+    "  }\n"
+    "  const bool linux_computer =\n"
+    '      !proteus.mobile && proteus.ua_data->platform == "Linux";\n'
+    '  if (!linux_computer && proteus.ua_data->platform != "Android") {\n'
     "    return false;\n"
     "  }\n"
     "  if (css_value_id == CSSValueID::kHighlight) {\n"
+    "    // A phone has a highlight of its own.\n"
+    "    if (!linux_computer) {\n"
+    "      return false;\n"
+    "    }\n"
     "    *color = Color::FromRGBA32(0xCC0041C6);\n"
     "    return true;\n"
     "  }\n"
@@ -119,12 +134,16 @@ edit(
     "// Converts |points| to pixels. One point is 1/72 of an inch.\n",
     "namespace blink {\n"
     "\n"
-    "// Proteus: see patch 0062. Whether the profile is a Linux computer's, which has\n"
-    "// no fonts of its own for menus, small captions and the status bar.\n"
+    "// Proteus: see patch 0062. Whether the profile is a Linux computer's or an\n"
+    "// Android phone's, which have no fonts of their own for menus, small captions\n"
+    "// and the status bar.\n"
     "static bool ProteusLinuxProfile() {\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
-    "  return proteus.active && !proteus.mobile && proteus.ua_data &&\n"
-    '         proteus.ua_data->platform == "Linux";\n'
+    "  if (!proteus.active || !proteus.ua_data) {\n"
+    "    return false;\n"
+    "  }\n"
+    '  return proteus.ua_data->platform == "Android" ||\n'
+    '         (!proteus.mobile && proteus.ua_data->platform == "Linux");\n'
     "}\n"
     "\n"
     "// Converts |points| to pixels. One point is 1/72 of an inch.\n",

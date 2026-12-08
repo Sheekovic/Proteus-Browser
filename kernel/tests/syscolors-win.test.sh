@@ -38,3 +38,13 @@ check  "its small caption font"                                "$(decode "$(fiel
 check  "its status bar font"                                   "$(decode "$(field "$FLINUX" statusBar)")" "Arial/16px"
 check  "caption stays as it was"                               "$(field "$FLINUX" caption)" "$(field "$FPLAIN" caption)"
 check  "a Windows profile keeps Windows' menu font"            "$(field "$FWIN" menu)" "$(field "$FPLAIN" menu)"
+
+# An Android phone: Chrome there has the colours and fonts Linux has, but a highlight
+# of its own.
+echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}, "uaData": {"platform": "Android"}}' > "$WORK/wcolphone.json"
+PHONE=$(run syscolors.html --proteus-config="$WORK/wcolphone.json")
+FPHONE=$(run sysfont.html --proteus-config="$WORK/wcolphone.json")
+show "Android profile" "$PHONE"
+check  "an Android profile's first eight colours are Linux's" "$(decode "$(field "$PHONE" light)" | cut -d'|' -f1-8)" "$(echo "$LINUX_LIGHT" | cut -d'|' -f1-8)"
+differ "its highlight is not Linux's"                          "$(decode "$(field "$PHONE" light)" | cut -d'|' -f9)" "0,65,198,0.8"
+check  "an Android profile's menu font is the default one"    "$(decode "$(field "$FPHONE" menu)")" "Arial/16px"
