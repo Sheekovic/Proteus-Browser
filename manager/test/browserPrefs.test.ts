@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { genericFontsFor, prepareBrowserPreferences, withGenericFonts, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
+import { ANDROID_GENERIC_FONTS, IOS_GENERIC_FONTS, genericFontsFor, prepareBrowserPreferences, withGenericFonts, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
 
 test('a Windows or Mac profile on another system is given its system\'s generic fonts', () => {
   assert.equal(genericFontsFor({ os: 'windows' }, 'linux'), WINDOWS_GENERIC_FONTS);
@@ -17,7 +17,10 @@ test('a Windows or Mac profile on another system is given its system\'s generic 
   assert.equal(genericFontsFor({ os: 'linux' }, 'darwin'), LINUX_GENERIC_FONTS);
   assert.equal(LINUX_GENERIC_FONTS.serif, undefined);
   assert.deepEqual(genericFontsFor({ os: 'linux', fonts: ['DejaVu Sans Mono', 'Ubuntu'] }, 'win32'), { fixed: 'DejaVu Sans Mono' });
-  assert.equal(genericFontsFor({ os: 'android' }, 'linux'), undefined);
+  assert.equal(genericFontsFor({ os: 'android' }, 'linux'), ANDROID_GENERIC_FONTS);
+  assert.equal(genericFontsFor({ os: 'ios' }, 'darwin'), IOS_GENERIC_FONTS);
+  assert.equal(ANDROID_GENERIC_FONTS.fixed, 'Droid Sans Mono');
+  assert.equal(IOS_GENERIC_FONTS.fixed, 'Courier');
   assert.equal(WINDOWS_GENERIC_FONTS.fixed, 'Consolas');
 });
 

@@ -58,6 +58,31 @@ export const LINUX_GENERIC_FONTS: Readonly<Record<string, string>> = {
   math: 'DejaVu Sans',
 };
 
+/**
+ * Android has families of its own by the generic names, and Chrome there asks for
+ * them by those names: its font list (fonts.xml) answers `monospace` with Droid Sans
+ * Mono and `cursive` with Dancing Script. (`serif` and `sans-serif`, Noto Serif and
+ * Roboto, the kernel already draws so for a phone.)
+ */
+export const ANDROID_GENERIC_FONTS: Readonly<Record<string, string>> = {
+  fixed: 'Droid Sans Mono',
+  cursive: 'Dancing Script',
+};
+
+/**
+ * Every browser on an iPhone is WebKit, whose own choices there are Courier for
+ * `monospace`, Snell Roundhand for `cursive` and Papyrus for `fantasy`, with Times
+ * and Helvetica.
+ */
+export const IOS_GENERIC_FONTS: Readonly<Record<string, string>> = {
+  standard: 'Times',
+  serif: 'Times',
+  sansserif: 'Helvetica',
+  fixed: 'Courier',
+  cursive: 'Snell Roundhand',
+  fantasy: 'Papyrus',
+};
+
 type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts'>>;
 
 /**
@@ -73,6 +98,9 @@ export function genericFontsFor(profile: Claims, hostPlatform: NodeJS.Platform =
   const all = profile.os === 'windows' && hostPlatform !== 'win32' ? WINDOWS_GENERIC_FONTS
     : profile.os === 'macos' && hostPlatform !== 'darwin' ? MAC_GENERIC_FONTS
     : profile.os === 'linux' && hostPlatform !== 'linux' ? LINUX_GENERIC_FONTS
+    // No kernel runs on a phone, so a phone's profile is always on another system.
+    : profile.os === 'android' ? ANDROID_GENERIC_FONTS
+    : profile.os === 'ios' ? IOS_GENERIC_FONTS
     : undefined;
   if (all === undefined || profile.fonts === undefined || profile.fonts.length === 0) return all;
   const claimed = new Set(profile.fonts.map((font) => font.toLowerCase()));

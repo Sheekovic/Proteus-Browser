@@ -116,7 +116,12 @@ manager does these by itself:
   Sans MS; it now has what Ubuntu's font configuration answers with (DejaVu Sans
   Mono, and Z003 and DejaVu Sans for `cursive` and `fantasy`), and its Liberation
   and Nimbus fonts are drawn with the shipped fonts of the same measures, so
-  Liberation Sans is as wide as `sans-serif`, as it is on Linux.
+  Liberation Sans is as wide as `sans-serif`, as it is on Linux. A phone's profile
+  had the computer's `monospace` and `cursive` (Consolas and Comic Sans MS on
+  Windows); an Android profile now has Droid Sans Mono and Dancing Script, which is
+  what Android answers those names with, and an iPhone profile has WebKit's Courier,
+  Snell Roundhand and Papyrus. An Android profile's `fantasy` is still the
+  computer's: what a real phone draws it with has not been read.
 
 One thing was for the machine's owner, and is only with 0.1.5 or older. A server has
 no sound card, and Chrome then gives a page 44,100 samples a second
