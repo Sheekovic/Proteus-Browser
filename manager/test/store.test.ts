@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 
 import { generateIdentity } from '../src/fingerprint.ts';
 import { buildFontSubstitutes, SHIPPED_FONTS, kindOf } from '../src/fontSubstitutes.ts';
-import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength } from '../src/kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, NOT_ON_LINUX, packedConfigLength } from '../src/kernelConfig.ts';
 import { ValidationError } from '../src/profile.ts';
 import { NotFoundError, Store } from '../src/store.ts';
 
@@ -369,7 +369,13 @@ test('a phone profile has no more of the web than its browser does', async () =>
   assert.ok(safari.WebGLRenderingContext.includes('RGB8') && safari['WebGLRenderingContext.'].includes('RGB8'));
   assert.deepEqual(buildKernelConfig(iphone).keepConstants, { WebGL2RenderingContext: ['RGB8', 'RGBA8'], Window: ['PERSISTENT', 'TEMPORARY'] });
   assert.ok(Object.keys(safari).length > 100 && Object.values(safari).flat().length > 550);
-  assert.ok(!buildKernelArgs(iphone, { userDataDir: 'u', configFile: 'c' }, []).some((a) => a.startsWith('--enable-blink-features=')));
+  // On Windows nothing is switched on for it. On a Linux machine it is given what a kernel
+  // built for Linux lacks (NOT_ON_LINUX), sharing among it, which Safari has; the list
+  // above takes away the rest. Named, so the test reads the same on either machine.
+  assert.ok(!buildKernelArgs(iphone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
+    .some((a) => a.startsWith('--enable-blink-features=')));
+  assert.ok(buildKernelArgs(iphone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'linux' }, [])
+    .includes(`--enable-blink-features=${NOT_ON_LINUX.join(',')}`));
 
   // Chrome on a phone, as one was read before and after an update: no window sharing,
   // local fonts or built-in language models; it does have the keyboard map, the list of
