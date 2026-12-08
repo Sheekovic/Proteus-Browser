@@ -193,6 +193,13 @@ test('with the fonts that come with Proteus, stand-ins are those and the same on
     assert.deepEqual(list.slice(0, 2), buildFontSubstitutes([font], { host: 'windows', shippedFor: 'macos' })[font].slice(0, 2), `${font}: the same on another machine`);
     assert.ok(!SHIPPED_FONTS.includes(list[2]), `${font}: the last is the machine's, for a kernel without the folder`);
   }
+  // A page finds a font by its text changing size before `sans-serif`, `serif` or
+  // `monospace`, which are drawn to the measures of Arimo, Tinos and Cousine: a font
+  // standing on one of those would not be found before its own kind.
+  const claimed = ['Segoe UI', 'Marlett', 'Microsoft Tai Le', 'Segoe UI Symbol', 'Cambria Math', 'Sitka Small', 'Consolas', 'Lucida Console', 'Tahoma', 'Verdana'];
+  for (const [font, list] of Object.entries(buildFontSubstitutes(claimed, { host: 'linux', shippedFor: 'windows' }))) {
+    assert.ok(!list.slice(0, 2).some((s) => ['Arimo', 'Tinos', 'Cousine'].includes(s)), `${font} is not drawn as the generic family is: ${list}`);
+  }
   // Android answers to names it has no font for, with its own faces.
   const android = buildFontSubstitutes(['Arial', 'Georgia', 'Courier New', 'Monaco', 'Noto Sans CJK JP'], { host: 'windows', shippedFor: 'android' });
   assert.deepEqual(Object.values(android).map((list) => list[0]), ['Roboto', 'Noto Serif', 'Cutive Mono', 'Droid Sans Mono', 'Noto Sans JP']);

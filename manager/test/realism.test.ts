@@ -286,3 +286,13 @@ test('a browser that cannot be asked changes nothing', async () => {
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
+
+test('a new Windows profile is of the machine\'s Windows, and Windows 11 on a machine that is not Windows', async () => {
+  const { platformVersionsFor } = await import('../src/fingerprint.ts');
+  const all = ['10.0.0', '15.0.0', '19.0.0'];
+  assert.deepEqual(platformVersionsFor('windows', all, true), ['15.0.0', '19.0.0'], 'a Windows 11 machine');
+  assert.deepEqual(platformVersionsFor('windows', all, false), ['10.0.0'], 'a Windows 10 machine');
+  // iphey.com told a Windows 10 profile on a Linux server and not a Windows 11 one.
+  assert.deepEqual(platformVersionsFor('windows', all, undefined), ['15.0.0', '19.0.0'], 'Linux or macOS');
+  assert.deepEqual(platformVersionsFor('macos', ['14.6.1', '15.5.0'], undefined), ['14.6.1', '15.5.0'], 'other systems keep all of theirs');
+});

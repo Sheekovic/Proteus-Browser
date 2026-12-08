@@ -4,6 +4,7 @@
 // an independent check next to this project's own detect.html.
 //
 // usage: node probe-sites.mjs <browser websocket URL> [site ...]     (default: all)
+import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const SITES = {
@@ -94,8 +95,27 @@ await new Promise((resolve, reject) => {
 });
 let nextId = 1;
 const pending = new Map();
+const posted = [];
+const asked = [];
+const frames = [];
+const headers = new Map();
+const inject = process.env.PROBE_INJECT ? readFileSync(process.env.PROBE_INJECT, 'utf8') : '';
 socket.addEventListener('message', (event) => {
   const message = JSON.parse(event.data);
+  if (message.method === 'Network.requestWillBeSent') asked.push(message.params.request.method + ' ' + message.params.request.url.slice(0, 200));
+  if (message.method === 'Network.requestWillBeSent' && message.params.request.hasPostData) {
+    posted.push({ sessionId: message.sessionId, requestId: message.params.requestId, url: message.params.request.url });
+  }
+  if (message.method === 'Network.webSocketCreated') asked.push('SOCKET ' + message.params.url.slice(0, 200));
+  if (message.method === 'Network.webSocketFrameSent') frames.push({ sent: message.params.response.payloadData });
+  if (message.method === 'Network.webSocketFrameReceived') frames.push({ back: message.params.response.payloadData });
+  if (message.method === 'Network.requestWillBeSentExtraInfo') headers.set(message.params.requestId, message.params.headers);
+  // A worker of a page that is given a script gets it too, before its own starts.
+  if (message.method === 'Target.attachedToTarget' && inject) {
+    const worker = message.params.sessionId;
+    send('Runtime.evaluate', { expression: inject }, worker).catch(() => {});
+    send('Runtime.runIfWaitingForDebugger', {}, worker).catch(() => {});
+  }
   const waiter = pending.get(message.id);
   if (!waiter) return;
   pending.delete(message.id);
@@ -115,14 +135,37 @@ function send(method, params = {}, sessionId) {
 for (const name of wanted.length ? wanted : Object.keys(SITES)) {
   const site = SITES[name];
   if (!site) { console.log(`${name}: unknown site`); continue; }
-  const { targetId } = await send('Target.createTarget', { url: site.url });
+  // PROBE_INJECT names a script that runs in each page and its workers before their own. It is
+  // for finding out which reading a site goes by (give the page another answer and
+  // see whether the verdict moves), never for a verdict that counts.
+  const { targetId } = await send('Target.createTarget', { url: inject ? 'about:blank' : site.url });
   try {
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     await send('Target.activateTarget', { targetId }).catch(() => {});
+    if (process.env.PROBE_POSTED) await send('Network.enable', {}, sessionId);
+    if (inject) {
+      await send('Page.enable', {}, sessionId);
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: inject }, sessionId);
+      await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, sessionId);
+      await send('Page.navigate', { url: site.url }, sessionId);
+    }
     await delay(site.waitMs);
-    const expression = process.env.PROBE_RAW ? 'document.body.innerText.slice(0, 6000)' : site.read;
+    // PROBE_READ is an expression to read in place of the site's own (with PROBE_INJECT).
+    const expression = process.env.PROBE_READ || (process.env.PROBE_RAW ? 'document.body.innerText.slice(0, 6000)' : site.read);
     const reply = await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId);
     console.log(`${name}: ${reply.result?.value ?? '(no result)'}`);
+    // PROBE_POSTED names a file that gets what the page sent away and what came back,
+    // to see what a site's verdict is made from.
+    if (process.env.PROBE_POSTED) {
+      const out = [];
+      for (const { requestId, url } of posted.splice(0)) {
+        const sent = await send('Network.getRequestPostData', { requestId }, sessionId).catch(() => ({}));
+        const back = await send('Network.getResponseBody', { requestId }, sessionId).catch(() => ({}));
+        out.push({ url, headers: headers.get(requestId), sent: sent.postData, back: back.body });
+      }
+      out.push({ asked: asked.splice(0), frames: frames.splice(0) });
+      writeFileSync(process.env.PROBE_POSTED, JSON.stringify(out, null, 1));
+    }
   } catch (error) {
     console.log(`${name}: could not be read (${error.message})`);
   } finally {

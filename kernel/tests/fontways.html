@@ -1,0 +1,60 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: which of the candidate fonts each way of looking
+// for a font finds. A font that is on a machine is found by every one of them, so a
+// font found one way and not another tells a page the font is a stand-in.
+// usage: fontways.html?candidates=Font A|Font B|...
+const candidates = (new URLSearchParams(location.search).get('candidates') || '').split('|').filter(Boolean);
+const BASES = ['monospace', 'serif', 'sans-serif'];
+const SAMPLE = 'mmmmmmmmmmlliWW@#0O 1Il';
+
+const span = document.createElement('span');
+span.style.cssText = 'position:absolute;left:-9999px;font-size:72px;white-space:nowrap';
+span.textContent = SAMPLE;
+document.body.append(span);
+const spanSize = (family) => { span.style.fontFamily = family; return span.offsetWidth + 'x' + span.offsetHeight; };
+const spanWidth = (family) => { span.style.fontFamily = family; return span.getBoundingClientRect().width; };
+
+const context = document.createElement('canvas').getContext('2d');
+const canvasWidth = (family) => { context.font = `72px ${family}`; return context.measureText(SAMPLE).width; };
+
+// Found when asking for the font changes the text against the fallback.
+const against = (measure, bases) => {
+  const plain = Object.fromEntries(bases.map((b) => [b, measure(b)]));
+  return candidates.filter((font) => bases.some((b) => measure(`'${font}', ${b}`) !== plain[b]));
+};
+
+async function byLocal(font) {
+  try { await new FontFace('proteus-probe', `local("${font}")`).load(); return true; } catch { return false; }
+}
+
+(async () => {
+  const ways = {
+    span: against(spanSize, BASES),
+    spanMono: against(spanSize, ['monospace']),
+    spanSerif: against(spanSize, ['serif']),
+    spanSans: against(spanSize, ['sans-serif']),
+    width: against(spanWidth, BASES),
+    canvas: against(canvasWidth, BASES),
+    canvasMono: against(canvasWidth, ['monospace']),
+    local: [],
+  };
+  for (const font of candidates) if (await byLocal(font)) ways.local.push(font);
+  // Reported and not compared: it also says yes to a font nobody has.
+  const checked = candidates.filter((font) => document.fonts.check(`72px '${font}'`));
+  const every = candidates.filter((font) => Object.values(ways).every((found) => found.includes(font)));
+  const some = candidates.filter((font) => Object.values(ways).some((found) => found.includes(font)));
+  document.body.innerText = 'RESULT ' + [
+    ...Object.entries(ways).map(([way, found]) => `${way}=${found.length}`),
+    'check=' + checked.length,
+    // Found in one way and not in another.
+    'disagree=' + encodeURIComponent(some.filter((font) => !every.includes(font))
+        .map((font) => font + ':' + Object.entries(ways).filter(([, found]) => !found.includes(font)).map(([way]) => way).join('+'))
+        .join('|') || 'none'),
+    'everyWay=' + every.length,
+    'noWay=' + encodeURIComponent(candidates.filter((font) => !some.includes(font)).join('|') || 'none'),
+  ].join(' ');
+})();
+</script>
+</body>

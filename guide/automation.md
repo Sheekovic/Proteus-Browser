@@ -116,15 +116,25 @@ Read on the public pages with 0.1.7, from an Ubuntu server without card, screen 
 sound, and without a proxy: a Linux and a Mac profile are held nothing against as
 browsers, an iPhone profile reads "Trustworthy" on iphey.com, and a Windows profile
 reads "an inconsistent browser fingerprint" there (70, where the same profile on a
-Windows machine reads 100, with or without a graphics card). So iphey.com tells a
-Windows profile on a Linux machine; which of the readings below it goes by is not
-known. Every profile is also marked for its place there, as a server's address is a
+Windows machine reads 100, with or without a graphics card). Three things told it,
+each enough alone. The ways a page has of finding a font did not agree: a stand-in
+for a Windows font was found by its width and not by `local()`, a face asked for as a
+family ("Segoe UI Light") was not found, and some stand-ins were the very fonts
+`sans-serif`, `serif` and `monospace` are drawn with, so a measure against those
+found nothing. The profile named a graphics card and WebGPU had no adapter. And a
+Windows 10 profile is told there by something that was not found, where a Windows 11
+one is not. After 0.1.7 the manager gives stand-ins that are not the generic fonts
+and, on a machine that is not Windows, only Windows 11 to a Windows profile; with the
+kernel after 0.1.7 every way of finding a font agrees and a profile that names a card
+has a WebGPU adapter on Linux. Six new Windows profiles out of six then read
+"Trustworthy", 100. Every profile is also marked for its place there, as a server's address is a
 data centre's and its clock is not the address's: that is the machine's and a proxy's
 to answer, not the browser's.
 
 What still tells a server, with all of that: there is no graphics card (see
 [the limitations](limitations.md): WebGL is drawn in software with a shorter list of
-extensions, there is no WebGPU adapter, drawing is slow), HEVC and AAC recording,
+extensions, the WebGPU adapter is the browser's software device under the claimed
+card's name (none at all up to 0.1.7), drawing is slow), HEVC and AAC recording,
 which Windows gives a browser, are missing, protected video needs Google Chrome
 installed on the machine and has no PlayReady (Windows' own), and there is no passkey
 of the machine (Windows Hello). (Up to 0.1.5 a keyboard's layout map also had 49 keys

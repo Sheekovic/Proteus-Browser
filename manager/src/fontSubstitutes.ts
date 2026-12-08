@@ -95,11 +95,20 @@ const ANDROID_ANSWERS: Record<string, string> = {
   'noto sans cjk jp': 'Noto Sans JP',
 };
 
-/** Shipped fonts of each kind, for a claimed font that has no counterpart. */
+/**
+ * Shipped fonts of each kind, for a claimed font that has no counterpart. Arimo, Tinos
+ * and Cousine are not among them: they have the measures of Arial, Times New Roman and
+ * Courier New, which is what `sans-serif`, `serif` and `monospace` are drawn with (by
+ * the font itself or one made to its measures, on Windows and on Linux). A page looks
+ * for a font by setting text in it before one of those and seeing whether the text
+ * changes size; "Segoe UI" drawn with Arimo did not change before `sans-serif`, and a
+ * page that asked in that way only did not find a font the profile has. iphey.com
+ * looks in three ways and holds it against a browser when they differ.
+ */
 const SHIPPED_POOL: Record<FontKind, readonly string[]> = {
-  sans: ['Arimo', 'Noto Sans', 'Roboto', 'Carlito'],
-  serif: ['Tinos', 'Noto Serif', 'Caladea', 'Gelasio'],
-  mono: ['Cousine', 'Droid Sans Mono', 'Cutive Mono'],
+  sans: ['Noto Sans', 'Roboto', 'Carlito'],
+  serif: ['Noto Serif', 'Caladea', 'Gelasio'],
+  mono: ['Droid Sans Mono', 'Cutive Mono'],
 };
 
 /**

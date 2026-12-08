@@ -97,9 +97,16 @@ Worth knowing before relying on it:
   same as with the card. A shader that asks for the size of its subgroups still gets
   the software device's 4, where the adapter states the claimed vendor's. On Linux
   it is Chrome's software renderer, whose list of extensions is shorter and whose
-  largest texture is 8192, and `navigator.gpu.requestAdapter()` gives nothing, as it
-  does on a real machine whose card Chrome does not trust (the software adapter that
-  could be given there has features no desktop card has, which says more). What
+  largest texture is 8192. Up to 0.1.7 `navigator.gpu.requestAdapter()` gave nothing
+  there, as it does on a real machine whose card Chrome does not trust, and
+  iphey.com held that against a Windows profile. With the kernel after 0.1.7 a
+  profile that names a card has the browser's software device as its adapter, under
+  the claimed card's vendor and architecture and not marked as a fallback. It still
+  differs from a desktop card's: 19 features where a card has 22, three of them a
+  phone's (`texture-compression-astc`, its sliced 3D form, and
+  `texture-compression-etc2`), a largest texture of 8192 where a card has 16384, and
+  `rgba8unorm` as the canvas format Chrome prefers on Linux, where Windows has
+  `bgra8unorm`. What
   still tells, on either: drawing is much slower than the claimed card's (read on a
   Windows server: some 33 frames a second where a card gives the monitor's rate, and
   sixty WebGL frames in most of a second), and video is decoded by the processor.

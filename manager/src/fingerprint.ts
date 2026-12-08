@@ -312,10 +312,18 @@ function hostIsWindows11(): boolean | undefined {
  * Windows machine keeps to the machine's own generation: Windows 10 and 11 ship
  * different fonts, and claiming the other one means hiding fonts that are present and
  * standing in for ones that are not, which detection sites notice.
+ *
+ * On a machine that is not Windows a new Windows profile is Windows 11. iphey.com was
+ * read from an Ubuntu server with fresh Windows profiles: the nine of Windows 11 were
+ * all "Trustworthy" and the six of Windows 10 all "an inconsistent browser fingerprint",
+ * with the same kernel and nothing else different that a page was seen to read. What
+ * it tells Windows 10 by there was not found (not the fonts, which every way of
+ * looking finds alike, and not the scrollbar's width). A profile that is given the
+ * version by hand keeps it.
  */
-function platformVersionsFor(os: DesktopOs, all: readonly string[]): readonly string[] {
-  const eleven = os === 'windows' ? hostIsWindows11() : undefined;
-  if (eleven === undefined) return all;
+export function platformVersionsFor(os: DesktopOs, all: readonly string[], host: boolean | undefined = hostIsWindows11()): readonly string[] {
+  if (os !== 'windows') return all;
+  const eleven = host ?? true;
   const matching = all.filter((version) => (Number(version.split('.')[0]) >= 13) === eleven);
   return matching.length > 0 ? matching : all;
 }

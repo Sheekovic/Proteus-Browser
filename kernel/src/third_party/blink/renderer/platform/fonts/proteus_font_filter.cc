@@ -123,6 +123,19 @@ bool IsStyleSuffix(std::string_view rest) {
   return true;
 }
 
+// Drops one weight or width word from the end of |name| ("corbel light" becomes
+// "corbel"). False when it ends in none.
+bool DropFamilySuffixWord(std::string& name) {
+  for (std::string_view word : kFamilySuffixWords) {
+    if (name.size() > word.size() + 1 && name.ends_with(word) &&
+        name[name.size() - word.size() - 1] == ' ') {
+      name.resize(name.size() - word.size() - 1);
+      return true;
+    }
+  }
+  return false;
+}
+
 // Number of live generic-family lookups on this thread.
 constinit thread_local int g_generic_lookup_depth = 0;
 
@@ -154,19 +167,7 @@ bool ProteusIsFontFamilyHidden(const AtomicString& family) {
   // the end ("Corbel Light", "Bahnschrift SemiBold Condensed") by dropping the
   // word and asking for that style of the family. Such a name must be as
   // visible as its family, or measuring text would disagree with local().
-  for (int dropped = 0; dropped < 2; ++dropped) {
-    bool stripped = false;
-    for (std::string_view word : kFamilySuffixWords) {
-      if (name.size() > word.size() + 1 && name.ends_with(word) &&
-          name[name.size() - word.size() - 1] == ' ') {
-        name.resize(name.size() - word.size() - 1);
-        stripped = true;
-        break;
-      }
-    }
-    if (!stripped) {
-      break;
-    }
+  for (int dropped = 0; dropped < 2 && DropFamilySuffixWord(name); ++dropped) {
     if (AllowedFamilySet().contains(name)) {
       return false;
     }
@@ -204,7 +205,17 @@ Vector<AtomicString> ProteusFontFamilySubstitutes(const AtomicString& family) {
   if (Aliases().empty() || family.empty()) {
     return result;
   }
-  const auto it = Aliases().find(base::ToLowerASCII(family.Utf8()));
+  // "Segoe UI Light" is a face of Segoe UI that Windows answers to as a family.
+  // Where the family is a stand-in there is no such face, and the name got
+  // nothing: a page measuring text did not find a font that local() found. The
+  // name is drawn with what its family is drawn with.
+  std::string name = base::ToLowerASCII(family.Utf8());
+  auto it = Aliases().find(name);
+  for (int dropped = 0;
+       it == Aliases().end() && dropped < 2 && DropFamilySuffixWord(name);
+       ++dropped) {
+    it = Aliases().find(name);
+  }
   if (it != Aliases().end()) {
     for (const std::string& substitute : it->second) {
       result.push_back(ToAtomic(substitute));
@@ -220,6 +231,8 @@ Vector<AtomicString> ProteusUniqueFontNameSubstitutes(const AtomicString& name) 
   }
   const std::string original = name.Utf8();
   const std::string full = base::ToLowerASCII(original);
+  // The plain face of each stand-in, tried after the styled ones.
+  Vector<AtomicString> plain;
   for (const auto& [family, substitutes] : Aliases()) {
     if (!full.starts_with(family)) {
       continue;
@@ -232,7 +245,18 @@ Vector<AtomicString> ProteusUniqueFontNameSubstitutes(const AtomicString& name) 
     }
     for (const std::string& substitute : substitutes) {
       result.push_back(ToAtomic(substitute + std::string(style)));
+      // A font's full name is often its family and "Regular" ("Arimo Regular"),
+      // so the family alone names no face, and a stand-in need not have the
+      // face asked for ("Arimo Light"). A font the profile has must still be
+      // found by local(), as it is found by measuring.
+      plain.push_back(ToAtomic(substitute + " Regular"));
+      if (!style.empty()) {
+        plain.push_back(ToAtomic(substitute));
+      }
     }
+  }
+  for (const AtomicString& face : plain) {
+    result.push_back(face);
   }
   return result;
 }

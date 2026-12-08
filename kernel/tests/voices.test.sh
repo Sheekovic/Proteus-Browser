@@ -90,3 +90,27 @@ case "$(decode "$(field "$GPLAIN" webgpu)")" in
     ;;
   *) echo "SKIP WebGPU adapter info: no adapter available on this machine ($(decode "$(field "$GPLAIN" webgpu)"))" ;;
 esac
+
+# Patch 0057: started as the manager starts a profile on a machine without a card
+# (no unsafe WebGPU, no adapter named), a Linux browser has no adapter, and a profile
+# that names a card has one. Windows has patch 0045 for this.
+case "$(uname -s)" in
+  Linux)
+    GPU_FLAGS="--enable-unsafe-swiftshader"
+    NPLAIN=$(run voices.html)
+    NPROF=$(run voices.html --proteus-config="$WORK/voices.json")
+    GPU_FLAGS="--disable-gpu"
+    echo "as started by the manager, plain   webgpu: $(decode "$(field "$NPLAIN" webgpu)")"
+    echo "as started by the manager, profile webgpu: $(decode "$(field "$NPROF" webgpu)")"
+    case "$(decode "$(field "$NPLAIN" webgpu)")" in
+      *'|'*) echo "SKIP the adapter of a machine without a card: this machine has one" ;;
+      *)
+        case "$(decode "$(field "$NPROF" webgpu)")" in
+          'intel|gen-12lp|'*) echo "ok   a profile that names a card has an adapter on a machine without one" ;;
+          *) echo "FAIL no adapter for a profile that names a card ($(decode "$(field "$NPROF" webgpu)"))"; FAIL=1 ;;
+        esac
+        check "and it does not call itself a fallback" "$(field "$NPROF" webgpuFallback)" "false"
+        ;;
+    esac
+    ;;
+esac
