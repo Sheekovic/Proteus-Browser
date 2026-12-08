@@ -3,16 +3,26 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { genericFontsFor, prepareBrowserPreferences, withGenericFonts, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
+import { genericFontsFor, prepareBrowserPreferences, withGenericFonts, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
 
-test('a Windows profile on another system is given Windows\' generic fonts, and nobody else', () => {
+test('a Windows or Mac profile on another system is given its system\'s generic fonts', () => {
   assert.equal(genericFontsFor({ os: 'windows' }, 'linux'), WINDOWS_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'windows' }, 'darwin'), WINDOWS_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'windows' }, 'win32'), undefined, 'on Windows the browser\'s own are Windows\'');
-  assert.equal(genericFontsFor({ os: 'macos' }, 'linux'), undefined, 'no reading says what a Mac\'s are');
+  assert.equal(genericFontsFor({ os: 'macos' }, 'linux'), MAC_GENERIC_FONTS);
+  assert.equal(genericFontsFor({ os: 'macos' }, 'win32'), MAC_GENERIC_FONTS);
+  assert.equal(genericFontsFor({ os: 'macos' }, 'darwin'), undefined, 'on a Mac the browser has a Mac\'s own');
   assert.equal(genericFontsFor({ os: 'linux' }, 'linux'), undefined);
   assert.equal(genericFontsFor({ os: 'android' }, 'linux'), undefined);
   assert.equal(WINDOWS_GENERIC_FONTS.fixed, 'Consolas');
+});
+
+test('a family is written only when the profile claims its font', () => {
+  const some = genericFontsFor({ os: 'macos', fonts: ['Menlo', 'times', 'Helvetica', 'Papyrus', 'Arial'] }, 'linux')!;
+  assert.deepEqual(some, { standard: 'Times', serif: 'Times', sansserif: 'Helvetica', fixed: 'Menlo', fantasy: 'Papyrus' });
+  assert.equal(genericFontsFor({ os: 'macos', fonts: ['Arial'] }, 'linux'), undefined);
+  assert.equal(genericFontsFor({ os: 'macos', fonts: [] }, 'linux'), MAC_GENERIC_FONTS, 'no list: the machine shows its own fonts');
+  assert.equal(genericFontsFor({ os: 'windows', fonts: Object.values(WINDOWS_GENERIC_FONTS) }, 'linux'), WINDOWS_GENERIC_FONTS);
 });
 
 test('the fonts are written into a settings file without losing what is in it', () => {
@@ -52,7 +62,8 @@ test('before a start the file is made, or changed, or left', async () => {
     const other = await mkdtemp(join(tmpdir(), 'proteus-prefs-'));
     try {
       await prepareBrowserPreferences(other, { os: 'windows' }, 'win32');
-      await prepareBrowserPreferences(other, { os: 'macos' }, 'linux');
+      await prepareBrowserPreferences(other, { os: 'macos' }, 'darwin');
+      await prepareBrowserPreferences(other, { os: 'linux' }, 'win32');
       await assert.rejects(readFile(join(other, 'Default', 'Preferences'), 'utf8'), 'nothing is written where nothing is to change');
       await mkdir(join(other, 'Default'), { recursive: true });
     } finally {

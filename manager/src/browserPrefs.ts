@@ -29,12 +29,40 @@ export const WINDOWS_GENERIC_FONTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The generic-family fonts to write for `profile` on a machine of `hostPlatform`, or
- * undefined when the browser's own are right: on Windows they already are Windows',
- * and no reading says what another system's Chrome has.
+ * The fonts Chrome on a Mac draws the generic families with, from Chrome's own
+ * settings for the Mac (locale_settings_mac.grd).
  */
-export function genericFontsFor(profile: Pick<Profile, 'os'>, hostPlatform: NodeJS.Platform = process.platform): Readonly<Record<string, string>> | undefined {
-  return profile.os === 'windows' && hostPlatform !== 'win32' ? WINDOWS_GENERIC_FONTS : undefined;
+export const MAC_GENERIC_FONTS: Readonly<Record<string, string>> = {
+  standard: 'Times',
+  serif: 'Times',
+  sansserif: 'Helvetica',
+  fixed: 'Menlo',
+  cursive: 'Apple Chancery',
+  fantasy: 'Papyrus',
+  math: 'STIX Two Math',
+};
+
+type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts'>>;
+
+/**
+ * The generic-family fonts to write for `profile` on a machine of `hostPlatform`, or
+ * undefined when the browser's own are right: on the claimed system they already are
+ * that system's. A Linux profile is left alone, since Linux Chrome asks the machine's
+ * font configuration and no two machines answer alike.
+ *
+ * A family is written only when the profile claims its font: a font the profile does
+ * not claim is hidden from pages, and a generic family naming it would be drawn with
+ * whatever the machine falls back to.
+ */
+export function genericFontsFor(profile: Claims, hostPlatform: NodeJS.Platform = process.platform): Readonly<Record<string, string>> | undefined {
+  const all = profile.os === 'windows' && hostPlatform !== 'win32' ? WINDOWS_GENERIC_FONTS
+    : profile.os === 'macos' && hostPlatform !== 'darwin' ? MAC_GENERIC_FONTS
+    : undefined;
+  if (all === undefined || profile.fonts === undefined || profile.fonts.length === 0) return all;
+  const claimed = new Set(profile.fonts.map((font) => font.toLowerCase()));
+  const kept = Object.entries(all).filter(([, font]) => claimed.has(font.toLowerCase()));
+  if (kept.length === Object.keys(all).length) return all;
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
 }
 
 type Json = Record<string, unknown>;
@@ -83,7 +111,7 @@ export function withGenericFonts(preferences: string | undefined, fonts: Readonl
  * system's fonts for the generic families. Called while the browser is not running,
  * which is the only time the file is the manager's to write.
  */
-export async function prepareBrowserPreferences(userDataDir: string, profile: Pick<Profile, 'os'>,
+export async function prepareBrowserPreferences(userDataDir: string, profile: Claims,
                                                 hostPlatform: NodeJS.Platform = process.platform): Promise<void> {
   const fonts = genericFontsFor(profile, hostPlatform);
   if (fonts === undefined) return;

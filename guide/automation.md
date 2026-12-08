@@ -106,7 +106,12 @@ manager does these by itself:
   `monospace` and in Consolas got one width on Windows and two on the server (221.6
   and 222.8). After 0.1.7 a Windows profile started on a machine that is not Windows
   has Windows' choice written into the browser's own settings file, and the two
-  agree. (`system-ui`, which is Segoe UI on Windows, is still the machine's.)
+  agree. (`system-ui`, which is Segoe UI on Windows, is still the machine's.) A Mac
+  profile started on a machine that is not a Mac is given a Mac's the same way:
+  `monospace` is Menlo, `serif` Times, `sans-serif` Helvetica, `fantasy` Papyrus
+  (before, `monospace` and Menlo read 221.6 and 220.8 on the server, `fantasy` and
+  Papyrus 245.8 and 261.0). A family is written only when the profile claims its
+  font, so `cursive` (Apple Chancery on a Mac) stays as it was.
 
 One thing was for the machine's owner, and is only with 0.1.5 or older. A server has
 no sound card, and Chrome then gives a page 44,100 samples a second
