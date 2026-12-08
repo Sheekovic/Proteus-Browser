@@ -20,12 +20,20 @@ profile whose system is Windows now answers with the Windows column wherever the
 kernel itself is not on Windows; there the machine's own colours stay, a user's accent
 colour among them. Other systems' profiles are not touched: no reading says what a
 Mac's are.
+
+Chrome on Linux also styles two form controls its own way (html/resources/linux.css):
+a `select` has the face of a button (`ButtonFace`, where Windows and macOS have the
+white of a field) and a slider's colour is #9d968e (elsewhere #101010). Read from the
+same profile: `select` rgb(239, 239, 239) on the server and rgb(255, 255, 255) on
+Windows, `input[type=range]` rgb(157, 150, 142) and rgb(16, 16, 16). A profile of
+another system than Linux is not given that sheet.
 usage: 0059_windows_system_colours.py <chromium-src-dir>"""
 import pathlib
 import sys
 
 SRC = pathlib.Path(sys.argv[1])
 THEME = "third_party/blink/renderer/core/layout/layout_theme.cc"
+LINUX = "third_party/blink/renderer/core/layout/layout_theme_linux.cc"
 
 
 def edit(rel, old, new):
@@ -102,3 +110,24 @@ edit(
     "  }\n"
     "#endif\n",
 )
+
+# The sheet only Chrome on Linux has.
+edit(
+    LINUX,
+    '#include "third_party/blink/renderer/core/layout/layout_theme_linux.h"\n',
+    '#include "third_party/blink/renderer/core/layout/layout_theme_linux.h"\n'
+    "\n"
+    '#include "base/proteus/proteus_config.h"\n',
+)
+edit(
+    LINUX,
+    "String LayoutThemeLinux::ExtraDefaultStyleSheet() {\n",
+    "String LayoutThemeLinux::ExtraDefaultStyleSheet() {\n"
+    "  // Proteus: see patch 0059.\n"
+    "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
+    "  if (proteus.active && !proteus.ua_data.platform.empty() &&\n"
+    '      proteus.ua_data.platform != "Linux") {\n'
+    "    return LayoutThemeDefault::ExtraDefaultStyleSheet();\n"
+    "  }\n",
+)
+

@@ -19,9 +19,19 @@ function read(scheme) {
 }
 const light = read('light');
 const dark = read('dark');
+// What Chrome on Linux alone styles its own way: a select's face and a slider's colour.
+const holder = document.createElement('div');
+holder.innerHTML = '<select><option>a</option></select><input type=range>';
+document.body.appendChild(holder);
+const tidy = (colour) => colour.replace(/[rgba() ]/g, '');
+const select = tidy(getComputedStyle(holder.firstChild).backgroundColor);
+const slider = tidy(getComputedStyle(holder.lastChild).color);
+holder.remove();
 document.body.innerText = 'RESULT ' + [
   'light=' + encodeURIComponent(light),
   'dark=' + encodeURIComponent(dark),
+  'select=' + select,
+  'slider=' + slider,
 ].join(' ');
 </script>
 </body>

@@ -28,3 +28,11 @@ case "$(decode "$(field "$WIN" dark)")" in
   *) echo "FAIL the dark scheme ($(decode "$(field "$WIN" dark)"))"; FAIL=1 ;;
 esac
 check  "and a Linux profile's dark scheme is the machine's" "$(field "$LINUX" dark)" "$(field "$PLAIN" dark)"
+
+# The sheet only Chrome on Linux has (html/resources/linux.css).
+check  "control: on Linux a select has a button's face"      "$(field "$PLAIN" select)" "239,239,239"
+check  "control: and a slider Linux's colour"                "$(field "$PLAIN" slider)" "157,150,142"
+check  "a Windows profile's select has a field's white"      "$(field "$WIN" select)" "255,255,255"
+check  "and its slider the colour it has everywhere else"    "$(field "$WIN" slider)" "16,16,16"
+check  "a Linux profile keeps the select"                    "$(field "$LINUX" select)" "239,239,239"
+check  "and the slider"                                      "$(field "$LINUX" slider)" "157,150,142"
