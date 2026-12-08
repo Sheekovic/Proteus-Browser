@@ -320,6 +320,24 @@ window.read = async () => {
     if (event === 'no answer') return 'no message';
     const bytes = new Uint8Array(event.message);
     return event.messageType + ', ' + (bytes.length < 16 ? bytes.length + ' bytes' : 'more than 16 bytes') + ', begins ' + [...bytes.slice(0, 2)].join(' '); });
+  // More of what a key system is asked: the ways the video may be encrypted, a licence
+  // that is kept, and how well the sound is protected.
+  await safe('keyDetails', async () => { const answers = {}; const video = { contentType: 'video/mp4; codecs="avc1.42E01E"' }, audio = { contentType: 'audio/mp4; codecs="mp4a.40.2"' };
+    const asks = { 'scheme cenc': { videoCapabilities: [{ ...video, encryptionScheme: 'cenc' }] }, 'scheme cbcs': { videoCapabilities: [{ ...video, encryptionScheme: 'cbcs' }] },
+      'scheme cbcs-1-9': { videoCapabilities: [{ ...video, encryptionScheme: 'cbcs-1-9' }] }, 'kept licence': { videoCapabilities: [video], sessionTypes: ['persistent-license'], persistentState: 'required' },
+      'identifier required': { videoCapabilities: [video], distinctiveIdentifier: 'required' }, 'sound SW_SECURE_CRYPTO': { audioCapabilities: [{ ...audio, robustness: 'SW_SECURE_CRYPTO' }] },
+      'sound HW_SECURE_CRYPTO': { audioCapabilities: [{ ...audio, robustness: 'HW_SECURE_CRYPTO' }] }, 'webm vp9': { initDataTypes: ['webm'], videoCapabilities: [{ contentType: 'video/webm; codecs="vp09.00.10.08"' }] },
+      'hevc': { videoCapabilities: [{ contentType: 'video/mp4; codecs="hvc1.1.6.L93.B0"' }] }, 'av1': { videoCapabilities: [{ contentType: 'video/mp4; codecs="av01.0.04M.08"' }] } };
+    for (const system of ['com.widevine.alpha', 'com.microsoft.playready.recommendation.3000', 'org.w3.clearkey']) { for (const [name, ask] of Object.entries(asks)) { try {
+      const access = await timed(navigator.requestMediaKeySystemAccess(system, [{ initDataTypes: ['cenc'], ...ask }]));
+      answers[system + '/' + name] = access === 'no answer' ? access : 'given ' + (access.getConfiguration().sessionTypes ?? []).join('+') + ' ' + access.getConfiguration().persistentState + ' ' + access.getConfiguration().distinctiveIdentifier;
+    } catch (error) { answers[system + '/' + name] = error.name; } } } return answers; });
+  // The colours the system gives a page by name, as the browser paints them.
+  await safe('systemColours', () => { const probe = document.createElement('div'); document.body.appendChild(probe); const answers = {};
+    for (const name of ['AccentColor', 'AccentColorText', 'ActiveText', 'ButtonBorder', 'ButtonFace', 'ButtonText', 'Canvas', 'CanvasText', 'Field', 'FieldText', 'GrayText', 'Highlight', 'HighlightText', 'LinkText', 'Mark', 'MarkText', 'SelectedItem', 'SelectedItemText', 'VisitedText',
+      'ActiveBorder', 'ActiveCaption', 'AppWorkspace', 'Background', 'ButtonHighlight', 'ButtonShadow', 'CaptionText', 'InactiveBorder', 'InactiveCaption', 'InactiveCaptionText', 'InfoBackground', 'InfoText', 'Menu', 'MenuText', 'Scrollbar', 'ThreeDDarkShadow', 'ThreeDFace', 'ThreeDHighlight', 'ThreeDLightShadow', 'ThreeDShadow', 'Window', 'WindowFrame', 'WindowText']) {
+      probe.style.color = ''; probe.style.color = name; answers[name] = getComputedStyle(probe).color; }
+    probe.remove(); return answers; });
   await safe('rtcVideo', () => RTCRtpSender.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcAudio', () => RTCRtpSender.getCapabilities('audio').codecs.map((c) => c.mimeType + ' ' + c.clockRate + ' ' + (c.channels ?? '') + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcVideoReceive', () => RTCRtpReceiver.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
