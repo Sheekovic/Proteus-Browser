@@ -78,7 +78,7 @@ const PERMISSIONS = ['accelerometer', 'ambient-light-sensor', 'background-fetch'
   'display-capture', 'fullscreen', 'geolocation', 'gyroscope', 'idle-detection', 'keyboard-lock', 'local-fonts', 'local-network-access', 'magnetometer', 'microphone', 'midi', 'nfc', 'notifications',
   'payment-handler', 'periodic-background-sync', 'persistent-storage', 'pointer-lock', 'push', 'screen-wake-lock', 'speaker-selection', 'storage-access', 'top-level-storage-access',
   'system-wake-lock', 'window-management', 'web-app-installation', 'web-printing', 'hand-tracking'];
-const KEY_SYSTEMS = ['com.widevine.alpha', 'com.widevine.alpha.experiment', 'org.w3.clearkey', 'com.microsoft.playready', 'com.microsoft.playready.recommendation', 'com.apple.fps.1_0'];
+const KEY_SYSTEMS = ['com.widevine.alpha', 'com.widevine.alpha.experiment', 'org.w3.clearkey', 'com.microsoft.playready', 'com.microsoft.playready.recommendation', 'com.microsoft.playready.recommendation.3000', 'com.apple.fps.1_0'];
 const MEDIA_QUERIES = ['(hover: hover)', '(any-hover: hover)', '(pointer: fine)', '(any-pointer: fine)', '(any-pointer: coarse)', '(prefers-reduced-motion: reduce)', '(prefers-color-scheme: dark)',
   '(prefers-contrast: more)', '(forced-colors: active)', '(inverted-colors: inverted)', '(prefers-reduced-transparency: reduce)', '(prefers-reduced-data: reduce)', '(display-mode: browser)',
   '(display-mode: standalone)', '(scripting: enabled)', '(update: fast)', '(overflow-block: scroll)', '(dynamic-range: high)', '(video-dynamic-range: high)', '(color-gamut: srgb)', '(color-gamut: p3)',
@@ -302,10 +302,24 @@ window.read = async () => {
     for (const type of AUDIO) answers[type] = audio.canPlayType(type) + '/' + (window.MediaSource ? MediaSource.isTypeSupported(type) : '-');
     return answers; });
   await safe('recorder', () => typeof MediaRecorder === 'undefined' ? 'none' : ['video/webm', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm;codecs=av1', 'video/webm;codecs=h264', 'video/mp4', 'video/mp4;codecs=avc1', 'video/mp4;codecs=hvc1', 'video/x-matroska;codecs=avc1', 'audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=pcm'].filter((type) => MediaRecorder.isTypeSupported(type)));
-  await safe('keySystems', async () => { const answers = {}; for (const system of KEY_SYSTEMS) { for (const robustness of ['', 'SW_SECURE_DECODE', 'HW_SECURE_ALL']) { try {
+  await safe('keySystems', async () => { const answers = {}; for (const system of KEY_SYSTEMS) { for (const robustness of ['', 'SW_SECURE_DECODE', 'HW_SECURE_ALL', '3000']) { try {
       const access = await timed(navigator.requestMediaKeySystemAccess(system, [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"', robustness }], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }]));
       answers[system + '/' + robustness] = access === 'no answer' ? access : 'given ' + JSON.stringify(access.getConfiguration().videoCapabilities) + ' ' + access.getConfiguration().persistentState + ' ' + access.getConfiguration().distinctiveIdentifier;
     } catch (error) { answers[system + '/' + robustness] = error.name; } } } return answers; });
+  // The first message the Widevine module writes for a licence request, which a page can
+  // read without sending it anywhere: its kind, its length and how it begins. Nothing of
+  // the message itself is kept (it can describe the device).
+  await safe('keyMessage', async () => { const hex = (h) => h.match(/../g).map((b) => parseInt(b, 16));
+    const pssh = new Uint8Array([0, 0, 0, 0x34, 0x70, 0x73, 0x73, 0x68, 0, 0, 0, 0, ...hex('edef8ba979d64acea3c827dcd51d21ed'), 0, 0, 0, 0x14, 0x08, 0x01, 0x12, 0x10, ...hex('0123456789abcdef0123456789abcdef')]);
+    let access; try { access = await timed(navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }] }])); } catch (error) { return 'no key system: ' + error.name; }
+    if (access === 'no answer') return access;
+    const session = (await access.createMediaKeys()).createSession();
+    const message = new Promise((ok) => session.addEventListener('message', ok, { once: true }));
+    await session.generateRequest('cenc', pssh);
+    const event = await timed(message, 8000);
+    if (event === 'no answer') return 'no message';
+    const bytes = new Uint8Array(event.message);
+    return event.messageType + ', ' + (bytes.length < 16 ? bytes.length + ' bytes' : 'more than 16 bytes') + ', begins ' + [...bytes.slice(0, 2)].join(' '); });
   await safe('rtcVideo', () => RTCRtpSender.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcAudio', () => RTCRtpSender.getCapabilities('audio').codecs.map((c) => c.mimeType + ' ' + c.clockRate + ' ' + (c.channels ?? '') + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcVideoReceive', () => RTCRtpReceiver.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
