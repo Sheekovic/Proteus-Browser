@@ -14,15 +14,18 @@ STUN_IP=$(ip -4 -o addr show docker0 2>/dev/null | awk '{print $4}' | cut -d/ -f
 [ -z "$STUN_IP" ] && STUN_IP=$(python3 -c "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('192.0.2.1', 9)); print(s.getsockname()[0])")
 STUN_PORT=3481
 RELAY_PORT=3482
+# The relay sends on from 127.0.0.1, but Windows sends from there only to 127.0.0.1.
+OUT_IP=127.0.0.1
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) OUT_IP=$STUN_IP ;; esac
 python3 "$STAGE/tests/stun.py" "$STUN_IP" $STUN_PORT "$WORK/relay-stun-count" &
 STUN_PID=$!
-python3 "$STAGE/tests/udprelay.py" $RELAY_PORT "$WORK/relay-count" &
+python3 "$STAGE/tests/udprelay.py" $RELAY_PORT "$WORK/relay-count" $OUT_IP &
 RELAY_PID=$!
 sleep 1
 
 echo "{\"seed\": \"1111111111111111111\", \"webRtcPolicy\": \"proxyOnly\", \"webRtcUdpRelayPort\": $RELAY_PORT}" > "$WORK/relayed.json"
 echo "{\"seed\": \"1111111111111111111\", \"webRtcPolicy\": \"proxyOnly\"}" > "$WORK/norelay.json"
-PAGE="webrtc.html?stun=$STUN_IP:$STUN_PORT&expect=127.0.0.1"
+PAGE="webrtc.html?stun=$STUN_IP:$STUN_PORT&expect=$OUT_IP"
 
 S0=$(cat "$WORK/relay-stun-count"); R0=$(cat "$WORK/relay-count")
 RELAYED=$(run "$PAGE" --proteus-config="$WORK/relayed.json")
