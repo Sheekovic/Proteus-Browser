@@ -73,7 +73,9 @@ browsers block anything, so a blocked surface stands out; it is off unless chose
 
 **WebRTC behind a SOCKS5 proxy.** When the proxy relays UDP (SOCKS5 UDP ASSOCIATE),
 the profile's WebRTC traffic goes through it: STUN finds the proxy's address the real
-way and calls connect. Behind an HTTP proxy, or a SOCKS5 one without UDP, WebRTC has
+way and calls connect. (On Windows such a profile is started without the network
+process's sandbox, which may not pass UDP to the manager; the pages keep theirs.)
+Behind an HTTP proxy, or a SOCKS5 one without UDP, WebRTC has
 no UDP and shows a made-up candidate with the exit's address.
 
 **Proxy passwords** are kept sealed in `profile.json`, with a key the system protects

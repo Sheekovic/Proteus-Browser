@@ -7,11 +7,13 @@ browser closed soon after a page had read the fingerprint could keep nothing. Th
 is now an ordinary task, and the browser waits for it when it closes.
 
 The relayed UDP of patch 0071 was sent from a socket bound to the address WebRTC asked
-for, the default interface's. Linux lets such a socket send to the relay on 127.0.0.1;
-Windows does not (WSAEADDRNOTAVAIL), so on Windows nothing went through the relay. With
-a relay, the socket is now bound to 127.0.0.1 itself (it sends to nothing else), and
+for. Under the "default public interface only" policy that is the wildcard address,
+which may send to 127.0.0.1; but a socket bound to one interface's address may not on
+Windows (WSAEADDRNOTAVAIL), though it may on Linux. With a relay, the socket is now
+bound to 127.0.0.1 itself (it sends to nothing else), whatever WebRTC asked for, and
 WebRTC is told of the address it asked for, with the port that was bound: what WebRTC
-sees is as before.
+sees is as before. (On Windows the sandboxed network service may not send UDP to
+127.0.0.1 at all; the manager starts a relayed profile there without that sandbox.)
 usage: 0072_reads_and_relay_on_windows.py <chromium-src-dir>"""
 import pathlib
 import sys

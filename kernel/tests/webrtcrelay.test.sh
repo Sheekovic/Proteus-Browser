@@ -15,8 +15,11 @@ STUN_IP=$(ip -4 -o addr show docker0 2>/dev/null | awk '{print $4}' | cut -d/ -f
 STUN_PORT=3481
 RELAY_PORT=3482
 # The relay sends on from 127.0.0.1, but Windows sends from there only to 127.0.0.1.
+# And Windows' sandboxed network service may not send UDP to 127.0.0.1 at all: the
+# manager starts a relayed profile there without that one sandbox (kernelConfig.ts).
 OUT_IP=127.0.0.1
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) OUT_IP=$STUN_IP ;; esac
+RELAY_FLAGS=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) OUT_IP=$STUN_IP; RELAY_FLAGS="--disable-features=NetworkServiceSandbox" ;; esac
 python3 "$STAGE/tests/stun.py" "$STUN_IP" $STUN_PORT "$WORK/relay-stun-count" &
 STUN_PID=$!
 python3 "$STAGE/tests/udprelay.py" $RELAY_PORT "$WORK/relay-count" $OUT_IP &
@@ -28,7 +31,7 @@ echo "{\"seed\": \"1111111111111111111\", \"webRtcPolicy\": \"proxyOnly\"}" > "$
 PAGE="webrtc.html?stun=$STUN_IP:$STUN_PORT&expect=$OUT_IP"
 
 S0=$(cat "$WORK/relay-stun-count"); R0=$(cat "$WORK/relay-count")
-RELAYED=$(run "$PAGE" --proteus-config="$WORK/relayed.json")
+RELAYED=$(run "$PAGE" --proteus-config="$WORK/relayed.json" $RELAY_FLAGS)
 S1=$(cat "$WORK/relay-stun-count"); R1=$(cat "$WORK/relay-count")
 NORELAY=$(run "$PAGE" --proteus-config="$WORK/norelay.json")
 S2=$(cat "$WORK/relay-stun-count")

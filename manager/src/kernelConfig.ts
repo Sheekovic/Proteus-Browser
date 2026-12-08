@@ -223,6 +223,13 @@ export interface LaunchPaths {
    * first page with it, so the kernel is then started without that one sandbox.
    */
   networkSandbox?: boolean;
+  /**
+   * True when the profile's WebRTC UDP goes through the manager's relay on 127.0.0.1
+   * (udpRelay.ts). On Windows the sandboxed network service may not send UDP to
+   * 127.0.0.1, so the kernel is then started without that one sandbox; the others
+   * (the pages' above all) stay.
+   */
+  udpRelay?: boolean;
   /** The system the manager runs on, when it is not this one (the tests). */
   hostPlatform?: NodeJS.Platform;
   /**
@@ -451,7 +458,8 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // Chrome does. A kernel on Windows answers them where the machine can (patch 0055),
   // so a profile that is not a Windows one is started without what they need.
   if (profile.os !== 'windows') disabled.push(WINDOWS_ONLY_FEATURE);
-  if (paths.networkSandbox === false) disabled.push('NetworkServiceSandbox');
+  const relayedOnWindows = paths.udpRelay === true && (paths.hostPlatform ?? process.platform) === 'win32';
+  if (paths.networkSandbox === false || relayedOnWindows) disabled.push('NetworkServiceSandbox');
   // Blocked at the owner's choice (Profile.block): WebGPU then finds no adapter, as on
   // a machine whose card it does not support, and WebGL gets no context.
   if (profile.block?.webgpu === true) disabled.push('WebGPUService');

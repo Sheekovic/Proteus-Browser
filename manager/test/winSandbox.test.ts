@@ -58,3 +58,22 @@ test('the network sandbox stays on unless the kernel folder could not be opened 
   assert.ok(fallback[0].endsWith(',NetworkServiceSandbox'));
   assert.ok(fallback[0].startsWith(normal[0]));
 });
+
+test('a profile whose WebRTC UDP goes through the relay has no network sandbox on Windows alone', () => {
+  const profile = {
+    ...generateIdentity('windows', '158.0.8127.37'), id: 'x', name: 'n', notes: '', createdAt: '', updatedAt: '',
+    languages: [], timezone: '', webrtc: 'proxyOnly', webrtcPublicIp: '', geolocation: null, proxy: null,
+    matchProxy: false, startUrl: '',
+  } as Profile;
+  const paths = { userDataDir: 'u', configFile: 'c' };
+  const sandboxOff = (extra: object) => buildKernelArgs(profile, { ...paths, ...extra }, [])
+    .some((a) => a.startsWith('--disable-features=') && a.includes('NetworkServiceSandbox'));
+
+  // The sandboxed network service of Windows may not send UDP to the relay on 127.0.0.1.
+  assert.equal(sandboxOff({ udpRelay: true, hostPlatform: 'win32' }), true);
+  assert.equal(sandboxOff({ udpRelay: false, hostPlatform: 'win32' }), false);
+  assert.equal(sandboxOff({ hostPlatform: 'win32' }), false);
+  // Elsewhere it may, and keeps its sandbox.
+  assert.equal(sandboxOff({ udpRelay: true, hostPlatform: 'linux' }), false);
+  assert.equal(sandboxOff({ udpRelay: true, hostPlatform: 'darwin' }), false);
+});
