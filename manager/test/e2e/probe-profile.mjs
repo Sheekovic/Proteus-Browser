@@ -37,7 +37,8 @@ try {
   for (let i = 0; i < 50; i++) {
     try { await api('GET', '/api/health'); break; } catch { await delay(100); }
   }
-  await api('PUT', '/api/settings', { kernelPath, extraArgs });
+  // PROBE_GRAPHICS=software: as on a machine without a graphics card (a server).
+  await api('PUT', '/api/settings', { kernelPath, extraArgs, ...(process.env.PROBE_GRAPHICS ? { graphics: process.env.PROBE_GRAPHICS } : {}) });
   // PROFILE_JSON may hold extra profile fields, e.g. '{"noise":{"canvas":false,"audio":false}}'.
   const profile = await api('POST', '/api/profiles',
                             { name: 'Probe', os, ...JSON.parse(process.env.PROFILE_JSON || '{}') });
