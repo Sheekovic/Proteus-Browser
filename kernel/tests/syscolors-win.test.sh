@@ -48,3 +48,10 @@ show "Android profile" "$PHONE"
 check  "an Android profile's first eight colours are Linux's" "$(decode "$(field "$PHONE" light)" | cut -d'|' -f1-8)" "$(echo "$LINUX_LIGHT" | cut -d'|' -f1-8)"
 differ "its highlight is not Linux's"                          "$(decode "$(field "$PHONE" light)" | cut -d'|' -f9)" "0,65,198,0.8"
 check  "an Android profile's menu font is the default one"    "$(decode "$(field "$FPHONE" menu)")" "Arial/16px"
+
+# Patch 0063: an Android profile's system-ui is Roboto, drawn here with Courier New,
+# which every Windows has and which is not Segoe UI.
+echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}, "uaData": {"platform": "Android"}, "fonts": ["Roboto", "Arial"], "fontAliases": {"Roboto": ["Courier New"]}}' > "$WORK/wuiphone.json"
+UPHONE=$(run sysfont.html --proteus-config="$WORK/wuiphone.json")
+check  "an Android profile's system-ui is drawn as Roboto is" "$(field "$UPHONE" systemUi)" "$(field "$UPHONE" roboto)"
+differ "control: on Windows system-ui is Segoe UI"            "$(field "$FPLAIN" systemUi)" "$(field "$UPHONE" roboto)"

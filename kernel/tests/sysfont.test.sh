@@ -30,3 +30,10 @@ check  "and message-box"                                   "$(field "$WIN" messa
 check  "system-ui is drawn as Segoe UI is"                 "$(field "$WIN" systemUi)" "$(field "$WIN" segoe)"
 differ "control: which is not how Arial is drawn"          "$(field "$WIN" segoe)" "$(field "$WIN" arial)"
 check  "a Linux profile keeps the machine's menu font"     "$(field "$LINUX" menu)" "$(field "$PLAIN" menu)"
+
+# Patch 0063: an Android profile's system-ui is Roboto, drawn here with Gelasio.
+echo "{\"seed\": \"1\", \"mobile\": {\"viewWidth\": 412, \"viewHeight\": 915, \"deviceScaleFactor\": 2.625, \"maxTouchPoints\": 5}, \"uaData\": {\"platform\": \"Android\"}, \"fonts\": [\"Roboto\", \"Arial\"], \"fontDir\": \"$WORK/sysfont\", \"fontAliases\": {\"Roboto\": [\"Gelasio\"]}}" > "$WORK/sysfontphone.json"
+PHONE=$(run sysfont.html --proteus-config="$WORK/sysfontphone.json")
+show "Android profile" "$PHONE"
+check  "an Android profile's system-ui is drawn as Roboto is" "$(field "$PHONE" systemUi)" "$(field "$PHONE" roboto)"
+differ "control: which is not how Arial is drawn"              "$(field "$PHONE" roboto)" "$(field "$PHONE" arial)"
