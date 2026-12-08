@@ -1,0 +1,17 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: how wide five emoji are, set in a few families.
+const pen = document.createElement('canvas').getContext('2d');
+const text = '\u{1F600}\u{1F44D}\u{1F1EA}\u{1F1EC}❤️';
+function wide(font) {
+  pen.font = '32px ' + font;
+  return pen.measureText(text).width.toFixed(2);
+}
+document.body.innerText = 'RESULT ' + [
+  'sans=' + wide('sans-serif'),
+  'unknown=' + wide('"Font Not Installed Anywhere"'),
+  'noto=' + wide('"Noto Color Emoji"'),
+].join(' ');
+</script>
+</body>
