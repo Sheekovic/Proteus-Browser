@@ -100,6 +100,13 @@ manager does these by itself:
   Linux, and so is payment by a passkey (`extension:payment` of
   `PublicKeyCredential.getClientCapabilities()`). A profile that claims another system has them on a Linux machine too
   (Bluetooth says no adapter is there, as on a computer without one).
+- **The fonts behind `monospace` and the other generic families.** Chrome on
+  Windows draws `monospace` with Consolas, `serif` with Times New Roman, `sans-serif`
+  with Arial; on Linux it asks the machine. A page that measured the same text in
+  `monospace` and in Consolas got one width on Windows and two on the server (221.6
+  and 222.8). After 0.1.7 a Windows profile started on a machine that is not Windows
+  has Windows' choice written into the browser's own settings file, and the two
+  agree. (`system-ui`, which is Segoe UI on Windows, is still the machine's.)
 
 One thing was for the machine's owner, and is only with 0.1.5 or older. A server has
 no sound card, and Chrome then gives a page 44,100 samples a second

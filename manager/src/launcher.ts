@@ -12,6 +12,7 @@ import { coveredLensVideo } from './coveredLens.ts';
 import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
 import { thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
+import { prepareBrowserPreferences } from './browserPrefs.ts';
 import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength, withoutDisplay } from './kernelConfig.ts';
 import { alignToKernel } from './kernelVersion.ts';
 import { cameraSource, type Profile, type ProxySettings } from './profile.ts';
@@ -471,6 +472,8 @@ export class Launcher {
     // A port file left over from an earlier run would point at a dead port.
     const portFile = join(userDataDir, 'DevToolsActivePort');
     await rm(portFile, { force: true });
+    // The fonts of the generic families are the claimed system's (browserPrefs.ts).
+    await prepareBrowserPreferences(userDataDir, profile);
 
     // A proxy with a login is reached through a local relay that logs in for the kernel.
     const relay = needsRelay(profile.proxy) ? await startProxyRelay(profile.proxy) : undefined;
