@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { createSocket, type Socket as UdpSocket } from 'node:dgram';
 import { createServer, type Server, type Socket } from 'node:net';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { Launcher } from '../src/launcher.ts';
+import { Store } from '../src/store.ts';
 
 import { startUdpRelay } from '../src/udpRelay.ts';
 
@@ -115,4 +123,49 @@ test('a proxy that does not relay UDP, or refuses the login, gives no relay', as
     await relaying.close();
   }
   await assert.rejects(startUdpRelay({ type: 'http', host: '127.0.0.1', port: 1 }), /only a SOCKS5 proxy/);
+});
+
+test('a SOCKS5 profile is given the relay for HTTP/3, and for WebRTC when it keeps WebRTC to the proxy', async () => {
+  const relaying = await fakeProxy(true);
+  const refusing = await fakeProxy(false);
+  const dataDir = await mkdtemp(join(tmpdir(), 'proteus-udp-launch-'));
+  const stub = join(dirname(fileURLToPath(import.meta.url)), 'stub-kernel.mjs');
+  const store = new Store(dataDir);
+  const launcher = new Launcher(store, (_path, args) => spawn(process.execPath, [stub, ...args], { stdio: 'ignore' }));
+  const configOf = async (id: string) => JSON.parse(await readFile(join(store.profileDir(id), 'kernel.json'), 'utf8'));
+  try {
+    await writeFile(join(dataDir, 'kernel-placeholder'), '');
+    await store.updateSettings({ kernelPath: join(dataDir, 'kernel-placeholder') });
+    const proxy = { type: 'socks5' as const, host: '127.0.0.1', port: relaying.port, username: 'u', password: 'p' };
+
+    // WebRTC shown as the machine's: the relay is HTTP/3's alone.
+    const real = await store.createProfile({ os: 'windows', proxy, webrtc: 'real', matchProxy: false });
+    await launcher.start(real);
+    const realConfig = await configOf(real.id);
+    assert.equal(typeof realConfig.quicUdpRelayPort, 'number');
+    assert.ok(!('webRtcUdpRelayPort' in realConfig));
+
+    const both = await store.createProfile({ os: 'windows', proxy, webrtc: 'proxyOnly', matchProxy: false });
+    await launcher.start(both);
+    const bothConfig = await configOf(both.id);
+    assert.equal(bothConfig.webRtcUdpRelayPort, bothConfig.quicUdpRelayPort);
+
+    // Safari has no QUIC: its relay is WebRTC's alone.
+    const safari = await store.createProfile({ os: 'ios', proxy, webrtc: 'proxyOnly', matchProxy: false });
+    await launcher.start(safari);
+    const safariConfig = await configOf(safari.id);
+    assert.equal(typeof safariConfig.webRtcUdpRelayPort, 'number');
+    assert.ok(!('quicUdpRelayPort' in safariConfig));
+
+    // A proxy that does not relay UDP: neither, and the profile starts all the same.
+    const without = await store.createProfile({ os: 'windows', proxy: { ...proxy, port: refusing.port }, webrtc: 'proxyOnly', matchProxy: false });
+    await launcher.start(without);
+    const withoutConfig = await configOf(without.id);
+    assert.ok(!('quicUdpRelayPort' in withoutConfig) && !('webRtcUdpRelayPort' in withoutConfig));
+  } finally {
+    await launcher.stopAll();
+    await relaying.close();
+    await refusing.close();
+    await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });

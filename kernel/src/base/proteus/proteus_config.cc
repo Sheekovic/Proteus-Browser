@@ -376,6 +376,10 @@ Config LoadConfig() {
       port && *port > 0 && *port < 65536) {
     config.webrtc_udp_relay_port = *port;
   }
+  if (std::optional<int> port = dict->FindInt("quicUdpRelayPort");
+      port && *port > 0 && *port < 65536) {
+    config.quic_udp_relay_port = *port;
+  }
   config.canvas_noise = dict->FindBool("canvasNoise").value_or(false);
   config.audio_noise = dict->FindBool("audioNoise").value_or(false);
   config.canvas_block = dict->FindBool("canvasBlock").value_or(false);

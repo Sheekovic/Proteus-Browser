@@ -79,7 +79,7 @@ run() {  # run <page> [chrome flags...]  -> prints the page's RESULT line
   N=$((N + 1))
   local page=$1; shift
   timeout 90 ./out/Linux/chrome --headless=new --no-sandbox $GPU_FLAGS \
-    --user-data-dir="$WORK/profile-$N" $VT_FLAGS "$@" \
+    --user-data-dir="$(mktemp -d "$WORK/profile-XXXXXX")" $VT_FLAGS "$@" \
     --dump-dom "http://127.0.0.1:$PORT/$page" 2>/dev/null |
     grep -o 'RESULT [^<]*' || echo "RESULT (none)"
 }
@@ -87,7 +87,7 @@ browse() {  # browse <seconds> <page> [chrome flags...]: the page stays open tha
   # its profile folder is then $BROWSED
   N=$((N + 1))
   local seconds=$1 page=$2; shift 2
-  BROWSED="$WORK/profile-$N"
+  BROWSED=$(mktemp -d "$WORK/profile-XXXXXX")
   timeout "$seconds" ./out/Linux/chrome --headless=new --no-sandbox $GPU_FLAGS \
     --user-data-dir="$BROWSED" "$@" "http://127.0.0.1:$PORT/$page" >/dev/null 2>&1
 }

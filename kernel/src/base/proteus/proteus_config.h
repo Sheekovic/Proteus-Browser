@@ -232,6 +232,12 @@ struct BASE_EXPORT Config {
   // (patch 0071): the address sites learn is the proxy's, found the ordinary way.
   int webrtc_udp_relay_port = 0;
 
+  // The same relay's port for HTTP/3, 0 for none. With it a request that may use
+  // QUIC behind the profile's SOCKS5 proxy does, through the relay, the proxy finding
+  // the site by its name as it does for TCP; no QUIC datagram leaves directly, and no
+  // name is looked up on this machine for it (patch 0073).
+  int quic_udp_relay_port = 0;
+
   // Whether canvas readbacks (2D and WebGL) carry seed-derived noise.
   bool canvas_noise = false;
 

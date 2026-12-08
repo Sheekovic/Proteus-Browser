@@ -16,7 +16,7 @@ windowed() {  # windowed <page> [chrome flags...]  -> prints the page's RESULT l
   N=$((N + 1))
   local page=$1; shift
   local debug=$((PORT + 50))
-  "$KERNEL" --user-data-dir="$WORK/profile-$N" --remote-debugging-port=$debug \
+  "$KERNEL" --user-data-dir="$(mktemp -d "$WORK/profile-XXXXXX")" --remote-debugging-port=$debug \
     --no-first-run --no-default-browser-check --window-size=500,400 "$@" about:blank >/dev/null 2>&1 &
   local browser=$!
   local ws="" tries=0

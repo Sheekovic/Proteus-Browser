@@ -482,14 +482,19 @@ export class Launcher {
     // A proxy with a login is reached through a local relay that logs in for the kernel.
     const relay = needsRelay(profile.proxy) ? await startProxyRelay(profile.proxy) : undefined;
     const proxyServer = relay ? `socks5://127.0.0.1:${relay.port}` : undefined;
-    // WebRTC's UDP through a SOCKS5 proxy that relays UDP (udpRelay.ts, kernel patch
-    // 0071): STUN then finds the proxy's address the real way, and calls connect. A
-    // proxy that does not relay UDP leaves WebRTC without UDP, as before.
+    // UDP through a SOCKS5 proxy that relays it (udpRelay.ts): WebRTC's (kernel patch
+    // 0071), so that STUN finds the proxy's address the real way and calls connect,
+    // and HTTP/3's (patch 0073), so that a site that offers it is reached over QUIC
+    // as Chrome reaches it. A proxy that does not relay UDP leaves both without UDP,
+    // as before. Safari profiles have no QUIC (buildKernelArgs).
+    const relayWebRtc = profile.webrtc === 'proxyOnly';
+    const relayQuic = profile.os !== 'ios';
     let udp: UdpRelay | undefined;
-    if (profile.proxy?.type === 'socks5' && profile.webrtc === 'proxyOnly') {
+    if (profile.proxy?.type === 'socks5' && (relayWebRtc || relayQuic)) {
       udp = await startUdpRelay(profile.proxy).catch(() => undefined);
       if (udp !== undefined) {
-        kernelConfig.webRtcUdpRelayPort = udp.port;
+        if (relayWebRtc) kernelConfig.webRtcUdpRelayPort = udp.port;
+        if (relayQuic) kernelConfig.quicUdpRelayPort = udp.port;
         await writeFile(configFile, JSON.stringify(kernelConfig), 'utf8');
       }
     }

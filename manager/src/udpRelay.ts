@@ -1,14 +1,16 @@
-// A loopback UDP port that passes a profile's WebRTC datagrams through its SOCKS5 proxy.
+// A loopback UDP port that passes a profile's WebRTC and HTTP/3 datagrams through its
+// SOCKS5 proxy.
 //
 // SOCKS5 relays UDP as well as TCP (RFC 1928, UDP ASSOCIATE): the client keeps a TCP
 // connection to the proxy open, and sends each datagram, with a short header naming
 // where it is for, to the UDP port the proxy gave it. Chromium's proxy code knows
-// only CONNECT, so the kernel (patch 0071) sends its WebRTC datagrams, already with
+// only CONNECT, so the kernel sends its WebRTC datagrams (patch 0071) and its QUIC ones
+// (patch 0073, which name the site by its name, for the proxy to find), already with
 // that header, to this relay instead, and this relay holds the association: one per
 // kernel socket, since a proxy relays for one client address each. What comes back
 // carries the header too and is handed to the kernel socket as it is.
 //
-// The kernel never sends WebRTC UDP anywhere else while a relay port is set, so a
+// The kernel never sends that UDP anywhere else while a relay port is set, so a
 // datagram this relay cannot pass on is simply lost, never sent directly.
 
 import { createSocket, type RemoteInfo, type Socket as UdpSocket } from 'node:dgram';
@@ -20,14 +22,17 @@ import type { ProxySettings } from './profile.ts';
 import { established, openSocket, Reader } from './proxyRelay.ts';
 
 /** An association that carried nothing for this long is given up. */
-const IDLE_MS = 120_000;
+const IDLE_MS = 60_000;
 /** Datagrams kept while an association is being set up; more are dropped. */
 const QUEUE_LIMIT = 64;
-/** At most this many kernel sockets are relayed at once. */
-const ASSOCIATIONS_LIMIT = 64;
+/**
+ * At most this many kernel sockets are relayed at once: each QUIC connection has one
+ * (each a TCP connection to the proxy), and a busy browser holds dozens.
+ */
+const ASSOCIATIONS_LIMIT = 160;
 
 export interface UdpRelay {
-  /** The relay's port on 127.0.0.1, for the kernel config's webRtcUdpRelayPort. */
+  /** The relay's port on 127.0.0.1, for the kernel config's webRtcUdpRelayPort and quicUdpRelayPort. */
   port: number;
   close(): Promise<void>;
 }

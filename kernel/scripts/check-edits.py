@@ -49,7 +49,7 @@ for overlay in OVERLAYS:
 # 1. Copies of the files the edits name, edited.
 named = set()
 for script in EDITS:
-    named.update(re.findall(r'"([a-z_0-9/]+/[a-z_0-9]+\.(?:cc|h|mm|css))"', script.read_text(encoding="utf-8")))
+    named.update(re.findall(r'"([a-z_0-9/]+/(?:[a-z_0-9]+\.(?:cc|h|mm|css)|BUILD\.gn))"', script.read_text(encoding="utf-8")))
 for rel in sorted(named - overlaid):
     if (SRC / rel).is_file():
         (SCRATCH / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -86,6 +86,16 @@ for rel in changed:
         if edge:
             found = (text, edge)
             break
+    if found is None and not (SRC / rel).is_file():
+        # A new file, which the build folder does not know yet: the flags of another
+        # file of its folder, which an edit adds it beside.
+        folder = re.escape("../../" + str(pathlib.PurePosixPath(rel).parent) + "/")
+        for ninja in (OUT / "obj" / top).rglob("*.ninja"):
+            text = ninja.read_text(errors="replace")
+            edge = re.search(r"^build \S+\.o(?:bj)?: cxx %s[a-z_0-9]+\.cc\b.*$" % folder, text, re.M)
+            if edge:
+                found = (text, edge)
+                break
     if found is None:
         print("SKIP  ", rel, "(not built for this platform)")
         continue
