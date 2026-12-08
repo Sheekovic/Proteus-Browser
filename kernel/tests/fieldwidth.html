@@ -1,0 +1,29 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: how wide a text field is when nothing but its font
+// says so. Padding and border are taken away, so what is left is the width Chrome
+// makes from the font's own numbers.
+function width(tag, font, more = '') {
+  const field = document.createElement(tag);
+  field.style.cssText = `padding:0;border:0;overflow:hidden;font:${font};${more}`;
+  document.body.appendChild(field);
+  const wide = field.getBoundingClientRect().width;
+  field.remove();
+  return Math.round(wide * 100) / 100;
+}
+document.body.innerText = 'RESULT ' + [
+  'arial=' + width('input', '16px Arial'),
+  'arialBold=' + width('input', '700 16px Arial'),
+  'arialSmall=' + width('input', '13px Arial'),
+  'segoe=' + width('input', '16px "Segoe UI"'),
+  'consolas=' + width('input', '16px Consolas'),
+  'mono=' + width('input', '16px monospace'),
+  'serif=' + width('input', '16px serif'),
+  'sans=' + width('input', '16px sans-serif'),
+  'area=' + width('textarea', '16px monospace'),
+  'areaArial=' + width('textarea', '16px Arial'),
+  'missing=' + width('input', '16px "Proteus Missing Font", Arial'),
+].join(' ');
+</script>
+</body>
