@@ -167,6 +167,17 @@ table does not show:
 A connection that resumes an earlier session carries one more extension (`0x0029`),
 in every Chrome; fingerprints taken on a second visit therefore differ from these.
 
+**Light or dark.** `colorScheme` is `"light"`, `"dark"` or `""`. It is what a page is
+told the user likes (`prefers-color-scheme`, and the header of the same name); empty
+leaves it to the machine's own setting, which is then one answer for every such
+profile on that machine. A new profile is `"light"`; a profile made before 0.1.6 has
+`""` until it is set. The browser's own pages keep following the machine.
+
+**The processor's strength.** Chrome 158 gives a page `navigator.cpuPerformance`, a
+number from 1 to 4 it works out from the machine's processor. A profile says what
+Chrome says of a processor with the cores the profile states (`hardwareConcurrency`);
+it is not set on its own.
+
 **Memory.** `deviceMemory` is held to what the profile's browser can report:
 `2, 4, 8, 16, 32` for Chrome on a computer and `1, 2, 4, 8` for Chrome on Android
 (checked against an unmodified Chromium 158, which reports 32 on a machine with more;

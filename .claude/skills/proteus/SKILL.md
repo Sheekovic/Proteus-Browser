@@ -63,6 +63,9 @@ curl -s -X POST http://127.0.0.1:5310/api/profiles -H 'Content-Type: application
   "startUrl": "https://example.com/"
 }'
 
+# "colorScheme": "light" | "dark" | "" is what pages are told the user likes
+# (prefers-color-scheme). A new profile is light; "" follows this machine's setting.
+
 # A page that is allowed the camera gets a covered lens (a dark picture) and a silent
 # microphone, not the machine's own. "cameraFile": "C:\\videos\\room.y4m" shows that
 # video instead (.y4m or .mjpeg, on this machine); "cameraFile": "machine" gives the

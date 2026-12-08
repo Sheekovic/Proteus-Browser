@@ -95,7 +95,7 @@ it needs and the fonts profiles are drawn with. Unpack, start, create a profile,
 [test page](https://sheekovic.github.io/Proteus-Browser/test.html).
 
 > [!NOTE]
-> **A first release.** Tested on Windows 11, Windows Server 2022 and Ubuntu. Nothing is
+> **Young software.** Tested on Windows 11, Windows Server 2022 and Ubuntu. Nothing is
 > code-signed yet, so Windows warns before running it (*More info*, then *Run anyway*).
 > What a profile does not hide is under [Limitations](#limitations).
 
@@ -115,7 +115,8 @@ list of checksums. Profiles and settings stay as they are.
 | | Area | What changes |
 | :-: | --- | --- |
 | 🪪 | **Identity** | `navigator.userAgent`, `platform`, `vendor`, client hints in script and in request headers, with brand lists built the way that Chrome version builds them |
-| 🖥️ | **Hardware** | Processor count, device memory, the screen, its work area and its scale |
+| 🖥️ | **Hardware** | Processor count and the strength Chrome reads from it (`cpuPerformance`), device memory, the screen, its work area and its scale |
+| 🌗 | **Look** | Light or dark (`prefers-color-scheme`) from the profile, not from the machine; a new profile is light |
 | 🎨 | **Graphics** | WebGL vendor and renderer, the card's limits, extensions and shader precision, WebGPU adapter info |
 | 🧬 | **Fingerprints** | Canvas, WebGL and audio readbacks carry a small noise from the profile's seed: stable for a profile, different between profiles |
 | 🔤 | **Fonts** | An allow-list of installed fonts; Android's own fonts come with Proteus, and stand-ins with the right measures for Windows' and Apple's |
@@ -124,6 +125,7 @@ list of checksums. Profiles and settings stay as they are.
 | 📍 | **Location** | The position `navigator.geolocation` reports |
 | 🗣️ | **Speech** | The list of speech synthesis voices |
 | 🎥 | **Devices** | Which microphones, cameras and speakers exist and what they are called; a covered lens instead of your room; the battery; on Android, the kind of connection |
+| 🎬 | **Protected video** | The Widevine key system answering a page as it does in Chrome, and on Windows 11 PlayReady as well, for a Windows profile ([what that does not give](#limitations)) |
 | 📱 | **Phones** | Android (Chrome) and iPhone (Safari) profiles: phone screen, touch, pixel ratio, mobile layout, and the names each browser has or lacks |
 
 <details>
@@ -305,8 +307,10 @@ server read its address from the `PROTEUS_BUILD_HOST` environment variable
 
 On that setup a release is one command: [`release/make-release.ps1`](release/make-release.ps1)
 ` <version>` rebuilds the Linux kernel, runs every kernel test on it, exports the patch
-series, builds the Windows kernel and assembles both bundles, stopping at the first
-failure. It publishes nothing.
+series, builds the Windows kernel (the optimised one before Linux's) and assembles both
+bundles, stopping at the first failure. It publishes nothing. A release with an
+unchanged Chromium version takes about an hour on eight cores; a move to a new
+Chromium version is a full build, most of a day for each system.
 
 [`release/update-dist.ps1`](release/update-dist.ps1) keeps a `dist` folder (not
 committed) that runs the current working tree as it is — the newest kernel under
@@ -333,8 +337,13 @@ npm test
 script that compares a plain run with profile runs. On Windows, from Git Bash:
 
 ```bash
-kernel/scripts/win-test.sh <folder with chrome.exe> identity locale mobile glcaps
+kernel/scripts/win-test.sh <folder with chrome.exe>                  # every test
+kernel/scripts/win-test.sh <folder with chrome.exe> identity locale  # some of them
 ```
+
+Six tests are for the Linux build server (its fonts, its kernel, a STUN server) and say
+so on Windows; two are for the Windows kernel (the Widevine module's message, PlayReady)
+and say so on Linux. With the kernel of 0.1.7 on Windows 11: 546 pass, none fail.
 
 **End to end** — starts the manager, creates profiles, launches the real kernel and
 checks what pages see, and that the handshake agrees with the claim:
@@ -377,6 +386,21 @@ it after kernel changes, before a release, or from a scheduler:
 
 ```bash
 node manager/test/e2e/site-check.mjs <path to chrome>
+PROBE_GRAPHICS=software node manager/test/e2e/site-check.mjs <path to chrome> windows   # as a machine without a graphics card
+node manager/test/e2e/site-check.mjs ./kernel/chrome --no-sandbox                       # as root on Linux
+```
+
+A system for which no site could be read at all fails the run: that is a browser that
+did not start, not a quiet day on the web.
+
+**Beside Google Chrome** — reads [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
+in Google Chrome and in a new Windows profile on the same computer and lists every
+reading that differs. What is left should be the profile's own claims (its screen,
+processor, memory, connection) and nothing else: a name Chrome has and the kernel
+lacks shows here before a detection site finds it.
+
+```bash
+node manager/tools/compare-chrome.mjs <folder with chrome.exe> <output folder>
 ```
 
 [`kernel/tests/detect.html`](kernel/tests/detect.html) is a page of the consistency
