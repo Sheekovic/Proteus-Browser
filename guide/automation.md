@@ -132,7 +132,10 @@ kernel after 0.1.7 every way of finding a font agrees and a profile that names a
 has a WebGPU adapter on Linux. Six new Windows profiles out of six then read
 "Trustworthy", 100. Every profile is also marked for its place there, as a server's address is a
 data centre's and its clock is not the address's: that is the machine's and a proxy's
-to answer, not the browser's.
+to answer, not the browser's. pixelscan.net goes by the address too: from the server
+it reads "Proxy detected" and "Your Browser Fingerprint is inconsistent", and so does
+the same profile run on a Windows desktop and sent through the server's address,
+which without it reads "consistent" and "No proxy detected".
 
 What still tells a server, with all of that: there is no graphics card (see
 [the limitations](limitations.md): WebGL is drawn in software with a shorter list of
