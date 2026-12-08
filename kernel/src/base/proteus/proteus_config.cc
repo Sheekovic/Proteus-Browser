@@ -372,6 +372,10 @@ Config LoadConfig() {
   config.timezone = StringOrEmpty(*dict, "timezone");
   config.webrtc_proxy_only = StringOrEmpty(*dict, "webRtcPolicy") == "proxyOnly";
   config.webrtc_public_ip = StringOrEmpty(*dict, "webRtcPublicIp");
+  if (std::optional<int> port = dict->FindInt("webRtcUdpRelayPort");
+      port && *port > 0 && *port < 65536) {
+    config.webrtc_udp_relay_port = *port;
+  }
   config.canvas_noise = dict->FindBool("canvasNoise").value_or(false);
   config.audio_noise = dict->FindBool("audioNoise").value_or(false);
   config.canvas_block = dict->FindBool("canvasBlock").value_or(false);

@@ -226,6 +226,12 @@ struct BASE_EXPORT Config {
   // no candidates".
   std::string webrtc_public_ip;
 
+  // A port on 127.0.0.1 where the manager relays UDP through the profile's SOCKS5
+  // proxy (UDP ASSOCIATE), 0 for none. With it every WebRTC datagram travels
+  // through the proxy, wrapped as SOCKS5 wraps UDP, and none leaves directly
+  // (patch 0071): the address sites learn is the proxy's, found the ordinary way.
+  int webrtc_udp_relay_port = 0;
+
   // Whether canvas readbacks (2D and WebGL) carry seed-derived noise.
   bool canvas_noise = false;
 

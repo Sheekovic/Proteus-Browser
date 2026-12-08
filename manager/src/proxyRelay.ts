@@ -25,7 +25,7 @@ export function setTunnelTimeoutForTests(ms: number): void {
 }
 
 /** Reads exact byte counts, or up to a delimiter, from a socket. */
-class Reader {
+export class Reader {
   private readonly socket: Socket;
   private buffer: Buffer = Buffer.alloc(0);
   private wake: (() => void) | null = null;
@@ -92,7 +92,7 @@ class Reader {
  * TUNNEL_TIMEOUT_MS; whoever finishes setting up a tunnel on it lifts that limit
  * (established()).
  */
-function openSocket(host: string, port: number): Promise<Socket> {
+export function openSocket(host: string, port: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = connect({ host, port });
     const onClose = (): void => reject(new Error('the proxy did not answer in time'));
@@ -105,7 +105,7 @@ function openSocket(host: string, port: number): Promise<Socket> {
 }
 
 /** The tunnel is up: from here on the connection may be idle for as long as its user likes. */
-function established(socket: Socket): void {
+export function established(socket: Socket): void {
   socket.setTimeout(0);
 }
 

@@ -13,6 +13,7 @@ import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
 import { thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
 import { prepareBrowserPreferences } from './browserPrefs.ts';
+import { startUdpRelay, type UdpRelay } from './udpRelay.ts';
 import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength, withoutDisplay } from './kernelConfig.ts';
 import { alignToKernel } from './kernelVersion.ts';
 import { cameraSource, type Profile, type ProxySettings } from './profile.ts';
@@ -481,11 +482,26 @@ export class Launcher {
     // A proxy with a login is reached through a local relay that logs in for the kernel.
     const relay = needsRelay(profile.proxy) ? await startProxyRelay(profile.proxy) : undefined;
     const proxyServer = relay ? `socks5://127.0.0.1:${relay.port}` : undefined;
+    // WebRTC's UDP through a SOCKS5 proxy that relays UDP (udpRelay.ts, kernel patch
+    // 0071): STUN then finds the proxy's address the real way, and calls connect. A
+    // proxy that does not relay UDP leaves WebRTC without UDP, as before.
+    let udp: UdpRelay | undefined;
+    if (profile.proxy?.type === 'socks5' && profile.webrtc === 'proxyOnly') {
+      udp = await startUdpRelay(profile.proxy).catch(() => undefined);
+      if (udp !== undefined) {
+        kernelConfig.webRtcUdpRelayPort = udp.port;
+        await writeFile(configFile, JSON.stringify(kernelConfig), 'utf8');
+      }
+    }
+    const closeRelays = async (): Promise<void> => {
+      await relay?.close();
+      await udp?.close();
+    };
     let networkSandbox: boolean;
     try {
       networkSandbox = await prepared;
     } catch (error) {
-      await relay?.close();
+      await closeRelays();
       throw error;
     }
     // A machine without a graphics card draws in software, in the way a page can tell least.
@@ -501,7 +517,7 @@ export class Launcher {
     try {
       await spawned;
     } catch (error) {
-      await relay?.close();
+      await closeRelays();
       throw error;
     }
 
@@ -529,7 +545,7 @@ export class Launcher {
     }
     child.once('exit', (code, signal) => {
       clearInterval(entry.watch);
-      void relay?.close();
+      void closeRelays();
       if (this.running.get(profile.id) === entry) this.running.delete(profile.id);
       this.lastExit.set(profile.id, { code, signal, at: new Date().toISOString() });
     });
