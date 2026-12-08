@@ -36,3 +36,10 @@ check  "a Windows profile's select has a field's white"      "$(field "$WIN" sel
 check  "and its slider the colour it has everywhere else"    "$(field "$WIN" slider)" "16,16,16"
 check  "a Linux profile keeps the select"                    "$(field "$LINUX" select)" "239,239,239"
 check  "and the slider"                                      "$(field "$LINUX" slider)" "157,150,142"
+
+# Patch 0065: an Android profile has Chrome on Android's sheets, linux.css among them,
+# though 0059 takes that sheet from other systems' profiles.
+echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}, "uaData": {"platform": "Android"}}' > "$WORK/colphone.json"
+PHONE=$(run syscolors.html --proteus-config="$WORK/colphone.json")
+check  "an Android profile's select has a button's face, as on a phone" "$(field "$PHONE" select)" "239,239,239"
+check  "and its slider the phone's colour"                               "$(field "$PHONE" slider)" "157,150,142"

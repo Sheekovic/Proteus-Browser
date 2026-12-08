@@ -55,3 +55,7 @@ echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScale
 UPHONE=$(run sysfont.html --proteus-config="$WORK/wuiphone.json")
 check  "an Android profile's system-ui is drawn as Roboto is" "$(field "$UPHONE" systemUi)" "$(field "$UPHONE" roboto)"
 differ "control: on Windows system-ui is Segoe UI"            "$(field "$FPLAIN" systemUi)" "$(field "$UPHONE" roboto)"
+
+# Patch 0065: an Android profile has Chrome on Android's sheets (linux.css among them).
+check  "an Android profile's select has a button's face, as on a phone" "$(field "$PHONE" select)" "239,239,239"
+check  "and its slider the phone's colour"                               "$(field "$PHONE" slider)" "157,150,142"
