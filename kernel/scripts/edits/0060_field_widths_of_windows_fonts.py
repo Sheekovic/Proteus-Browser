@@ -166,7 +166,7 @@ edit(
     "#else\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
     "  if (!proteus.active || proteus.mobile ||\n"
-    '      proteus.ua_data.platform != "Windows") {\n'
+    '      !proteus.ua_data || proteus.ua_data->platform != "Windows") {\n'
     "    return false;\n"
     "  }\n"
     "  const FontDescription& description = style.GetFontDescription();\n"

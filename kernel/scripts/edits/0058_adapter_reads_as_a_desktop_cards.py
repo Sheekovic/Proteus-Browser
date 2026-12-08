@@ -78,9 +78,9 @@ edit(
     "  // Proteus: see patch 0058. Only what a page is told: the browser's own\n"
     "  // buffers keep this machine's format.\n"
     "  const auto& proteus = base::proteus::GetConfig();\n"
-    "  if (proteus.active && !proteus.ua_data.platform.empty()) {\n"
-    '    return FromDawnEnum(proteus.mobile || proteus.ua_data.platform == "Linux" ||\n'
-    '                                proteus.ua_data.platform == "Android"\n'
+    "  if (proteus.active && proteus.ua_data && !proteus.ua_data->platform.empty()) {\n"
+    '    return FromDawnEnum(proteus.mobile || proteus.ua_data->platform == "Linux" ||\n'
+    '                                proteus.ua_data->platform == "Android"\n'
     "                            ? wgpu::TextureFormat::RGBA8Unorm\n"
     "                            : wgpu::TextureFormat::BGRA8Unorm);\n"
     "  }\n",

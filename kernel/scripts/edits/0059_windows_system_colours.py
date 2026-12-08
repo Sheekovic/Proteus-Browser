@@ -68,7 +68,7 @@ edit(
     "                                      Color* color) {\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
     '  if (!proteus.active || proteus.mobile ||\n'
-    '      proteus.ua_data.platform != "Windows") {\n'
+    '      !proteus.ua_data || proteus.ua_data->platform != "Windows") {\n'
     "    return false;\n"
     "  }\n"
     "  const bool dark = color_scheme == mojom::blink::ColorScheme::kDark;\n"
@@ -125,8 +125,8 @@ edit(
     "String LayoutThemeLinux::ExtraDefaultStyleSheet() {\n"
     "  // Proteus: see patch 0059.\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
-    "  if (proteus.active && !proteus.ua_data.platform.empty() &&\n"
-    '      proteus.ua_data.platform != "Linux") {\n'
+    "  if (proteus.active && proteus.ua_data && !proteus.ua_data->platform.empty() &&\n"
+    '      proteus.ua_data->platform != "Linux") {\n'
     "    return LayoutThemeDefault::ExtraDefaultStyleSheet();\n"
     "  }\n",
 )

@@ -55,7 +55,7 @@ edit(
     "  // Proteus: see patch 0061.\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
     "  if (proteus.active && !proteus.mobile &&\n"
-    '      proteus.ua_data.platform == "Windows") {\n'
+    '      proteus.ua_data && proteus.ua_data->platform == "Windows") {\n'
     "    DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, windows_system_font,\n"
     '                                    ("Segoe UI"));\n'
     "    return windows_system_font;\n"
@@ -74,11 +74,13 @@ edit(
     PROVIDER,
     "namespace blink {\n"
     "\n"
+    "// static\n"
     "const AtomicString& LayoutThemeFontProvider::SystemFontFamily(\n"
     "    CSSValueID system_font_id) {\n"
     "  return DefaultGUIFont();\n"
     "}\n"
     "\n"
+    "// static\n"
     "float LayoutThemeFontProvider::SystemFontSize(CSSValueID system_font_id,\n"
     "                                              const Document* document) {\n"
     "  switch (system_font_id) {\n",
@@ -94,7 +96,7 @@ edit(
     "  }\n"
     "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
     "  return proteus.active && !proteus.mobile &&\n"
-    '         proteus.ua_data.platform == "Windows";\n'
+    '         proteus.ua_data && proteus.ua_data->platform == "Windows";\n'
     "}\n"
     "\n"
     "const AtomicString& LayoutThemeFontProvider::SystemFontFamily(\n"
