@@ -13,6 +13,7 @@ left to the build and the tests.
 
 usage: check-edits.py <chromium-src-dir> <build-dir-name> <edit.py>...
        e.g. check-edits.py /path/to/src Linux kernel/scripts/edits/0061_*.py
+       (the build folder may be Windows': Win)
 """
 import pathlib
 import re
@@ -54,6 +55,8 @@ print("edited: %d files" % len(changed))
 # 2. The compiler reads each edited .cc with the build folder's own flags for it.
 toolchain = (OUT / "toolchain.ninja").read_text()
 rule = re.search(r"^rule cxx\n  command = (.*)$", toolchain, re.M).group(1)
+# Windows' compiler takes its options in another spelling.
+WINDOWS = "clang-cl" in rule
 for rel in changed:
     if not rel.endswith(".cc"):
         continue
@@ -62,7 +65,7 @@ for rel in changed:
     top = rel.split("/")[0]
     for ninja in (OUT / "obj" / top).rglob("*.ninja"):
         text = ninja.read_text(errors="replace")
-        edge = re.search(r"^build \S+/%s\.o: cxx %s\b.*$" % (re.escape(stem), re.escape("../../" + rel)), text, re.M)
+        edge = re.search(r"^build \S+/%s\.obj?: cxx %s\b.*$" % (re.escape(stem), re.escape("../../" + rel)), text, re.M)
         if edge:
             found = (text, edge)
             break
@@ -77,10 +80,14 @@ for rel in changed:
     for _ in range(4):
         command = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: values.get(m.group(1) or m.group(2), ""), command)
     command = command.replace("$ ", " ").replace("$:", ":").replace("$$", "$")
-    command = re.sub(r" -MF \S+", " -MF %s" % (SCRATCH / "dep.d"), command)
-    command = command.replace(" -c ", " -fsyntax-only -c ", 1)
     # First on the include path, so an edited header is the one that is read.
-    command = command.replace("clang++ ", "clang++ -I%s " % SCRATCH, 1)
+    if WINDOWS:
+        command = re.sub(r" /Fo\S+", " /Zs", command, count=1).replace(" /showIncludes:user", "")
+        command = command.replace("clang-cl ", "clang-cl /I%s " % SCRATCH, 1)
+    else:
+        command = re.sub(r" -MF \S+", " -MF %s" % (SCRATCH / "dep.d"), command)
+        command = command.replace(" -c ", " -fsyntax-only -c ", 1)
+        command = command.replace("clang++ ", "clang++ -I%s " % SCRATCH, 1)
     run = subprocess.run(command, shell=True, cwd=OUT, capture_output=True, text=True)
     if run.returncode == 0:
         print("OK    ", rel)
