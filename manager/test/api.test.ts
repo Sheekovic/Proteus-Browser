@@ -135,7 +135,8 @@ test('bringing from Chrome waits for a stopped profile and takes only a Chrome p
 });
 
 test('a profile is exported in one file and imported as a new profile with its browser data', async () => {
-  const profile = (await api('POST', '/api/profiles', { name: 'Shop: main', os: 'macos', launchArgs: ['--mute-audio'] })).body;
+  const profile = (await api('POST', '/api/profiles', { name: 'Shop: main', os: 'macos', launchArgs: ['--mute-audio'],
+    proxy: { type: 'socks5', host: '127.0.0.1', port: 1080, username: 'u', password: 'secret-pw' } })).body;
   let copyId = '';
   try {
     const cookies = join(store.profileDir(profile.id), 'browser', 'Default', 'Cookies');
@@ -155,6 +156,9 @@ test('a profile is exported in one file and imported as a new profile with its b
     copyId = copy.id;
     assert.notEqual(copy.id, profile.id);
     for (const key of ['name', 'seed', 'userAgent', 'screen', 'webgl', 'fonts', 'launchArgs']) assert.deepEqual(copy[key], profile[key], key);
+    // The password travels readable in the file, and the new profile seals it again with this folder's key.
+    assert.equal(copy.proxy.password, 'secret-pw');
+    assert.ok(!(await readFile(join(store.profileDir(copy.id), 'profile.json'), 'utf8')).includes('secret-pw'));
     assert.equal(await readFile(join(store.profileDir(copy.id), 'browser', 'Default', 'Cookies'), 'utf8'), 'cookie database');
 
     const junk = await fetch(`${base}/api/profiles/import`, { method: 'POST', headers: { 'Content-Type': 'application/x-proteus-profile' }, body: 'junk' });

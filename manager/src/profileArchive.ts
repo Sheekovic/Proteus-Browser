@@ -94,8 +94,14 @@ async function* walk(root: string, folder: string): AsyncGenerator<{ path: strin
   }
 }
 
-async function* archiveChunks(profileDir: string): AsyncGenerator<Buffer> {
-  const names = [PROFILE_FILE, ...EXTRA_FILES];
+async function* archiveChunks(profileDir: string, profileJson?: string): AsyncGenerator<Buffer> {
+  if (profileJson !== undefined) {
+    const body = Buffer.from(profileJson, 'utf8');
+    yield* entryHeaders(PROFILE_FILE, body.length, '0', Date.now() / 1000);
+    yield body;
+    yield padding(body.length);
+  }
+  const names = profileJson === undefined ? [PROFILE_FILE, ...EXTRA_FILES] : EXTRA_FILES;
   for (const name of names) {
     const path = join(profileDir, name);
     const info = await stat(path).catch(() => null);
@@ -127,10 +133,15 @@ async function* archiveChunks(profileDir: string): AsyncGenerator<Buffer> {
   yield Buffer.alloc(1024);
 }
 
-/** Writes the archive of the (stopped) profile in `profileDir` to `out`. */
-export async function writeProfileArchive(profileDir: string, out: Writable): Promise<void> {
+/**
+ * Writes the archive of the (stopped) profile in `profileDir` to `out`. With
+ * `profileJson`, that is its profile.json instead of the file: the profile as the
+ * store opens it, its proxy password readable on another computer, whose own key
+ * seals it again when it is imported (secretBox.ts).
+ */
+export async function writeProfileArchive(profileDir: string, out: Writable, profileJson?: string): Promise<void> {
   const { Readable } = await import('node:stream');
-  await pipeline(Readable.from(archiveChunks(profileDir)), createGzip(), out);
+  await pipeline(Readable.from(archiveChunks(profileDir, profileJson)), createGzip(), out);
 }
 
 // --- reading -------------------------------------------------------------------

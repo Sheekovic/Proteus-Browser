@@ -308,7 +308,7 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
         'Content-Type': 'application/gzip', 'Cache-Control': 'no-store',
         'Content-Disposition': `attachment; filename="${fileName}"`,
       });
-      await writeProfileArchive(store.profileDir(profile.id), response);
+      await writeProfileArchive(store.profileDir(profile.id), response, JSON.stringify(profile, null, 2));
       return;
     }
     if (path === '/api/profiles/import' && method === 'POST') {

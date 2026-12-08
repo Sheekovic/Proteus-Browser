@@ -17,6 +17,7 @@ import { generateIdentity, hostOs } from './fingerprint.ts';
 import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
 import { OS_FAMILIES, type Profile, type ProfileInput, ValidationError, validateProfile } from './profile.ts';
+import { SecretBox, SecretError } from './secretBox.ts';
 
 export interface Settings {
   /** Path to the Proteus kernel executable (chrome / chrome.exe). */
@@ -143,8 +144,41 @@ export class Store {
    */
   applyStartWithMachine?: (on: boolean) => Promise<void>;
 
+  /** Seals what a profile keeps secret (its proxy's password) in profile.json (secretBox.ts). */
+  secrets: SecretBox;
+
   constructor(dataDir: string = defaultDataDir()) {
     this.dataDir = dataDir;
+    this.secrets = new SecretBox(dataDir);
+  }
+
+  /** A profile as profile.json holds it: its proxy's password sealed. */
+  private async sealed(profile: Profile): Promise<Profile> {
+    const password = profile.proxy?.password ?? '';
+    if (password === '' || SecretBox.isSealed(password)) return profile;
+    return { ...profile, proxy: { ...profile.proxy!, password: await this.secrets.seal(password) } };
+  }
+
+  /**
+   * A profile read from profile.json, its password open. One saved before passwords
+   * were sealed is saved again sealed. A password this folder's key cannot open (the
+   * folder was copied from another Windows user or computer) is left empty, and the
+   * profile still loads: its proxy then asks for the password again.
+   */
+  private async opened(profile: Profile): Promise<Profile> {
+    const password = profile.proxy?.password ?? '';
+    if (password === '') return profile;
+    if (!SecretBox.isSealed(password)) {
+      await writeJson(join(this.profileDir(profile.id), 'profile.json'), await this.sealed(profile)).catch(() => {});
+      return profile;
+    }
+    try {
+      return { ...profile, proxy: { ...profile.proxy!, password: await this.secrets.open(password) } };
+    } catch (error) {
+      if (!(error instanceof SecretError)) throw error;
+      console.warn(`Profile "${profile.name}": ${error.message}; its proxy password must be given again.`);
+      return { ...profile, proxy: { ...profile.proxy!, password: '' } };
+    }
   }
 
   private get profilesDir(): string {
@@ -238,7 +272,7 @@ export class Store {
     for (const id of ids) {
       if (!ID_PATTERN.test(id)) continue;
       const profile = await readJson<Profile>(join(this.profilesDir, id, 'profile.json'));
-      if (profile) profiles.push(withDefaults(profile));
+      if (profile) profiles.push(await this.opened(withDefaults(profile)));
     }
     return profiles.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
@@ -246,7 +280,7 @@ export class Store {
   async getProfile(id: string): Promise<Profile> {
     const profile = await readJson<Profile>(join(this.profileDir(id), 'profile.json'));
     if (!profile) throw new NotFoundError(`no profile with id "${id}"`);
-    return withDefaults(profile);
+    return this.opened(withDefaults(profile));
   }
 
   private get fingerprintsDir(): string {
@@ -350,7 +384,7 @@ export class Store {
     };
     validateProfile(profile, { deviceMemory: true });
     await mkdir(this.profileDir(profile.id), { recursive: true });
-    await writeJson(join(this.profileDir(profile.id), 'profile.json'), profile);
+    await writeJson(join(this.profileDir(profile.id), 'profile.json'), await this.sealed(profile));
     return profile;
   }
 
@@ -365,7 +399,7 @@ export class Store {
     };
     // A memory value is held to its system's browser when it, or the system, is set now.
     validateProfile(profile, { deviceMemory: 'deviceMemory' in input || 'os' in input });
-    await writeJson(join(this.profileDir(id), 'profile.json'), profile);
+    await writeJson(join(this.profileDir(id), 'profile.json'), await this.sealed(profile));
     return profile;
   }
 

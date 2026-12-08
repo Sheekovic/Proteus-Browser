@@ -137,7 +137,7 @@ history and bookmarks from the user's own Chrome.
 - [ ] **A fingerprint inspector** — per profile, which fingerprinting APIs each site read
 - [ ] **One mode model per field** — real, protected, manual, block, or from the proxy, for each surface
 - [x] **A profile in one file** — export and import of settings and browser data together: a `.proteus` file (the profile menu's Export the whole profile, Import a profile…, or GET /api/profiles/:id/export and POST /api/profiles/import); caches and locks stay behind, and reading one back takes only files under the new profile's own folder
-- [ ] **Passwords at rest in the system's key store** — proxy passwords out of profile.json
+- [x] **Passwords at rest in the system's key store** — proxy passwords out of profile.json: sealed (AES-256-GCM) under a key of the data folder that Windows protects for its user (DPAPI); elsewhere a file only the user reads. Old plain ones are sealed when read; an exported profile carries its password readable, and the importing folder seals it again
 
 ## Done before this list existed
 
