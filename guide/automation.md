@@ -112,6 +112,16 @@ echo 'default-sample-rate = 48000' > ~/.config/pulse/daemon.conf
 pulseaudio -n --daemonize=yes --exit-idle-time=-1 -L module-native-protocol-unix -L 'module-null-sink sink_name=speakers rate=48000 channels=2' -L module-always-sink
 ```
 
+Read on the public pages with 0.1.7, from an Ubuntu server without card, screen or
+sound, and without a proxy: a Linux and a Mac profile are held nothing against as
+browsers, an iPhone profile reads "Trustworthy" on iphey.com, and a Windows profile
+reads "an inconsistent browser fingerprint" there (70, where the same profile on a
+Windows machine reads 100, with or without a graphics card). So iphey.com tells a
+Windows profile on a Linux machine; which of the readings below it goes by is not
+known. Every profile is also marked for its place there, as a server's address is a
+data centre's and its clock is not the address's: that is the machine's and a proxy's
+to answer, not the browser's.
+
 What still tells a server, with all of that: there is no graphics card (see
 [the limitations](limitations.md): WebGL is drawn in software with a shorter list of
 extensions, there is no WebGPU adapter, drawing is slow), HEVC and AAC recording,
