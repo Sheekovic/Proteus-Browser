@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { genericFontsFor, prepareBrowserPreferences, withGenericFonts, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
+import { genericFontsFor, prepareBrowserPreferences, withGenericFonts, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
 
 test('a Windows or Mac profile on another system is given its system\'s generic fonts', () => {
   assert.equal(genericFontsFor({ os: 'windows' }, 'linux'), WINDOWS_GENERIC_FONTS);
@@ -13,6 +13,10 @@ test('a Windows or Mac profile on another system is given its system\'s generic 
   assert.equal(genericFontsFor({ os: 'macos' }, 'win32'), MAC_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'macos' }, 'darwin'), undefined, 'on a Mac the browser has a Mac\'s own');
   assert.equal(genericFontsFor({ os: 'linux' }, 'linux'), undefined);
+  assert.equal(genericFontsFor({ os: 'linux' }, 'win32'), LINUX_GENERIC_FONTS);
+  assert.equal(genericFontsFor({ os: 'linux' }, 'darwin'), LINUX_GENERIC_FONTS);
+  assert.equal(LINUX_GENERIC_FONTS.serif, undefined);
+  assert.deepEqual(genericFontsFor({ os: 'linux', fonts: ['DejaVu Sans Mono', 'Ubuntu'] }, 'win32'), { fixed: 'DejaVu Sans Mono' });
   assert.equal(genericFontsFor({ os: 'android' }, 'linux'), undefined);
   assert.equal(WINDOWS_GENERIC_FONTS.fixed, 'Consolas');
 });
@@ -63,7 +67,7 @@ test('before a start the file is made, or changed, or left', async () => {
     try {
       await prepareBrowserPreferences(other, { os: 'windows' }, 'win32');
       await prepareBrowserPreferences(other, { os: 'macos' }, 'darwin');
-      await prepareBrowserPreferences(other, { os: 'linux' }, 'win32');
+      await prepareBrowserPreferences(other, { os: 'linux' }, 'linux');
       await assert.rejects(readFile(join(other, 'Default', 'Preferences'), 'utf8'), 'nothing is written where nothing is to change');
       await mkdir(join(other, 'Default'), { recursive: true });
     } finally {

@@ -84,6 +84,9 @@ export const SHIPPED_FONTS: readonly string[] = [
 const SAME_MEASURES: Record<string, string> = {
   arial: 'Arimo', helvetica: 'Arimo', 'times new roman': 'Tinos', times: 'Tinos',
   'courier new': 'Cousine', courier: 'Cousine', calibri: 'Carlito', cambria: 'Caladea', georgia: 'Gelasio',
+  // Linux's own fonts of those measures: Liberation is the same drawing as these three.
+  'liberation sans': 'Arimo', 'liberation serif': 'Tinos', 'liberation mono': 'Cousine',
+  'nimbus sans': 'Arimo', 'nimbus roman': 'Tinos', 'nimbus mono ps': 'Cousine',
 };
 
 /**

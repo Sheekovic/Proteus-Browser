@@ -111,7 +111,12 @@ manager does these by itself:
   `monospace` is Menlo, `serif` Times, `sans-serif` Helvetica, `fantasy` Papyrus
   (before, `monospace` and Menlo read 221.6 and 220.8 on the server, `fantasy` and
   Papyrus 245.8 and 261.0). A family is written only when the profile claims its
-  font, so `cursive` (Apple Chancery on a Mac) stays as it was.
+  font, so `cursive` (Apple Chancery on a Mac) stays as it was. A Linux profile on
+  Windows or a Mac read `monospace` as Consolas or Menlo and `cursive` as Comic
+  Sans MS; it now has what Ubuntu's font configuration answers with (DejaVu Sans
+  Mono, and Z003 and DejaVu Sans for `cursive` and `fantasy`), and its Liberation
+  and Nimbus fonts are drawn with the shipped fonts of the same measures, so
+  Liberation Sans is as wide as `sans-serif`, as it is on Linux.
 
 One thing was for the machine's owner, and is only with 0.1.5 or older. A server has
 no sound card, and Chrome then gives a page 44,100 samples a second

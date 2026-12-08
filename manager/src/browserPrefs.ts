@@ -42,13 +42,28 @@ export const MAC_GENERIC_FONTS: Readonly<Record<string, string>> = {
   math: 'STIX Two Math',
 };
 
+/**
+ * What a Linux machine's font configuration answers Chrome's choices with, where it
+ * differs in measure from what Windows and a Mac draw them with. Chrome on Linux asks
+ * for "Monospace", "Comic Sans MS", "Impact" and "Latin Modern Math"
+ * (locale_settings_linux.grd), and Ubuntu 24.04 with the fonts a Linux profile claims
+ * answers with these (read with fc-match). `serif` and `sans-serif` are not here: Linux
+ * draws them with fonts made to the measures of Times New Roman and Arial, which is
+ * what the other systems' own have.
+ */
+export const LINUX_GENERIC_FONTS: Readonly<Record<string, string>> = {
+  fixed: 'DejaVu Sans Mono',
+  cursive: 'Z003',
+  fantasy: 'DejaVu Sans',
+  math: 'DejaVu Sans',
+};
+
 type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts'>>;
 
 /**
  * The generic-family fonts to write for `profile` on a machine of `hostPlatform`, or
  * undefined when the browser's own are right: on the claimed system they already are
- * that system's. A Linux profile is left alone, since Linux Chrome asks the machine's
- * font configuration and no two machines answer alike.
+ * that system's.
  *
  * A family is written only when the profile claims its font: a font the profile does
  * not claim is hidden from pages, and a generic family naming it would be drawn with
@@ -57,6 +72,7 @@ type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts'>>;
 export function genericFontsFor(profile: Claims, hostPlatform: NodeJS.Platform = process.platform): Readonly<Record<string, string>> | undefined {
   const all = profile.os === 'windows' && hostPlatform !== 'win32' ? WINDOWS_GENERIC_FONTS
     : profile.os === 'macos' && hostPlatform !== 'darwin' ? MAC_GENERIC_FONTS
+    : profile.os === 'linux' && hostPlatform !== 'linux' ? LINUX_GENERIC_FONTS
     : undefined;
   if (all === undefined || profile.fonts === undefined || profile.fonts.length === 0) return all;
   const claimed = new Set(profile.fonts.map((font) => font.toLowerCase()));
