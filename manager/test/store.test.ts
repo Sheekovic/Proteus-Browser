@@ -176,7 +176,9 @@ test('every claimed font gets substitutes of its own kind', () => {
     assert.ok(subs[font].every((s) => kindOf(s) === kindOf(font)), `${font} substitutes share its kind`);
     assert.equal(new Set(subs[font]).size, subs[font].length, 'no duplicates');
   }
-  assert.ok(subs.Menlo.includes('Consolas'), 'stand-ins are fonts of the machine running the kernel');
+  assert.ok(subs.Menlo.includes('Courier New'), 'stand-ins are fonts of the machine running the kernel');
+  assert.ok(!Object.values(subs).flat().some((s) => ['Arial', 'Times New Roman', 'Consolas'].includes(s)),
+    'and never the fonts Windows draws the generic families with');
   assert.ok(buildFontSubstitutes(fonts, 'linux').Menlo.every((s) => /DejaVu|Liberation|Nimbus|Noto|Ubuntu/.test(s)),
     'whichever system that is');
   assert.deepEqual(buildFontSubstitutes(fonts, 'windows'), subs, 'the choice is stable between launches');

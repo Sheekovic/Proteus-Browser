@@ -8,12 +8,15 @@
 type FontKind = 'sans' | 'serif' | 'mono';
 type HostSystem = 'windows' | 'macos' | 'linux';
 
-// Fonts of each kind that ship with each desktop system.
+// Fonts of each kind that ship with each desktop system. Windows' list is without
+// Arial, Times New Roman and Consolas, which are what Chrome draws `sans-serif`,
+// `serif` and `monospace` with there: a claimed font drawn with one of them is not
+// found by a page that measures against the generic family (see SHIPPED_POOL).
 const POOLS: Record<HostSystem, Record<FontKind, readonly string[]>> = {
   windows: {
-    sans: ['Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Calibri'],
-    serif: ['Times New Roman', 'Georgia', 'Cambria', 'Palatino Linotype'],
-    mono: ['Consolas', 'Courier New', 'Lucida Console'],
+    sans: ['Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Calibri'],
+    serif: ['Georgia', 'Cambria', 'Palatino Linotype', 'Constantia'],
+    mono: ['Courier New', 'Lucida Console', 'MS Gothic'],
   },
   macos: {
     sans: ['Helvetica', 'Helvetica Neue', 'Geneva', 'Lucida Grande', 'Arial', 'Verdana'],
