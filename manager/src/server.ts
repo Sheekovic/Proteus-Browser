@@ -79,7 +79,7 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** What the API offers, for GET /api. */
 const ROUTES = [
-  'GET /api/health', 'GET /api/update', 'GET /api/update/status', 'POST /api/update/download', 'POST /api/update/apply', 'GET /api/settings', 'PUT /api/settings', 'POST /api/proxy/check', 'GET /api/presets',
+  'GET /api/health', 'POST /api/open', 'GET /api/update', 'GET /api/update/status', 'POST /api/update/download', 'POST /api/update/apply', 'GET /api/settings', 'PUT /api/settings', 'POST /api/proxy/check', 'GET /api/presets',
   'GET /api/profiles', 'POST /api/profiles', 'GET /api/profiles/:id', 'PATCH /api/profiles/:id', 'DELETE /api/profiles/:id',
   'GET /api/profiles/:id/status', 'POST /api/profiles/:id/start', 'POST /api/profiles/:id/stop', 'GET /api/profiles/:id/transport', 'POST /api/profiles/:id/regenerate', 'POST /api/profiles/:id/duplicate', 'POST /api/profiles/bulk',
   'GET /api/profiles/:id/tabs', 'POST /api/profiles/:id/tabs', 'DELETE /api/profiles/:id/tabs/:tab',
@@ -146,9 +146,25 @@ export interface ServerOptions {
   updater?: Updater;
   /** Ends the manager, for an update to take its place. Without it nothing is put in. */
   quit?: () => void;
+  /**
+   * Opens an address in the user's own browser. The manager's window is drawn by the
+   * kernel, and a link it opened itself became a browser window of the kernel's, with
+   * tabs and an address bar and no profile: a page from the web goes to the user's
+   * browser instead. Without it the route answers 409.
+   */
+  openExternal?: (url: string) => void;
 }
 
-export function createApiServer({ store, launcher, uiDir, updater: given, quit }: ServerOptions): Server {
+/** An address the manager's window may hand to the user's browser: a web page, nothing else. */
+export function externalAddress(raw: unknown): string {
+  if (typeof raw !== 'string') throw new HttpError(400, 'url must be a string');
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new HttpError(400, `"${raw}" is not an address`); }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new HttpError(400, 'only web pages (http and https) are opened');
+  return url.href;
+}
+
+export function createApiServer({ store, launcher, uiDir, updater: given, quit, openExternal }: ServerOptions): Server {
   const updater = given ?? new Updater({ managerDir: join(uiDir, '..'), dataDir: store.dataDir });
   /**
    * The API has no login, so it must only ever answer the local user. Binding to
@@ -225,7 +241,14 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
       return sendJson(response, 200, reply);
     }
     if (method === 'GET' && path === '/api/health') {
-      return sendJson(response, 200, { ok: true, name: 'proteus-manager' });
+      return sendJson(response, 200, { ok: true, name: 'proteus-manager', version: updater.current });
+    }
+    if (method === 'POST' && path === '/api/open') {
+      const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+      const url = externalAddress(body?.url);
+      if (openExternal === undefined) throw new HttpError(409, 'This manager cannot open a browser from here.');
+      openExternal(url);
+      return sendJson(response, 200, { opened: url });
     }
     // This one contacts GitHub; the status below does not.
     if (method === 'GET' && path === '/api/update') return sendJson(response, 200, await updater.check());
@@ -239,16 +262,24 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit }
       }
     }
     if (method === 'POST' && path === '/api/update/apply') {
-      await readJsonBody(request);
-      // Putting the new version in ends every browser of this one: that is the user's work.
+      const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+      // Putting the new version in ends every browser of this one: that is the user's
+      // work, so it is done only when asked for ({"force": true}, the window's button):
+      // the running profiles are then stopped as Stop stops them, their data kept.
       const running = launcher.runningCount();
-      if (running > 0) throw new HttpError(409, `${running} profile(s) are running. Stop them, then update.`);
+      if (running > 0 && body?.force !== true) {
+        throw new HttpError(409, `${running} profile(s) are running. Stop them, or update with {"force": true} to stop them first.`);
+      }
       if (quit === undefined) throw new HttpError(409, 'This manager cannot be restarted from here.');
       let message: string;
       try {
         message = await updater.apply();
       } catch (error) {
         throw new HttpError(409, (error as Error).message);
+      }
+      if (running > 0) {
+        await launcher.stopAll();
+        message += ` ${running} running profile(s) were closed first.`;
       }
       sendJson(response, 200, { message });
       // After the answer is on its way.

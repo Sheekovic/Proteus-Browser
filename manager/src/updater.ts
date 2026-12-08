@@ -300,7 +300,16 @@ function Running {
   $mine = @((Join-Path $To 'kernel\chrome.exe'), (Join-Path $To 'node\node.exe'))
   [bool](Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($mine -contains $_.Path) })
 }
-for ($i = 0; $i -lt 60 -and (Running); $i++) { Start-Sleep -Milliseconds 500 }
+for ($i = 0; $i -lt 20 -and (Running); $i++) { Start-Sleep -Milliseconds 500 }
+# What is left once the manager has gone (it stopped the profiles) is a window of it
+# opened apart from it - a second start's - which holds the kernel's files: it is closed.
+if (Running) {
+  $mine = @((Join-Path $To 'kernel\chrome.exe'), (Join-Path $To 'node\node.exe'))
+  Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($mine -contains $_.Path) } |
+    Stop-Process -Force -ErrorAction SilentlyContinue
+  Note 'closed what of this Proteus was still open'
+  for ($i = 0; $i -lt 20 -and (Running); $i++) { Start-Sleep -Milliseconds 500 }
+}
 $ok = $true
 if (Running) {
   Note 'this Proteus still runs: nothing was changed'

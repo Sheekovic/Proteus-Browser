@@ -2,7 +2,7 @@
 //   --open           also shows the manager in a window of its own
 //   --open-browser   also opens the manager in the user's usual browser
 
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +57,9 @@ const updater = new Updater({
     ...(process.env.PROTEUS_RELEASE_KEY ? { releaseKeys: [process.env.PROTEUS_RELEASE_KEY] } : {}),
   } : {}),
 });
-const server = createApiServer({ store, launcher, uiDir: join(managerDir, 'ui'), updater, quit: () => void shutdown(true) });
+const server = createApiServer({
+  store, launcher, uiDir: join(managerDir, 'ui'), updater, quit: () => void shutdown(true), openExternal: (url) => openInBrowser(url),
+});
 
 // With no kernel chosen yet, or one that is no longer there (the folder was moved),
 // use the one shipped next to the manager.
@@ -149,6 +151,7 @@ async function openWindow(url: string): Promise<void> {
   if (kernelPath === '' || !existsSync(kernelPath)) return openInBrowser(url);
   await allowSandboxToReadKernel(kernelPath);
   const child = spawn(kernelPath, appWindowArguments(url, store.dataDir), { stdio: 'ignore' });
+  managerWindow = child;
   child.once('error', () => openInBrowser(url));
   // Closing the window ends Proteus, unless profiles are still running: those are
   // the user's work, and stay until this program itself is stopped.
@@ -160,6 +163,8 @@ async function openWindow(url: string): Promise<void> {
   });
 }
 
+/** The window this manager opened (openWindow), while it is open. */
+let managerWindow: ChildProcess | null = null;
 let shuttingDown = false;
 async function shutdown(now = false): Promise<void> {
   if (shuttingDown) return;
@@ -167,8 +172,13 @@ async function shutdown(now = false): Promise<void> {
   console.log('Stopping running profiles ...');
   await launcher.stopAll();
   server.close(() => process.exit(0));
-  // For an update the window is still open and holds its connections: they are cut.
-  if (now) server.closeAllConnections();
+  if (now) {
+    // For an update the window is still open and holds its connections: they are cut.
+    server.closeAllConnections();
+    // And the window itself is closed: it is the kernel of this Proteus, which the
+    // update waits to see gone before it replaces it (a new window opens after).
+    if (managerWindow !== null && managerWindow.exitCode === null) managerWindow.kill();
+  }
 }
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());

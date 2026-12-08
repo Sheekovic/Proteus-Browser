@@ -68,10 +68,54 @@ function raw(method: string, path: string, headers: Record<string, string>, body
 }
 
 test('health and the web UI are served', async () => {
-  assert.deepEqual((await api('GET', '/api/health')).body, { ok: true, name: 'proteus-manager' });
+  const health = (await api('GET', '/api/health')).body;
+  assert.equal(health.ok, true);
+  assert.equal(health.name, 'proteus-manager');
+  // The version of this Proteus, which the window shows: none outside a release folder.
+  assert.ok('version' in health);
   const page = await fetch(base + '/');
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Proteus/);
+});
+
+test('a link is handed to the user\'s browser only when it is a web page', async () => {
+  // This server was made without a way to open one.
+  assert.equal((await api('POST', '/api/open', { url: 'https://github.com/' })).status, 409);
+  assert.equal((await api('POST', '/api/open', { url: 'file:///C:/Windows/System32/calc.exe' })).status, 400);
+  assert.equal((await api('POST', '/api/open', { url: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await api('POST', '/api/open', { url: 42 })).status, 400);
+
+  const opened: string[] = [];
+  const other = createApiServer({ store, launcher, uiDir: join(here, '..', 'ui'), openExternal: (url) => opened.push(url) });
+  await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+  try {
+    const answer = await fetch(`http://127.0.0.1:${(other.address() as AddressInfo).port}/api/open`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://github.com/Sheekovic' }),
+    });
+    assert.equal(answer.status, 200);
+    assert.deepEqual(opened, ['https://github.com/Sheekovic']);
+  } finally {
+    await new Promise((resolve) => other.close(resolve));
+  }
+});
+
+test('an update is not put in over running profiles unless asked to close them', async () => {
+  const profile = (await api('POST', '/api/profiles', { name: 'Open while updating', os: 'windows' })).body;
+  assert.equal((await api('POST', `/api/profiles/${profile.id}/start`)).status, 200);
+  try {
+    const refused = await api('POST', '/api/update/apply', {});
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /1 profile\(s\) are running.*force/);
+    // Asked to close them, this server still has no way to restart, and says so first:
+    // nothing is closed for an update that cannot happen.
+    const forced = await api('POST', '/api/update/apply', { force: true });
+    assert.equal(forced.status, 409);
+    assert.match(forced.body.error, /cannot be restarted/);
+    assert.equal((await api('GET', `/api/profiles/${profile.id}/status`)).body.state, 'running');
+  } finally {
+    await api('POST', `/api/profiles/${profile.id}/stop`);
+    await api('DELETE', `/api/profiles/${profile.id}`);
+  }
 });
 
 test('a profile can be created, started, inspected, stopped and deleted', async () => {

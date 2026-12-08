@@ -214,6 +214,8 @@
     <button data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span class="label">Settings</span></button>
   </nav>
   <div class="foot">
+    Proteus
+    <b id="proteus-version">…</b>
     Kernel
     <b id="kernel-state">…</b>
   </div>
@@ -453,6 +455,18 @@ async function api(method, path, body) {
   if (!response.ok) throw new Error(data && data.error ? data.error : `Request failed (${response.status})`);
   return data;
 }
+
+// A link to the web (GitHub's release page, say) opens in the user's own browser. This
+// window is drawn by the kernel, and a link it opened itself became a window of the
+// kernel's with tabs and an address bar - a browser without a profile.
+document.addEventListener('click', (event) => {
+  const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+  if (!link || event.defaultPrevented) return;
+  const url = new URL(link.href, location.href);
+  if (url.origin === location.origin || !/^https?:$/.test(url.protocol)) return;
+  event.preventDefault();
+  api('POST', '/api/open', { url: url.href }).catch((error) => toast(error.message, true));
+});
 
 /** A button that runs `action`, stays disabled meanwhile and reports a failure. */
 function button(label, action, className = 'button small') {
@@ -767,7 +781,9 @@ async function showUpdate() {
         ? `${status.message} ${megabytes(status.received)} of ${megabytes(status.total)} MB`
         : status.message;
   } else if (status.state === 'ready') {
-    words.textContent = `${status.message} Proteus closes and opens again; profiles and settings stay.`;
+    const open = profiles.filter((p) => p.status.state === 'running').length;
+    words.textContent = `${status.message} Proteus closes and opens again; profiles and settings stay.` +
+        (open ? ` The ${open} open profile${open === 1 ? '' : 's'} will be closed first.` : '');
     go.textContent = 'Restart and update';
     if (applyWhenReady) { applyWhenReady = false; await applyUpdate(); return; }
   } else if (status.state === 'failed') {
@@ -782,7 +798,8 @@ async function showUpdate() {
 }
 async function applyUpdate() {
   try {
-    const answer = await api('POST', '/api/update/apply', {});
+    // Open profiles are closed by the manager first (their data stays): the button says so.
+    const answer = await api('POST', '/api/update/apply', { force: true });
     $('update-words').textContent = answer.message;
     $('update-go').hidden = true;
   } catch (error) {
@@ -910,7 +927,9 @@ async function loadFingerprints() {
   }));
   select.value = [...select.options].some((o) => o.value === chosen) ? chosen : '';
 }
-$('collect-here').addEventListener('click', () => window.open('/collect', '_blank'));
+// A window of its own without tabs or an address bar, as this one is: a tab would have
+// turned the manager's window into a browser.
+$('collect-here').addEventListener('click', () => window.open('/collect', 'proteus-collect', 'popup,width=980,height=820'));
 $('import-button').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', async (event) => {
   let added = 0;
@@ -972,6 +991,8 @@ $('details-close').addEventListener('click', () => $('details').close());
 
 show(['profiles', 'devices', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'profiles');
 Promise.all([loadProfiles(), loadSettings(), loadFingerprints()]).catch((error) => toast(error.message, true));
+api('GET', '/api/health').then((health) => { $('proteus-version').textContent = health.version || 'not a release (from source)'; })
+    .catch(() => { $('proteus-version').textContent = '?'; });
 setInterval(() => loadProfiles().catch(() => {}), 4000);
 // The manager's look at the releases takes a moment after a start.
 showUpdate();
