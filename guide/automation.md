@@ -136,6 +136,10 @@ to answer, not the browser's. pixelscan.net goes by the address too: from the se
 it reads "Proxy detected" and "Your Browser Fingerprint is inconsistent", and so does
 the same profile run on a Windows desktop and sent through the server's address,
 which without it reads "consistent" and "No proxy detected".
+An Android profile read 95% on browserscan.net in two runs of seven from the server
+("operating system does not match"), and 100% in the others: that page takes 5% from
+an Android browser whose voices it has counted before it reports, a race inside the
+page that a slow machine loses more often (on a Windows desktop: none in twelve).
 
 What still tells a server, with all of that: there is no graphics card (see
 [the limitations](limitations.md): WebGL is drawn in software with a shorter list of
