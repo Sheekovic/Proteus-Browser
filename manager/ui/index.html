@@ -387,6 +387,18 @@
         <label>Address shown in WebRTC<input name="webrtcPublicIp" placeholder="203.0.113.7"></label>
       </div>
     </fieldset>
+    <fieldset id="chrome-fields" hidden>
+      <legend>From my Chrome</legend>
+      <label>Bring from my own Google Chrome
+        <select name="chromeProfile"><option value="">Nothing</option></select>
+        <small>Close Chrome first: it holds these files while it runs. Your Chrome itself is only read. Cookies are taken in when the profile next starts. They are the cookies of your own browser: sites that know you there will know this profile is you.</small>
+      </label>
+      <div class="fields">
+        <label class="check"><input name="chromeCookies" type="checkbox" checked>Cookies (logins)</label>
+        <label class="check"><input name="chromeHistory" type="checkbox" checked>History</label>
+        <label class="check"><input name="chromeBookmarks" type="checkbox" checked>Bookmarks</label>
+      </div>
+    </fieldset>
     <fieldset>
       <legend>Start</legend>
       <label>Start page<input name="startUrl" placeholder="https://example.com"></label>
@@ -692,6 +704,7 @@ function drawer(open, profile = null) {
       }
     }
     showCount();
+    loadChromeProfiles();
   }
   $('drawer').classList.toggle('open', open);
   $('scrim').classList.toggle('open', open);
@@ -840,6 +853,34 @@ for (const [value, label] of [['', 'This computer’s'], ['windows', 'Windows'],
   $('systems').append(wrap);
 }
 
+// The profiles of the user's own Chrome, for the drawer's "From my Chrome" choice.
+async function loadChromeProfiles() {
+  const select = $('create').chromeProfile;
+  try {
+    const chrome = await api('GET', '/api/chrome/profiles');
+    $('chrome-fields').hidden = !chrome.found || chrome.profiles.length === 0;
+    select.replaceChildren(new Option('Nothing', ''), ...chrome.profiles.map((p) => new Option(p.name === p.dir ? p.dir : `${p.name} (${p.dir})`, p.dir)));
+  } catch {
+    $('chrome-fields').hidden = true;
+  }
+}
+/** Brings what the drawer chose from the user's Chrome into the given profiles, one after another. */
+async function bringFromChrome(f, ids) {
+  if (!f.chromeProfile.value || ids.length === 0) return;
+  const choice = { chromeProfile: f.chromeProfile.value, cookies: f.chromeCookies.checked, history: f.chromeHistory.checked, bookmarks: f.chromeBookmarks.checked };
+  if (!choice.cookies && !choice.history && !choice.bookmarks) return;
+  toast('Bringing what you chose from Chrome…');
+  // The profile is made either way: a failure here (Chrome left open) is reported, and
+  // the choice can be made again from Edit.
+  try {
+    for (const id of ids) {
+      const got = await api('POST', `/api/profiles/${id}/from-chrome`, choice);
+      toast([got.cookies ? `${got.cookies} cookies` : '', got.history ? 'history' : '', got.bookmarks ? 'bookmarks' : ''].filter(Boolean).join(', ').replace(/^$/, 'Nothing') + ' brought from Chrome.');
+    }
+  } catch (error) {
+    toast(`Nothing was brought from Chrome: ${error.message}`, true);
+  }
+}
 $('create').addEventListener('submit', async (event) => {
   event.preventDefault();
   const f = event.target;
@@ -859,6 +900,7 @@ $('create').addEventListener('submit', async (event) => {
     if (editing) {
       await api('PATCH', `/api/profiles/${editing.id}`, { ...fields, name: f.name.value.trim(), proxy: formProxy(f) });
       toast(`Saved “${f.name.value.trim()}”.`);
+      await bringFromChrome(f, [editing.id]);
     } else if (count === 1) {
       const input = { ...fields, name: f.name.value.trim(), proxy: formProxy(f) };
       // A ready-made setup or a device that was read brings its own system; the system
@@ -867,6 +909,7 @@ $('create').addEventListener('submit', async (event) => {
       else if (f.os.value) input.os = f.os.value;
       const profile = await api('POST', '/api/profiles', input);
       toast(`Created “${profile.name}”.`);
+      await bringFromChrome(f, [profile.id]);
     } else {
       const request = { count, name: f.name.value.trim(), common: { ...fields } };
       if (f.fingerprintId.value) Object.assign(request, deviceChoice(f));
@@ -877,6 +920,7 @@ $('create').addEventListener('submit', async (event) => {
       }
       const made = await api('POST', '/api/profiles/bulk', request);
       toast(`Created ${made.length} profiles.`);
+      await bringFromChrome(f, made.map((p) => p.id));
     }
     drawer(false);
     await loadProfiles();

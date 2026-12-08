@@ -118,6 +118,22 @@ test('an update is not put in over running profiles unless asked to close them',
   }
 });
 
+test('bringing from Chrome waits for a stopped profile and takes only a Chrome profile\'s name', async () => {
+  const profile = (await api('POST', '/api/profiles', { name: 'From Chrome', os: 'windows' })).body;
+  try {
+    const odd = await api('POST', `/api/profiles/${profile.id}/from-chrome`, { chromeProfile: '../../Windows', cookies: false });
+    assert.equal(odd.status, 409);
+    assert.match(odd.body.error, /not a Chrome profile/);
+    assert.equal((await api('POST', `/api/profiles/${profile.id}/start`)).status, 200);
+    const running = await api('POST', `/api/profiles/${profile.id}/from-chrome`, { chromeProfile: 'Default' });
+    assert.equal(running.status, 409);
+    assert.match(running.body.error, /Stop the profile first/);
+  } finally {
+    await api('POST', `/api/profiles/${profile.id}/stop`);
+    await api('DELETE', `/api/profiles/${profile.id}`);
+  }
+});
+
 test('a profile can be created, started, inspected, stopped and deleted', async () => {
   const created = await api('POST', '/api/profiles', {
     name: 'Automation', os: 'windows', languages: ['en-GB', 'en'], timezone: 'Europe/London',

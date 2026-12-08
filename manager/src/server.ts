@@ -38,6 +38,8 @@
 //   POST   /api/profiles/:id/tabs/:tab/scroll    {y}: the wheel turned by that many pixels, down when positive
 //   GET    /api/profiles/:id/tabs/:tab/screenshot      a PNG; ?full=1 for the whole page
 //   GET    /api/profiles/:id/cookies                   PUT /api/profiles/:id/cookies  [cookie, ...]
+//   GET    /api/chrome/profiles                        the profiles of the user's own Google Chrome
+//   POST   /api/profiles/:id/from-chrome               {chromeProfile, cookies, history, bookmarks}: brought from it (realChrome.ts)
 //
 // Its DevTools protocol, for Puppeteer and Playwright, at an address that stays (cdpPassthrough.ts):
 //   WS     /api/profiles/:id/cdp                       the browser's endpoint; ?start=1 starts a stopped profile
@@ -47,7 +49,7 @@
 //   GET    /api                          this list, as JSON
 //   POST   /mcp                          the same abilities as Model Context Protocol tools (mcp.ts)
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -57,12 +59,13 @@ import { type BulkRequest, createProfiles } from './bulk.ts';
 import * as cdp from './cdpPassthrough.ts';
 import { describeCollected } from './collected.ts';
 import { generateIdentity } from './fingerprint.ts';
-import { entryStateOf, LaunchError, type Launcher, stateOf } from './launcher.ts';
+import { entryStateOf, LaunchError, type Launcher, PENDING_COOKIES, stateOf } from './launcher.ts';
 import { listPresets } from './presets.ts';
 import { handleMcp } from './mcp.ts';
 import { type Profile, validateProxy, ValidationError } from './profile.ts';
 import { toProfileInput } from './profileInput.ts';
 import { checkProxy } from './proxyExit.ts';
+import { chromeUserDataDir, copyFromChrome, listChromeProfiles, RealChromeError } from './realChrome.ts';
 import { NotFoundError, type Store, type StoredFingerprint } from './store.ts';
 import { Updater } from './updater.ts';
 
@@ -86,7 +89,7 @@ const ROUTES = [
   'POST /api/profiles/:id/tabs/:tab/navigate', 'POST /api/profiles/:id/tabs/:tab/evaluate',
   'GET /api/profiles/:id/tabs/:tab/text', 'GET /api/profiles/:id/tabs/:tab/screenshot',
   'POST /api/profiles/:id/tabs/:tab/click', 'POST /api/profiles/:id/tabs/:tab/type', 'POST /api/profiles/:id/tabs/:tab/scroll',
-  'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies',
+  'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies', 'GET /api/chrome/profiles', 'POST /api/profiles/:id/from-chrome',
   'WS /api/profiles/:id/cdp', 'GET /api/profiles/:id/cdp/json/version', 'GET /api/profiles/:id/cdp/json/list',
   'GET /api/fingerprints', 'POST /api/fingerprints', 'GET /api/fingerprints/:id', 'DELETE /api/fingerprints/:id',
   'POST /mcp',
@@ -286,6 +289,25 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
       setTimeout(quit, 300);
       return;
     }
+    if (method === 'GET' && path === '/api/chrome/profiles') {
+      // The profiles of the user's own Google Chrome, to bring cookies, history and bookmarks from.
+      return sendJson(response, 200, { found: chromeUserDataDir() !== undefined, profiles: await listChromeProfiles() });
+    }
+    const fromChrome = /^\/api\/profiles\/([^/]+)\/from-chrome$/.exec(path);
+    if (fromChrome && method === 'POST') {
+      const id = fromChrome[1];
+      await store.getProfile(id);
+      // History and bookmarks are written into the profile's browser folder, which its
+      // running browser holds.
+      if (launcher.isRunning(id)) throw new HttpError(409, 'Stop the profile first, then bring what you chose from Chrome.');
+      const body = ((await readJsonBody(request)) ?? {}) as Record<string, unknown>;
+      const choice = { cookies: body.cookies !== false, history: body.history !== false, bookmarks: body.bookmarks !== false };
+      const result = await copyFromChrome(typeof body.chromeProfile === 'string' ? body.chromeProfile : 'Default',
+          join(store.profileDir(id), 'browser'), choice);
+      // The cookies wait for the profile's next start, when its browser takes them in.
+      if (result.cookies.length > 0) await writeFile(join(store.profileDir(id), PENDING_COOKIES), JSON.stringify(result.cookies));
+      return sendJson(response, 200, { cookies: result.cookies.length, history: result.history, bookmarks: result.bookmarks });
+    }
     if (path === '/api/profiles/bulk' && method === 'POST') {
       const made = await createProfiles(store, (await readJsonBody(request)) as BulkRequest);
       return sendJson(response, 201, await Promise.all(made.map(described)));
@@ -466,6 +488,7 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
     if (error instanceof NotFoundError) return 404;
     if (error instanceof LaunchError) return 502;
     if (error instanceof browser.BrowserError) return 422;
+    if (error instanceof RealChromeError) return 409;
     return 500;
   }
 

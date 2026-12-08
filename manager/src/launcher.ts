@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { evaluateApart } from './browserControl.ts';
+import { evaluateApart, setCookies } from './browserControl.ts';
 import { coveredLensVideo } from './coveredLens.ts';
 import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
 import { thisMachineWithoutCard } from './graphics.ts';
@@ -23,6 +23,9 @@ import { startRecorder, TransportError } from './transport.ts';
 import { reportTransport, type TransportReport } from './transportClaim.ts';
 import { allowSandboxToReadKernel } from './winSandbox.ts';
 import { widevineFor } from './widevine.ts';
+
+/** A profile's file of cookies brought from Chrome, taken in at its next start. */
+export const PENDING_COOKIES = 'pending-cookies.json';
 
 export class LaunchError extends Error {}
 
@@ -541,7 +544,29 @@ export class Launcher {
     // saved, they would stay when the proxy comes out somewhere else.
     const matchedLanguages = stored.languages.length === 0 && profile.languages.length > 0;
     if (entry.debuggerUrl && borrowedLists(stored).length > 0) void this.keepLists(stored.id, entry.debuggerUrl, matchedLanguages);
+    if (entry.debuggerUrl) await this.takePendingCookies(profileDir, entry.debuggerUrl);
     return this.status(profile.id);
+  }
+
+  /**
+   * Cookies brought from the user's Chrome while the profile was stopped
+   * (realChrome.ts) wait in a file of the profile: its browser takes them in at the
+   * start, and the file goes. Kept for the next start when that fails.
+   */
+  private async takePendingCookies(profileDir: string, debuggerUrl: string): Promise<void> {
+    const file = join(profileDir, PENDING_COOKIES);
+    let cookies: unknown;
+    try {
+      cookies = JSON.parse(await readFile(file, 'utf8'));
+    } catch {
+      return;
+    }
+    try {
+      await setCookies(debuggerUrl, cookies);
+      await rm(file, { force: true });
+    } catch (error) {
+      console.warn(`Cookies brought from Chrome were not taken in yet: ${(error as Error).message}`);
+    }
   }
 
   /**
