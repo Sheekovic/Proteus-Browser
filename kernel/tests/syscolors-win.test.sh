@@ -59,3 +59,11 @@ differ "control: on Windows system-ui is Segoe UI"            "$(field "$FPLAIN"
 # Patch 0065: an Android profile has Chrome on Android's sheets (linux.css among them).
 check  "an Android profile's select has a button's face, as on a phone" "$(field "$PHONE" select)" "239,239,239"
 check  "and its slider the phone's colour"                               "$(field "$PHONE" slider)" "157,150,142"
+
+# Patch 0067: a Mac profile has the colours Chrome on a Mac was read to give (light scheme).
+echo '{"seed": "1", "uaData": {"platform": "macOS"}}' > "$WORK/wcolmac.json"
+MAC=$(run syscolors.html --proteus-config="$WORK/wcolmac.json")
+show "Mac profile" "$MAC"
+check  "a Mac profile has a Mac's colours"            "$(decode "$(field "$MAC" light)")" '255,0,0|0,0,238|85,26,139|239,239,239|239,239,239|239,239,239|239,239,239|128,128,128|128,188,254,0.6|255,255,255|0,0,0'
+check  "and a Mac's highlighted and selected text"    "$(decode "$(field "$MAC" more)")" '0,0,0|179,215,255|0,0,0'
+check  "in the dark scheme it keeps the machine's"    "$(field "$MAC" dark)" "$(field "$PLAIN" dark)"

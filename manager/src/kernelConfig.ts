@@ -1,7 +1,7 @@
 // Translates a profile into what the Proteus kernel consumes: the JSON file read
 // through --proteus-config, and the command line for the browser process.
 
-import { addedFor, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
+import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 
@@ -425,6 +425,8 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   const switchedOn = phoneOnlyFeatures(profile.os);
   if ((paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
   if (switchedOn.length > 0) args.push(`--enable-blink-features=${switchedOn.join(',')}`);
+  const switchedOff = featuresSwitchedOff(profile.os);
+  if (switchedOff.length > 0) args.push(`--disable-blink-features=${switchedOff.join(',')}`);
   if (paths.noDisplay === true && !windowless) args.push('--headless=new');
   if ((paths.noDisplay === true || windowless) && profile.mobile === null) args.push(POINTER_OF_A_MOUSE);
   // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).

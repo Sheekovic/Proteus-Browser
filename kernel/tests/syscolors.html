@@ -5,11 +5,13 @@
 // on Windows and on Linux, as a page reads them, in the light and the dark scheme.
 const NAMES = ['ActiveText', 'LinkText', 'VisitedText', 'ButtonFace', 'ButtonHighlight', 'ButtonShadow',
   'ThreeDFace', 'GrayText', 'Highlight', 'Canvas', 'CanvasText'];
-function read(scheme) {
+// And three more a Mac gives colours of its own (patch 0067).
+const MORE = ['HighlightText', 'SelectedItem', 'SelectedItemText'];
+function read(scheme, names = NAMES) {
   const probe = document.createElement('div');
   probe.style.colorScheme = scheme;
   document.body.appendChild(probe);
-  const out = NAMES.map((name) => {
+  const out = names.map((name) => {
     probe.style.backgroundColor = '';
     probe.style.backgroundColor = name;
     return getComputedStyle(probe).backgroundColor.replace(/[rgba() ]/g, '');
@@ -30,6 +32,7 @@ holder.remove();
 document.body.innerText = 'RESULT ' + [
   'light=' + encodeURIComponent(light),
   'dark=' + encodeURIComponent(dark),
+  'more=' + encodeURIComponent(read('light', MORE)),
   'select=' + select,
   'slider=' + slider,
 ].join(' ');

@@ -33,3 +33,6 @@ check "and those of its scale"                                          "$(field
 # A window as large as the profile's work area, on a machine at half the profile's scale.
 TWO_BARS=$(field "$TWO" bars)
 check "at twice the machine's scale the bars are a window's too"        "$TWO_BARS" "13x93"
+# Patch 0068: a Mac's window has no frame and 87 points of tabs and toolbar, as Google
+# Chrome on a Mac was read to have, whatever the scale.
+check "a Mac profile without a window has a Mac window's bars"          "$(field "$MAC" bars)" "0x87"

@@ -296,7 +296,9 @@ const OS_IDENTITY: Record<DesktopOs, OsIdentity> = {
     uaPlatformToken: 'Macintosh; Intel Mac OS X 10_15_7',
     navigatorPlatform: 'MacIntel',
     chPlatform: 'macOS',
-    chPlatformVersions: ['14.6.1', '15.3.0', '15.5.0'],
+    // 26.6.2 as Google Chrome on a Mac Studio reported it in December 2026; Macs
+    // from before macOS 26 stay in the list, as many have not moved.
+    chPlatformVersions: ['14.6.1', '15.5.0', '26.6.2'],
     architecture: 'arm',
   },
 };

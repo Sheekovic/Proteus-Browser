@@ -83,7 +83,9 @@ async function readProteus() {
   try {
     for (let i = 0; i < 80; i++) { try { await api('GET', '/api/health'); break; } catch { await delay(150); } }
     await api('PUT', '/api/settings', { kernelPath: kernel, autoUpdateCheck: false, exitLookupUrl: '', extraArgs: (process.env.PROTEUS_ARGS ?? '').split(' ').filter(Boolean) });
-    const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
+    // PROTEUS_OS: a profile of another system, to set beside a reading of that system's
+    // Chrome given in CHROME_READING.
+    const os = process.env.PROTEUS_OS ?? (process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux');
     const profile = await api('POST', '/api/profiles', { name: 'compare', os, languages: ['en-US', 'en'] });
     await api('POST', `/api/profiles/${profile.id}/start`);
     const tab = await api('POST', `/api/profiles/${profile.id}/tabs`, { url });

@@ -399,10 +399,14 @@ test('a phone profile has no more of the web than its browser does', async () =>
   for (const list of [safari.globalThis, android.globalThis]) {
     for (const name of list) assert.match(name, /^[A-Za-z_$][A-Za-z0-9_$]{1,}\*?$/, name);
   }
-  for (const os of ['windows', 'macos', 'linux'] as const) {
-    assert.ok(!buildKernelArgs(await store.createProfile({ os }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
-        .some((a) => a.startsWith('--enable-blink-features=')), os);
+  for (const os of ['windows', 'linux'] as const) {
+    const args = buildKernelArgs(await store.createProfile({ os }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []);
+    assert.ok(!args.some((a) => a.startsWith('--enable-blink-features=') || a.startsWith('--disable-blink-features=')), os);
   }
+  // A Mac's Chrome reads barcodes and shows no picture in a notification.
+  const mac = buildKernelArgs(await store.createProfile({ os: 'macos' }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []);
+  assert.ok(mac.includes('--enable-blink-features=BarcodeDetector'));
+  assert.ok(mac.includes('--disable-blink-features=NotificationContentImage'));
   // On a Linux machine a phone's list ends with what a kernel built for Linux lacks.
   assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'linux' }, [])
       .some((a) => a.startsWith('--enable-blink-features=ContactsManager,') && a.endsWith(NOT_ON_LINUX.join(','))));

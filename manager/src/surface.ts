@@ -125,5 +125,22 @@ export function phoneOnlyFeatures(os: OsFamily): string[] {
   return os === 'android'
     ? ['ContactsManager', 'ContactsManagerExtraProperties', 'WebNFC', 'ContentIndex', 'DigitalGoods', 'BarcodeDetector',
        ...ANDROID_MEMBERS]
-    : [];
+    : os === 'macos' ? [...MAC_ONLY_FEATURES] : [];
+}
+
+/**
+ * Chrome on a Mac differs from Chrome on Windows and Linux in two names a page finds,
+ * as Google Chrome 158 on a Mac (macOS 26.6) was read to show and Blink's list of
+ * features says: it reads barcodes (`BarcodeDetector`, which the Mac's own vision
+ * framework does; on Windows and Linux Chrome has no such service), and its
+ * notifications have no `image`, which the Mac's notification centre cannot show
+ * (`NotificationContentImage` is only for tests there). The kernel is built for
+ * Windows and Linux, so a Mac profile is given the one and has the other taken away.
+ */
+export const MAC_ONLY_FEATURES = ['BarcodeDetector'] as const;
+export const NOT_ON_MAC = ['NotificationContentImage'] as const;
+
+/** Blink features a profile of `os` has switched off, which the kernel has on. */
+export function featuresSwitchedOff(os: OsFamily): string[] {
+  return os === 'macos' ? [...NOT_ON_MAC] : [];
 }
