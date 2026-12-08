@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { buildKernelArgs, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, mergeFeatureSwitches } from '../src/kernelConfig.ts';
+import { buildKernelArgs, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, mergeFeatureSwitches, NO_REDUCED_MOTION } from '../src/kernelConfig.ts';
 import { Store } from '../src/store.ts';
 
 let dir: string;
@@ -35,4 +35,11 @@ test('what is asked for by hand wins where the two lists disagree', () => {
   assert.deepEqual(merged, ['--enable-features=A,C:p/1', '--disable-features=B', '--x']);
   assert.deepEqual(mergeFeatureSwitches(['--a', '--b=1']), ['--a', '--b=1'], 'nothing to merge');
   assert.deepEqual(mergeFeatureSwitches(['--enable-blink-features=X', '--enable-blink-features=Y']), ['--enable-blink-features=X,Y']);
+});
+
+test('a profile does not ask pages to keep still, unless asked to by hand', async () => {
+  const profile = await store.createProfile({ os: 'windows' });
+  assert.ok(buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
+  const phone = await store.createProfile({ os: 'android' });
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
 });

@@ -308,6 +308,9 @@ export function withoutDisplay(platform: NodeJS.Platform = process.platform, env
 }
 
 /** Command-line arguments for launching the kernel with `profile`. */
+/** A page's (prefers-reduced-motion) is "no-preference", whatever the machine says. */
+export const NO_REDUCED_MOTION = '--force-prefers-no-reduced-motion';
+
 /** Switches that each name a list, and of which Chrome keeps only the last one given. */
 const LIST_SWITCHES = [
   ['--enable-features', '--disable-features'],
@@ -427,6 +430,12 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).
   if (profile.mobile === null) args.push(`--enable-features=${CHROME_ONLY_FEATURES.join(',')}`);
   args.push(...QUIET_START_ARGS);
+  // Whether the page is asked to keep still is the machine's setting, and a machine
+  // reached over a remote desktop has animations turned off: Google Chrome on such a
+  // Windows server answered (prefers-reduced-motion: reduce), which hardly any
+  // computer a profile claims does. A profile answers as most do. Asked for by hand
+  // (--force-prefers-reduced-motion among the extra arguments) the other wins.
+  args.push(NO_REDUCED_MOTION);
   // The handshake must be that of the browser the profile claims to be (transportClaim.ts).
   const disabled = [...QUIET_DISABLED_FEATURES, ...shapeSwitches(claimOf(profile))];
   // Safari's handshake is reproduced for TLS over TCP and HTTP/2. Over QUIC the
