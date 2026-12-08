@@ -176,6 +176,14 @@ of the machine (Windows Hello). (Up to 0.1.5 a keyboard's layout map also had 49
 where Windows has 48.) As root the kernel needs
 `--no-sandbox` among the extra launch arguments; an ordinary user does not.
 
+Chrome keeps only the last of a switch given twice. Up to 0.1.7 a `--disable-features`
+or `--enable-features` among the extra launch arguments (or the `-blink-` forms of
+them) therefore took away the manager's own list for that switch: a computer's profile
+then had `navigator.globalPrivacyControl`, which Chrome on a computer has not, and,
+with `--enable-features`, lost the Topics API, attribution reporting and fenced frames,
+which it has. After 0.1.7 the two lists are joined, and where they disagree on a
+feature the extra argument wins.
+
 ## What a profile's camera shows
 
 A page that is allowed the camera of a profile gets a covered lens: a dark picture

@@ -308,6 +308,64 @@ export function withoutDisplay(platform: NodeJS.Platform = process.platform, env
 }
 
 /** Command-line arguments for launching the kernel with `profile`. */
+/** Switches that each name a list, and of which Chrome keeps only the last one given. */
+const LIST_SWITCHES = [
+  ['--enable-features', '--disable-features'],
+  ['--enable-blink-features', '--disable-blink-features'],
+] as const;
+
+/**
+ * `args` with each list switch given once. Chrome keeps only the last of a switch
+ * given twice, so a `--disable-features` among the extra arguments took away the
+ * manager's whole list: a desktop profile then had `navigator.globalPrivacyControl`,
+ * which Chrome on a computer has not, and lost the Topics API, attribution reporting
+ * and fenced frames, which it has. Both lists are now joined into one, in the place
+ * of the first. A name one list adds and the other takes away is the later's: what
+ * is asked for by hand wins over the manager's choice.
+ */
+export function mergeFeatureSwitches(args: readonly string[]): string[] {
+  let result = [...args];
+  for (const [on, off] of LIST_SWITCHES) {
+    const lists = new Map<string, string[]>([[on, []], [off, []]]);
+    const seen = new Set<string>();
+    for (const arg of result) {
+      const at = arg.indexOf('=');
+      const name = at < 0 ? arg : arg.slice(0, at);
+      const list = lists.get(name);
+      if (list === undefined || at < 0) continue;
+      seen.add(name);
+      for (const feature of arg.slice(at + 1).split(',')) {
+        const plain = feature.trim();
+        if (plain === '') continue;
+        const other = lists.get(name === on ? off : on)!;
+        // A feature may carry parameters ("Name:key/value" or "Name<Trial"); it is the
+        // name that is the same one.
+        const key = (text: string) => text.split(/[:<]/)[0];
+        const at2 = other.findIndex((f) => key(f) === key(plain));
+        if (at2 >= 0) other.splice(at2, 1);
+        if (!list.some((f) => key(f) === key(plain))) list.push(plain);
+      }
+    }
+    if (seen.size === 0) continue;
+    const placed = new Set<string>();
+    const next: string[] = [];
+    for (const arg of result) {
+      const at = arg.indexOf('=');
+      const name = at < 0 ? arg : arg.slice(0, at);
+      if (!lists.has(name) || at < 0) {
+        next.push(arg);
+        continue;
+      }
+      if (placed.has(name)) continue;
+      placed.add(name);
+      const list = lists.get(name)!;
+      if (list.length > 0) next.push(`${name}=${list.join(',')}`);
+    }
+    result = next;
+  }
+  return result;
+}
+
 export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs: readonly string[]): string[] {
   // No screen: no window. Asked for by hand (among the extra arguments) it is the same.
   const windowless = extraArgs.some((arg) => /^--headless(=|$)/.test(arg));
@@ -388,6 +446,9 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     args.push(`--proxy-server=${scheme}://${profile.proxy.host}:${profile.proxy.port}`);
   }
   args.push(...extraArgs);
+  const merged = mergeFeatureSwitches(args);
+  args.length = 0;
+  args.push(...merged);
   // Without a start page the kernel would open its new-tab page, which loads
   // content from the browser vendor's servers.
   args.push(profile.startUrl !== '' ? profile.startUrl : 'about:blank');
