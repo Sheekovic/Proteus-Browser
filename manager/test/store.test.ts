@@ -392,7 +392,7 @@ test('a phone profile has no more of the web than its browser does', async () =>
     assert.ok(!android.globalThis.includes(name), name);
   }
   assert.deepEqual(android.MediaDevices, ['getDisplayMedia', 'setCaptureHandleConfig'], 'a phone cannot share its screen with a page');
-  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, [])
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
       .some((a) => a.startsWith('--enable-blink-features=ContactsManager,ContactsManagerExtraProperties,WebNFC,ContentIndex,DigitalGoods,BarcodeDetector,') &&
           a.includes('MediaCapture') && a.includes('GlobalPrivacyControl') && a.endsWith('WebTransportDraining')));
   // Every name is one the kernel's check of a member name lets through, and a pattern is a prefix.
@@ -400,9 +400,12 @@ test('a phone profile has no more of the web than its browser does', async () =>
     for (const name of list) assert.match(name, /^[A-Za-z_$][A-Za-z0-9_$]{1,}\*?$/, name);
   }
   for (const os of ['windows', 'macos', 'linux'] as const) {
-    assert.ok(!buildKernelArgs(await store.createProfile({ os }), { userDataDir: 'u', configFile: 'c' }, [])
+    assert.ok(!buildKernelArgs(await store.createProfile({ os }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
         .some((a) => a.startsWith('--enable-blink-features=')), os);
   }
+  // On a Linux machine a phone's list ends with what a kernel built for Linux lacks.
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'linux' }, [])
+      .some((a) => a.startsWith('--enable-blink-features=ContactsManager,') && a.endsWith(NOT_ON_LINUX.join(','))));
 });
 
 test('an Android profile is one real phone model, consistently', async () => {
