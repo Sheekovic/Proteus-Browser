@@ -6,7 +6,7 @@
 // makes from the font's own numbers.
 function width(tag, font, more = '') {
   const field = document.createElement(tag);
-  field.style.cssText = `padding:0;border:0;overflow:hidden;font:${font};${more}`;
+  field.style.cssText = `padding:0;border:0;overflow:hidden;${font ? 'font:' + font + ';' : ''}${more}`;
   document.body.appendChild(field);
   const wide = field.getBoundingClientRect().width;
   field.remove();
@@ -24,6 +24,13 @@ document.body.innerText = 'RESULT ' + [
   'area=' + width('textarea', '16px monospace'),
   'areaArial=' + width('textarea', '16px Arial'),
   'missing=' + width('input', '16px "Proteus Missing Font", Arial'),
+  'plain=' + width('input', ''),
+  'plainArea=' + width('textarea', ''),
+  'dejavu=' + width('input', '16px "DejaVu Sans"'),
+  'dejavuBold=' + width('input', '700 16px "DejaVu Sans"'),
+  'ubuntu=' + width('input', '16px Ubuntu'),
+  'nimbus=' + width('input', '16px "Nimbus Sans"'),
+  'courier=' + width('input', '16px "Courier New"'),
 ].join(' ');
 </script>
 </body>

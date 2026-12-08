@@ -238,12 +238,15 @@ const FONTS: Record<DesktopOs, readonly string[]> = {
     'Rockwell', 'Savoye LET', 'SignPainter', 'Skia', 'Snell Roundhand', 'Tahoma', 'Times',
     'Times New Roman', 'Trattatello', 'Trebuchet MS', 'Verdana', 'Zapfino',
   ],
+  // The Linux names are Ubuntu 24.04's, each one Chrome there finds by name (read with
+  // the fonts of its packages): Liberation Sans Narrow is gone from fonts-liberation
+  // 2, and Chrome does not find Nimbus Sans Narrow or Ubuntu Condensed by those names.
   linux: [
     'DejaVu Sans', 'DejaVu Sans Mono', 'DejaVu Serif', 'Liberation Mono', 'Liberation Sans',
-    'Liberation Sans Narrow', 'Liberation Serif', 'Noto Color Emoji', 'Noto Mono',
-    'Noto Sans CJK JP', 'Noto Sans Mono', 'Noto Serif CJK JP', 'Ubuntu', 'Ubuntu Condensed',
+    'Liberation Serif', 'Noto Color Emoji', 'Noto Mono',
+    'Noto Sans CJK JP', 'Noto Sans Mono', 'Noto Serif CJK JP', 'Ubuntu',
     'Ubuntu Mono', 'C059', 'D050000L', 'Nimbus Mono PS', 'Nimbus Roman', 'Nimbus Sans',
-    'Nimbus Sans Narrow', 'P052', 'Standard Symbols PS', 'URW Bookman', 'URW Gothic', 'Z003',
+    'P052', 'Standard Symbols PS', 'URW Bookman', 'URW Gothic', 'Z003',
   ],
 };
 
