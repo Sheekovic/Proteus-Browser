@@ -1,7 +1,7 @@
 From 4a354efb5d1e36cbb94cc6804f88d28e454e2c71 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 01:46:57 +0000
-Subject: [PATCH 13/40] proteus: noise only device-dependent canvas and audio
+Subject: [PATCH 13/41] proteus: noise only device-dependent canvas and audio
  content; no automation marker
 
 ---

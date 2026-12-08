@@ -14,6 +14,9 @@
 #   -NoWait    start the run and return; fetch its results later with -Fetch
 #   -Official  bundles with the optimised kernels, built after the tests in folders of
 #              their own: many more hours when the kernel changed
+#   -KeepOnServer  with -Fetch: the bundles stay on the server (checked there) and only
+#              SHA256SUMS.txt comes here to be signed; the signature goes back, and the
+#              server publishes the release itself (gh on the server, logged in by you)
 #
 # Results: out\release-<version>\ (the bundles and SHA256SUMS.txt) and kernel\patches\
 # (the patch series the bundles were built from). Nothing is published: uploading a
@@ -24,7 +27,8 @@ param(
   [int]$Jobs = 8,
   [switch]$NoWait,
   [switch]$Official,
-  [switch]$Fetch
+  [switch]$Fetch,
+  [switch]$KeepOnServer
 )
 $ErrorActionPreference = 'Stop'
 # The build server, as user@host, from the environment: it is not something to keep
@@ -95,19 +99,32 @@ if (-not (Invoke-Remote "ls /opt/proteus/release-out | grep -F -- 'Proteus-$Vers
 
 $out = Join-Path $repo "out\release-$Version"
 New-Item -ItemType Directory -Force $out | Out-Null
-scp @ssh -q "${h}:/opt/proteus/release-out/Proteus-$Version-*" "${h}:/opt/proteus/release-out/SHA256SUMS.txt" $out
-if ($LASTEXITCODE -ne 0) { throw 'download of the bundles failed' }
-# What arrived is what was built.
-foreach ($line in Get-Content (Join-Path $out 'SHA256SUMS.txt')) {
-  $sum, $name = $line -split '\s+', 2
-  $actual = (Get-FileHash (Join-Path $out $name.Trim()) -Algorithm SHA256).Hash.ToLower()
-  if ($actual -ne $sum) { throw "checksum mismatch: $name" }
+if ($KeepOnServer) {
+  # The bundles stay on the server, which publishes them (much faster than through this
+  # machine): they are checked there, and only the list of sums comes here to be signed.
+  Invoke-Remote "cd /opt/proteus/release-out && sha256sum --quiet -c SHA256SUMS.txt && grep -c -- 'Proteus-$Version-' SHA256SUMS.txt" | Out-Null
+  scp @ssh -q "${h}:/opt/proteus/release-out/SHA256SUMS.txt" $out
+  if ($LASTEXITCODE -ne 0) { throw 'download of SHA256SUMS.txt failed' }
+} else {
+  scp @ssh -q "${h}:/opt/proteus/release-out/Proteus-$Version-*" "${h}:/opt/proteus/release-out/SHA256SUMS.txt" $out
+  if ($LASTEXITCODE -ne 0) { throw 'download of the bundles failed' }
+  # What arrived is what was built.
+  foreach ($line in Get-Content (Join-Path $out 'SHA256SUMS.txt')) {
+    $sum, $name = $line -split '\s+', 2
+    $actual = (Get-FileHash (Join-Path $out $name.Trim()) -Algorithm SHA256).Hash.ToLower()
+    if ($actual -ne $sum) { throw "checksum mismatch: $name" }
+  }
 }
-# Signed with the release key, when this machine has it (release\sign-release.mjs).
+# Signed with the release key, when this machine has it (release\sign-release.mjs). The
+# key never leaves this machine; only the signature goes to the server.
 $key = Join-Path $env:USERPROFILE '.proteus-release\release-key.pem'
 if (Test-Path $key) {
   node (Join-Path $repo 'release\sign-release.mjs') (Join-Path $out 'SHA256SUMS.txt') $key
   if ($LASTEXITCODE -ne 0) { throw 'signing the release failed' }
+  if ($KeepOnServer) {
+    scp @ssh -q (Join-Path $out 'SHA256SUMS.txt.sig') "${h}:/opt/proteus/release-out/SHA256SUMS.txt.sig"
+    if ($LASTEXITCODE -ne 0) { throw 'upload of the signature failed' }
+  }
 } else {
   Write-Warning "No release key in ${key}: this release is not signed."
 }

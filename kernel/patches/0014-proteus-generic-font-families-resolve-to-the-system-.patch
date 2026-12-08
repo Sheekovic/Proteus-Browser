@@ -1,7 +1,7 @@
 From f1ef4f7d514e514d87d186d2149df391838137da Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 01:50:09 +0000
-Subject: [PATCH 14/40] proteus: generic font families resolve to the system
+Subject: [PATCH 14/41] proteus: generic font families resolve to the system
  font under a font list
 
 ---

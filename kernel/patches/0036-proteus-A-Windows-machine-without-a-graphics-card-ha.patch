@@ -1,7 +1,7 @@
 From d43424b547ea7d3059c58dd037761df8174e1037 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 2 Dec 2026 12:39:18 +0000
-Subject: [PATCH 36/40] proteus: A Windows machine without a graphics card has
+Subject: [PATCH 36/41] proteus: A Windows machine without a graphics card has
  a WebGPU adapter (0045)
 
 ---

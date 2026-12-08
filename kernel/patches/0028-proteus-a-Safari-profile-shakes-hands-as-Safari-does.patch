@@ -1,7 +1,7 @@
 From 02f6d5679cd722f80a98517fa8370a65b5dfba1e Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 19 Nov 2026 20:34:29 +0000
-Subject: [PATCH 28/40] proteus: a Safari profile shakes hands as Safari does
+Subject: [PATCH 28/41] proteus: a Safari profile shakes hands as Safari does
 
 ---
  base/proteus/proteus_config.cc       |  1 +
