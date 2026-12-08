@@ -177,7 +177,13 @@ Worth knowing before relying on it:
   Japanese and Korean. Read back on Windows and on Linux, an Android profile finds
   every one of Android's fonts and they measure the same on both. Without the `fonts`
   folder (running from the repository, or a release updated from one that had none)
-  the stand-ins are fonts of the machine.
+  the stand-ins are fonts of the machine. Emoji are drawn with the machine's own emoji
+  font except where the claimed system's comes with Proteus: an Android or Linux
+  profile has Noto Color Emoji on Linux, and on Windows only with the kernel after 0.1.7
+  (edit 0064; before, Windows' Segoe UI Emoji). A Windows profile on Linux, and a Mac
+  or iPhone profile anywhere, draws them with another system's emoji: Segoe UI Emoji
+  and Apple Color Emoji may not be passed on, and a page that draws an emoji on a
+  canvas and reads it back sees the difference.
 - **A profile's cameras show one picture.** A covered lens, or a `.y4m` video, is
   offered in the sizes a camera has (up to 1280 by 720 on a computer, 1920 by 1080 on
   a phone), cut and scaled from the one picture; that list is the same for every
