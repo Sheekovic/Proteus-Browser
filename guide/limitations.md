@@ -115,6 +115,11 @@ Worth knowing before relying on it:
   browser a page is told there is none, which a real Chrome never says. And the
   kernel is not a build signed by Google, so a service that asks the module for a
   verified browser may refuse to play even though the key system is there.
+  Since 0.1.7 the first message the module writes for a page is the one it writes
+  in Chrome (before, a page that read it could tell the two apart on Windows), and
+  a Windows profile on Windows 11 answers the PlayReady key systems where the
+  machine's card can protect video, as Chrome on that machine. On a Linux machine,
+  or one without such a card, PlayReady answers nothing.
 - **A proxy's detour can be timed.** What Chrome says of the connection's speed
   (`navigator.connection`, and the headers of the same) is the profile's own line
   and no longer what is measured through the proxy (edit 0049). But a page can time
