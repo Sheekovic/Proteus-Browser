@@ -232,6 +232,13 @@ struct BASE_EXPORT Config {
   // Whether offline audio renders carry seed-derived noise.
   bool audio_noise = false;
 
+  // Whether what canvas_noise / audio_noise would touch is withheld instead: a
+  // canvas readback of drawn text or 3D comes back blank, an offline render
+  // silent. The profile's owner chose that; it implies the matching *_noise, so
+  // the same places are reached.
+  bool canvas_block = false;
+  bool audio_block = false;
+
   // WEBGL_debug_renderer_info strings. Empty means "report the real GPU".
   std::string webgl_vendor;
   std::string webgl_renderer;

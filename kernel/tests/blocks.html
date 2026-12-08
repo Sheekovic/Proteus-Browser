@@ -1,0 +1,42 @@
+<!doctype html>
+<body>
+<script>
+// Reports what a page gets back of drawn text and of an offline audio render:
+//   inked    how many pixels of a canvas with text drawn on it are not transparent
+//   blank    whether its picture is that of an empty canvas of the same size
+//   sound    the sum of the magnitudes of an offline oscillator render, rounded
+//   webgl    whether a WebGL context is given
+(async () => {
+  const fields = [];
+  const canvas = document.createElement('canvas');
+  canvas.width = 120;
+  canvas.height = 30;
+  const context = canvas.getContext('2d');
+  context.font = '20px sans-serif';
+  context.fillStyle = '#123456';
+  context.fillText('Proteus 0070', 2, 22);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let inked = 0;
+  for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 0) inked++;
+  fields.push('inked=' + inked);
+  const empty = document.createElement('canvas');
+  empty.width = canvas.width;
+  empty.height = canvas.height;
+  fields.push('blank=' + (canvas.toDataURL() === empty.toDataURL()));
+  try {
+    const offline = new OfflineAudioContext(1, 4410, 44100);
+    const oscillator = offline.createOscillator();
+    oscillator.frequency.value = 1000;
+    oscillator.connect(offline.destination);
+    oscillator.start();
+    const buffer = await offline.startRendering();
+    let sum = 0;
+    for (const sample of buffer.getChannelData(0)) sum += Math.abs(sample);
+    fields.push('sound=' + Math.round(sum));
+  } catch (error) {
+    fields.push('sound=failed');
+  }
+  fields.push('webgl=' + Boolean(document.createElement('canvas').getContext('webgl')));
+  document.body.innerText = 'RESULT ' + fields.join(' ');
+})();
+</script>

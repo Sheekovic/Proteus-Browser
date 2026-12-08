@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -71,6 +72,11 @@ void ProteusApplyAudioNoise(AudioBuffer* buffer) {
   for (unsigned channel = 0; channel < buffer->numberOfChannels(); ++channel) {
     NotShared<DOMFloat32Array> data = buffer->getChannelData(channel);
     if (!data.Get()) {
+      continue;
+    }
+    if (config.audio_block) {
+      // Blocked: the render is withheld, silence in its place.
+      std::ranges::fill(data->AsSpan(), 0.0f);
       continue;
     }
     ApplyNoise(data->AsSpan(), config.seed);

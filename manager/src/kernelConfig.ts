@@ -130,6 +130,9 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     webglRenderer: profile.webgl.renderer,
     webRtcPolicy: profile.webrtc,
   };
+  // Withheld at the owner's choice (Profile.block); the kernel leaves both alone otherwise.
+  if (profile.block?.canvas === true) config.canvasBlock = true;
+  if (profile.block?.audio === true) config.audioBlock = true;
   // Empty values mean "use the machine's own", which the kernel does by default.
   if (profile.fonts.length > 0) {
     config.fonts = profile.fonts;
@@ -449,6 +452,10 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // so a profile that is not a Windows one is started without what they need.
   if (profile.os !== 'windows') disabled.push(WINDOWS_ONLY_FEATURE);
   if (paths.networkSandbox === false) disabled.push('NetworkServiceSandbox');
+  // Blocked at the owner's choice (Profile.block): WebGPU then finds no adapter, as on
+  // a machine whose card it does not support, and WebGL gets no context.
+  if (profile.block?.webgpu === true) disabled.push('WebGPUService');
+  if (profile.block?.webgl === true) args.push('--disable-webgl', '--disable-webgl2');
   args.push(`--disable-features=${disabled.join(',')}`);
   if (paths.proxyServer !== undefined) {
     args.push(`--proxy-server=${paths.proxyServer}`);

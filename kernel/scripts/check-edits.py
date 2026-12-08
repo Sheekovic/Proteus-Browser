@@ -11,7 +11,7 @@ is run: ninja itself deletes a build log it finds too old.
 It is not a build. Linking, the other platforms' branches and what the code does are
 left to the build and the tests.
 
-usage: check-edits.py <chromium-src-dir> <build-dir-name> <edit.py>...
+usage: check-edits.py <chromium-src-dir> <build-dir-name> <edit.py or kernel/src copy>...
        e.g. check-edits.py /path/to/src Linux kernel/scripts/edits/0061_*.py
        (the build folder may be Windows': Win)
 """
@@ -26,15 +26,31 @@ if len(sys.argv) < 4:
     sys.exit(__doc__)
 SRC = pathlib.Path(sys.argv[1]).resolve()
 OUT = SRC / "out" / sys.argv[2]
-EDITS = [pathlib.Path(p).resolve() for p in sys.argv[3:]]
+ARGS = [pathlib.Path(p).resolve() for p in sys.argv[3:]]
+EDITS = [p for p in ARGS if p.is_file()]
+# A folder is a copy of kernel/src: its files that differ from the checkout's are
+# put in first, as the build puts them, and checked like edited ones.
+OVERLAYS = [p for p in ARGS if p.is_dir()]
 SCRATCH = pathlib.Path(tempfile.mkdtemp(prefix="proteus-check-"))
 failed = False
+
+overlaid = set()
+for overlay in OVERLAYS:
+    for path in overlay.rglob("*"):
+        rel = path.relative_to(overlay).as_posix()
+        if not path.is_file() or not rel.endswith((".cc", ".h", ".mm")):
+            continue
+        if (SRC / rel).is_file() and (SRC / rel).read_bytes() == path.read_bytes():
+            continue
+        (SCRATCH / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, SCRATCH / rel)
+        overlaid.add(rel)
 
 # 1. Copies of the files the edits name, edited.
 named = set()
 for script in EDITS:
     named.update(re.findall(r'"([a-z_0-9/]+/[a-z_0-9]+\.(?:cc|h|mm|css))"', script.read_text(encoding="utf-8")))
-for rel in sorted(named):
+for rel in sorted(named - overlaid):
     if (SRC / rel).is_file():
         (SCRATCH / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(SRC / rel, SCRATCH / rel)
@@ -48,8 +64,9 @@ for script in EDITS:
 changed = sorted(rel for rel, data in before.items() if (SCRATCH / rel).read_bytes() != data)
 # An unchanged copy would shadow the checkout's file for nothing.
 for rel in before:
-    if rel not in changed:
+    if rel not in changed and rel not in overlaid:
         (SCRATCH / rel).unlink()
+changed = sorted(set(changed) | overlaid)
 print("edited: %d files" % len(changed))
 
 # 2. The compiler reads each edited .cc with the build folder's own flags for it.

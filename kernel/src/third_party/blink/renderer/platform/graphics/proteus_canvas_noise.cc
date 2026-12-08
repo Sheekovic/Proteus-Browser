@@ -64,6 +64,15 @@ void ApplyNoiseRows(uint8_t* first_row,
                     int height,
                     bool is_bgra,
                     uint64_t seed) {
+  // Blocked: the device's drawing is withheld, every pixel transparent.
+  if (base::proteus::GetConfig().canvas_block) {
+    for (int y = 0; y < height; ++y) {
+      memset(first_row + row_bytes * static_cast<size_t>(y), 0,
+             static_cast<size_t>(width) * 4);
+    }
+    return;
+  }
+
   // Byte offsets of the colour channels in canonical R, G, B order.
   const int channel_offset[3] = {is_bgra ? 2 : 0, 1, is_bgra ? 0 : 2};
 

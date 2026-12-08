@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { buildKernelArgs, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, mergeFeatureSwitches, NO_REDUCED_MOTION } from '../src/kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, mergeFeatureSwitches, NO_REDUCED_MOTION } from '../src/kernelConfig.ts';
 import { Store } from '../src/store.ts';
 
 let dir: string;
@@ -42,4 +42,27 @@ test('a profile does not ask pages to keep still, unless asked to by hand', asyn
   assert.ok(buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
   const phone = await store.createProfile({ os: 'android' });
   assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
+});
+
+test('blocked surfaces are switched off for the kernel, and only those', async () => {
+  const open = await store.createProfile({ os: 'windows' });
+  assert.deepEqual(open.block, { canvas: false, audio: false, webgl: false, webgpu: false, location: false });
+  const openArgs = buildKernelArgs(open, { userDataDir: 'u', configFile: 'c' }, []);
+  assert.ok(!openArgs.includes('--disable-webgl'));
+  assert.ok(!list(openArgs, '--disable-features').includes('WebGPUService'));
+  const openConfig = buildKernelConfig(open);
+  assert.equal(openConfig.canvasBlock, undefined);
+  assert.equal(openConfig.audioBlock, undefined);
+
+  const shut = await store.createProfile({ os: 'windows', block: { canvas: true, audio: true, webgl: true, webgpu: true, location: true } });
+  const args = buildKernelArgs(shut, { userDataDir: 'u', configFile: 'c' }, []);
+  assert.ok(args.includes('--disable-webgl') && args.includes('--disable-webgl2'));
+  assert.ok(list(args, '--disable-features').includes('WebGPUService'));
+  const config = buildKernelConfig(shut);
+  assert.equal(config.canvasBlock, true);
+  assert.equal(config.audioBlock, true);
+
+  await assert.rejects(store.createProfile({ os: 'windows', block: { canvas: true } as never }), /block must hold booleans/);
+  const copy = await store.duplicateProfile(shut.id);
+  assert.deepEqual(copy.block, shut.block);
 });

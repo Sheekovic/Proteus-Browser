@@ -186,7 +186,7 @@
            max-width: min(780px, 92vw); padding: 20px; }
   dialog::backdrop { background: rgba(3, 12, 36, .5); }
   dialog h2 { margin: 0 0 10px; font-size: 18px; }
-  .reads { display: grid; gap: 10px; max-height: 60vh; overflow: auto; min-width: min(640px, 86vw); }
+  .reads { display: grid; gap: 10px; max-height: 60vh; overflow: auto; width: min(640px, calc(92vw - 40px)); }
   .reads .site { background: var(--raised); border-radius: 12px; padding: 10px 14px; }
   .reads .site b { word-break: break-all; }
   .reads .when, .reads .frames, .reads .empty { color: var(--muted); font-size: 12.5px; }
@@ -427,9 +427,25 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend>Fingerprint noise</legend>
-        <label class="check"><input name="noiseCanvas" type="checkbox" checked>Canvas and WebGL pictures: a faint pattern of this profile's own, the same on every visit</label>
-        <label class="check"><input name="noiseAudio" type="checkbox" checked>Audio: the same, for sound pages work out</label>
+        <legend>What sites may measure</legend>
+        <p class="note">Protected: the profile's own values, the same on every visit. Real: this computer's. Blocked: withheld; few real browsers do that, so it stands out, and some sites break.</p>
+        <div class="fields">
+          <label>Canvas pictures
+            <select name="modeCanvas"><option value="protected" selected>Protected (a faint pattern of its own)</option><option value="real">Real</option><option value="block">Blocked (blank)</option></select>
+          </label>
+          <label>Audio
+            <select name="modeAudio"><option value="protected" selected>Protected (a faint pattern of its own)</option><option value="real">Real</option><option value="block">Blocked (silent)</option></select>
+          </label>
+          <label>WebGL
+            <select name="modeWebgl"><option value="protected" selected>Protected (the profile's card)</option><option value="block">Blocked (no WebGL)</option></select>
+          </label>
+          <label>WebGPU
+            <select name="modeWebgpu"><option value="protected" selected>Protected (the profile's card)</option><option value="block">Blocked (no adapter)</option></select>
+          </label>
+          <label>Location
+            <select name="modeLocation"><option value="protected" selected>Protected (the proxy's place, or the one below)</option><option value="block">Blocked (refused to every site)</option></select>
+          </label>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Location</legend>
@@ -970,8 +986,12 @@ function fillAdvanced(f, p) {
     if (![...select.options].some((o) => o.value === String(value))) select.add(new Option(String(value)));
     select.value = String(value);
   }
-  f.noiseCanvas.checked = p.noise.canvas;
-  f.noiseAudio.checked = p.noise.audio;
+  const block = p.block || {};
+  f.modeCanvas.value = block.canvas ? 'block' : p.noise.canvas ? 'protected' : 'real';
+  f.modeAudio.value = block.audio ? 'block' : p.noise.audio ? 'protected' : 'real';
+  f.modeWebgl.value = block.webgl ? 'block' : 'protected';
+  f.modeWebgpu.value = block.webgpu ? 'block' : 'protected';
+  f.modeLocation.value = block.location ? 'block' : 'protected';
   f.geoLat.value = p.geolocation ? p.geolocation.latitude : '';
   f.geoLon.value = p.geolocation ? p.geolocation.longitude : '';
   f.geoAcc.value = p.geolocation ? p.geolocation.accuracy : '';
@@ -980,12 +1000,16 @@ function fillAdvanced(f, p) {
   f.muteAudio.checked = args.includes(MUTE);
   f.launchArgs.value = args.filter((a) => a !== NO_IMAGES && a !== MUTE).join('\n');
   f.notes.value = p.notes || '';
-  $('advanced').open = Boolean(p.geolocation || args.length || p.notes);
+  $('advanced').open = Boolean(p.geolocation || args.length || p.notes || Object.values(block).some(Boolean));
 }
 function advancedFields(f) {
   const fields = {
     notes: f.notes.value.trim(),
-    noise: { canvas: f.noiseCanvas.checked, audio: f.noiseAudio.checked },
+    noise: { canvas: f.modeCanvas.value === 'protected', audio: f.modeAudio.value === 'protected' },
+    block: {
+      canvas: f.modeCanvas.value === 'block', audio: f.modeAudio.value === 'block', webgl: f.modeWebgl.value === 'block',
+      webgpu: f.modeWebgpu.value === 'block', location: f.modeLocation.value === 'block',
+    },
     launchArgs: [...(f.noImages.checked ? [NO_IMAGES] : []), ...(f.muteAudio.checked ? [MUTE] : []),
       ...f.launchArgs.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)],
   };

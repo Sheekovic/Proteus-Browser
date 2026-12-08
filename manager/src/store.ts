@@ -16,7 +16,7 @@ import { classify, type Collected, identityFromCollected, parseCollected } from 
 import { generateIdentity, hostOs } from './fingerprint.ts';
 import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
-import { OS_FAMILIES, type Profile, type ProfileInput, ValidationError, validateProfile } from './profile.ts';
+import { NO_BLOCK, OS_FAMILIES, type Profile, type ProfileInput, ValidationError, validateProfile } from './profile.ts';
 import { SecretBox, SecretError } from './secretBox.ts';
 
 export interface Settings {
@@ -112,7 +112,7 @@ async function writeJson(file: string, value: unknown): Promise<void> {
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Values for fields added after a profile was saved, so older profiles keep loading. */
-const FIELD_DEFAULTS: Pick<Profile, 'webrtc' | 'webrtcPublicIp' | 'fonts' | 'voices' | 'webgpu' | 'matchProxy' | 'geolocation' | 'mobile' | 'webglCaps' | 'tags' | 'mediaDevices' | 'cameraFile' | 'colorScheme' | 'launchArgs'> = {
+const FIELD_DEFAULTS: Pick<Profile, 'webrtc' | 'webrtcPublicIp' | 'fonts' | 'voices' | 'webgpu' | 'matchProxy' | 'geolocation' | 'mobile' | 'webglCaps' | 'tags' | 'mediaDevices' | 'cameraFile' | 'colorScheme' | 'launchArgs' | 'block'> = {
   webrtc: 'proxyOnly',
   webrtcPublicIp: '',
   fonts: [],
@@ -128,6 +128,7 @@ const FIELD_DEFAULTS: Pick<Profile, 'webrtc' | 'webrtcPublicIp' | 'fonts' | 'voi
   cameraFile: '',
   colorScheme: '',
   launchArgs: [],
+  block: { ...NO_BLOCK },
 };
 
 function withDefaults(stored: Profile): Profile {
@@ -376,6 +377,7 @@ export class Store {
       cameraFile: '',
       colorScheme: 'light',
       launchArgs: [],
+      block: { ...NO_BLOCK },
       ...(fromDevice ?? generateIdentity(os, settings.kernelVersion)),
       ...input,
       id: randomUUID(),
@@ -414,7 +416,7 @@ export class Store {
       name: `${source.name} copy`.slice(0, 200), notes: source.notes, tags: [...source.tags], os: source.os,
       languages: [...source.languages], timezone: source.timezone, webrtc: source.webrtc,
       proxy: source.proxy ? { ...source.proxy } : null, matchProxy: source.matchProxy, startUrl: source.startUrl, cameraFile: source.cameraFile,
-      colorScheme: source.colorScheme, launchArgs: [...source.launchArgs],
+      colorScheme: source.colorScheme, launchArgs: [...source.launchArgs], block: { ...source.block },
     });
   }
 

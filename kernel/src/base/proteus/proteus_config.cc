@@ -374,6 +374,10 @@ Config LoadConfig() {
   config.webrtc_public_ip = StringOrEmpty(*dict, "webRtcPublicIp");
   config.canvas_noise = dict->FindBool("canvasNoise").value_or(false);
   config.audio_noise = dict->FindBool("audioNoise").value_or(false);
+  config.canvas_block = dict->FindBool("canvasBlock").value_or(false);
+  config.audio_block = dict->FindBool("audioBlock").value_or(false);
+  config.canvas_noise = config.canvas_noise || config.canvas_block;
+  config.audio_noise = config.audio_noise || config.audio_block;
   if (const DictValue* webgpu = dict->FindDict("webgpu")) {
     config.webgpu_vendor = StringOrEmpty(*webgpu, "vendor");
     config.webgpu_architecture = StringOrEmpty(*webgpu, "architecture");

@@ -87,7 +87,7 @@ export const IOS_GENERIC_FONTS: Readonly<Record<string, string>> = {
   fantasy: 'Papyrus',
 };
 
-type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts'>>;
+type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts' | 'block'>>;
 
 /**
  * The generic-family fonts to write for `profile` on a machine of `hostPlatform`, or
@@ -154,20 +154,58 @@ export function withGenericFonts(preferences: string | undefined, fonts: Readonl
   return changed ? JSON.stringify(root) : undefined;
 }
 
+// Set beside a refusal of the position that Proteus made, so that only that one is
+// taken back when the block is lifted: one the user chose in the browser stays.
+const LOCATION_MARK = 'proteus_blocked_location';
+// The browser's value for "block" in a content setting.
+const CONTENT_SETTING_BLOCK = 2;
+
+/**
+ * `preferences` (the text of a browser's Preferences file, or undefined for none) with
+ * every site refused the position when `blocked`, or with Proteus's refusal taken back
+ * when not. undefined when nothing changes or the file cannot be read as settings.
+ */
+export function withLocationBlock(preferences: string | undefined, blocked: boolean): string | undefined {
+  let root: Json = {};
+  if (preferences !== undefined && preferences.trim() !== '') {
+    try {
+      const parsed: unknown = JSON.parse(preferences);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
+      root = parsed as Json;
+    } catch {
+      return undefined;
+    }
+  }
+  const profile = child(root, 'profile');
+  const values = child(profile, 'default_content_setting_values');
+  if (blocked) {
+    if (values.geolocation === CONTENT_SETTING_BLOCK && profile[LOCATION_MARK] === true) return undefined;
+    values.geolocation = CONTENT_SETTING_BLOCK;
+    profile[LOCATION_MARK] = true;
+    return JSON.stringify(root);
+  }
+  if (profile[LOCATION_MARK] !== true) return undefined;
+  delete values.geolocation;
+  delete profile[LOCATION_MARK];
+  return JSON.stringify(root);
+}
+
 /**
  * Before the browser starts: its settings file in `userDataDir` names the claimed
- * system's fonts for the generic families. Called while the browser is not running,
- * which is the only time the file is the manager's to write.
+ * system's fonts for the generic families, and refuses every site the position when
+ * the profile blocks it. Called while the browser is not running, which is the only
+ * time the file is the manager's to write.
  */
 export async function prepareBrowserPreferences(userDataDir: string, profile: Claims,
                                                 hostPlatform: NodeJS.Platform = process.platform): Promise<void> {
-  const fonts = genericFontsFor(profile, hostPlatform);
-  if (fonts === undefined) return;
   const folder = join(userDataDir, 'Default');
   const file = join(folder, 'Preferences');
   const current = await readFile(file, 'utf8').catch(() => undefined);
-  const next = withGenericFonts(current, fonts);
-  if (next === undefined) return;
+  let next = current;
+  const fonts = genericFontsFor(profile, hostPlatform);
+  if (fonts !== undefined) next = withGenericFonts(next, fonts) ?? next;
+  next = withLocationBlock(next, profile.block?.location === true) ?? next;
+  if (next === undefined || next === current) return;
   await mkdir(folder, { recursive: true });
   await writeFile(file, next, 'utf8');
 }

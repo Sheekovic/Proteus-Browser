@@ -198,7 +198,27 @@ export interface Profile {
    * again they would replace its own, and the identity would come apart.
    */
   launchArgs: string[];
+  /**
+   * Surfaces the owner chose to withhold from sites, where the other choices are the
+   * profile's own values (protected) or the machine's (real). A blocked surface is
+   * itself unusual, so it is off unless chosen:
+   * canvas: a readback of drawn text or 3D comes back blank (kernel, canvasBlock);
+   * audio: an offline render comes back silent (kernel, audioBlock);
+   * webgl: no WebGL context (--disable-webgl); webgpu: no adapter (WebGPUService off);
+   * location: every site is refused the position (the browser's content setting).
+   */
+  block: SurfaceBlock;
 }
+
+export interface SurfaceBlock {
+  canvas: boolean;
+  audio: boolean;
+  webgl: boolean;
+  webgpu: boolean;
+  location: boolean;
+}
+
+export const NO_BLOCK: SurfaceBlock = { canvas: false, audio: false, webgl: false, webgpu: false, location: false };
 
 /** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */
 export const FORBIDDEN_SWITCHES = [
@@ -446,6 +466,10 @@ export function validateProfile(profile: Profile, chosen: { deviceMemory?: boole
   for (const arg of profile.launchArgs) {
     const problem = launchArgProblem(arg);
     if (problem !== '') fail(problem);
+  }
+  if (!isPlainObject(profile.block) || Object.keys(NO_BLOCK).some((key) => typeof (profile.block as unknown as Record<string, unknown>)[key] !== 'boolean') ||
+      Object.keys(profile.block).some((key) => !(key in NO_BLOCK))) {
+    fail(`block must hold booleans for ${Object.keys(NO_BLOCK).join(', ')}`);
   }
 }
 

@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ANDROID_GENERIC_FONTS, IOS_GENERIC_FONTS, genericFontsFor, prepareBrowserPreferences, withGenericFonts, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
+import { ANDROID_GENERIC_FONTS, IOS_GENERIC_FONTS, genericFontsFor, prepareBrowserPreferences, withGenericFonts, withLocationBlock, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
 
 test('a Windows or Mac profile on another system is given its system\'s generic fonts', () => {
   assert.equal(genericFontsFor({ os: 'windows' }, 'linux'), WINDOWS_GENERIC_FONTS);
@@ -79,4 +79,20 @@ test('before a start the file is made, or changed, or left', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a blocked position is refused to every site, and only Proteus\'s refusal is taken back', () => {
+  const blocked = withLocationBlock(JSON.stringify({ browser: { a: 1 } }), true);
+  assert.ok(blocked !== undefined);
+  const parsed = JSON.parse(blocked);
+  assert.equal(parsed.profile.default_content_setting_values.geolocation, 2);
+  assert.equal(parsed.browser.a, 1);
+  assert.equal(withLocationBlock(blocked, true), undefined, 'already so');
+  const lifted = JSON.parse(withLocationBlock(blocked, false) ?? '{}');
+  assert.equal(lifted.profile.default_content_setting_values.geolocation, undefined);
+  // The user's own refusal, made in the browser, is not Proteus's to take back.
+  const own = JSON.stringify({ profile: { default_content_setting_values: { geolocation: 2 } } });
+  assert.equal(withLocationBlock(own, false), undefined);
+  assert.equal(withLocationBlock(undefined, false), undefined);
+  assert.equal(withLocationBlock('not json', true), undefined);
 });
