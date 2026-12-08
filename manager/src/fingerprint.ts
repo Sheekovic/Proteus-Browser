@@ -238,15 +238,32 @@ const FONTS: Record<DesktopOs, readonly string[]> = {
     'Rockwell', 'Savoye LET', 'SignPainter', 'Skia', 'Snell Roundhand', 'Tahoma', 'Times',
     'Times New Roman', 'Trattatello', 'Trebuchet MS', 'Verdana', 'Zapfino',
   ],
-  // The Linux names are Ubuntu 24.04's, each one Chrome there finds by name (read with
-  // the fonts of its packages): Liberation Sans Narrow is gone from fonts-liberation
-  // 2, and Chrome does not find Nimbus Sans Narrow or Ubuntu Condensed by those names.
+  // The Linux names are those Chrome finds by name among the fonts a default
+  // installation of Ubuntu 24.04 Desktop has: the font packages of its manifest
+  // (ubuntu-24.04.5.1-desktop-amd64.manifest), each family name tried in Chrome
+  // against the generic families. Nimbus Sans Narrow and Ubuntu Condensed are among
+  // the files but not found by those names.
   linux: [
-    'DejaVu Sans', 'DejaVu Sans Mono', 'DejaVu Serif', 'Liberation Mono', 'Liberation Sans',
-    'Liberation Serif', 'Noto Color Emoji', 'Noto Mono',
-    'Noto Sans CJK JP', 'Noto Sans Mono', 'Noto Serif CJK JP', 'Ubuntu',
-    'Ubuntu Mono', 'C059', 'D050000L', 'Nimbus Mono PS', 'Nimbus Roman', 'Nimbus Sans',
-    'P052', 'Standard Symbols PS', 'URW Bookman', 'URW Gothic', 'Z003',
+    'AR PL UKai CN', 'AR PL UKai HK', 'AR PL UKai TW', 'AR PL UKai TW MBE', 'AR PL UMing CN',
+    'AR PL UMing HK', 'AR PL UMing TW', 'AR PL UMing TW MBE', 'C059', 'D050000L', 'DejaVu Sans',
+    'DejaVu Sans Mono', 'DejaVu Serif', 'Liberation Mono', 'Liberation Sans',
+    'Liberation Sans Narrow', 'Liberation Serif', 'Nimbus Mono PS', 'Nimbus Roman',
+    'Nimbus Sans', 'Noto Color Emoji', 'Noto Kufi Arabic', 'Noto Mono', 'Noto Naskh Arabic',
+    'Noto Nastaliq Urdu', 'Noto Sans', 'Noto Sans Adlam', 'Noto Sans Adlam Unjoined',
+    'Noto Sans Arabic', 'Noto Sans Bengali', 'Noto Sans CJK HK', 'Noto Sans CJK JP',
+    'Noto Sans CJK KR', 'Noto Sans CJK SC', 'Noto Sans CJK TC', 'Noto Sans Devanagari',
+    'Noto Sans Display', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Kannada',
+    'Noto Sans Malayalam', 'Noto Sans Math', 'Noto Sans Mono', 'Noto Sans Mono CJK HK',
+    'Noto Sans Mono CJK JP', 'Noto Sans Mono CJK KR', 'Noto Sans Mono CJK SC',
+    'Noto Sans Mono CJK TC', 'Noto Sans Oriya', 'Noto Sans Sinhala', 'Noto Sans Symbols',
+    'Noto Sans Symbols2', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Serif',
+    'Noto Serif Bengali', 'Noto Serif CJK HK', 'Noto Serif CJK JP', 'Noto Serif CJK KR',
+    'Noto Serif CJK SC', 'Noto Serif CJK TC', 'Noto Serif Devanagari', 'Noto Serif Display',
+    'Noto Serif Gujarati', 'Noto Serif Gurmukhi', 'Noto Serif Kannada', 'Noto Serif Khojki',
+    'Noto Serif Malayalam', 'Noto Serif Sinhala', 'Noto Serif Tamil',
+    'Noto Serif Tamil Slanted', 'Noto Serif Telugu', 'Noto Traditional Nushu', 'OpenSymbol',
+    'P052', 'Standard Symbols PS', 'URW Bookman', 'URW Gothic', 'Ubuntu', 'Ubuntu Mono',
+    'Ubuntu Sans', 'Ubuntu Sans Mono', 'Z003',
   ],
 };
 

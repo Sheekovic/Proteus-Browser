@@ -12,15 +12,17 @@ of the Linux fonts the names stand for there.
 
 So for a profile whose system is Linux, on Windows, the two numbers now come from a
 table of the fonts a Linux profile claims, read from the font files of Ubuntu 24.04
-(fonts-liberation 2.1.5, fonts-dejavu-core 2.37, fonts-ubuntu 0.869, fonts-urw-base35
-20200910 and fonts-noto-mono): the family the field's style names first, or what
+Desktop (fonts-liberation 2.1.5, fonts-liberation-sans-narrow 1.07.6, fonts-dejavu-core
+2.37, fonts-ubuntu 0.869, fonts-urw-base35 20200910, fonts-noto-core and
+fonts-noto-mono 20201225): the family the field's style names first, or what
 Chrome on Linux draws it with. Chrome on Linux asks for Arial, Times New Roman and
 "Monospace" for the generic families, and the font configuration answers Arial with
 Liberation Sans, Times New Roman with Liberation Serif, Courier New with Liberation
 Mono and Monospace with DejaVu Sans Mono (read with fc-match).
 
-Checked with the Linux kernel and those fonts: the 19 families at 16 pixels regular and
-bold, at 13 pixels, and as textareas (76 fields) were all as wide as the table says,
+Checked with the Linux kernel and the fonts of every font package of Ubuntu 24.04
+Desktop's manifest: the 24 families at 16 pixels regular and bold, at 13 pixels, and as
+textareas (96 fields) were all as wide as the table says,
 once rounded up to whole pixels as layout does. An Arial field of 16 pixels is 207 wide
 there, and was 195 for a Linux profile on Windows; one without a font of its own (Arial
 at 13.33 pixels) is 177.
@@ -47,15 +49,20 @@ WIDTHS = {
     "dejavu serif": (2048, 1050, 5888, 2048, 1159, 5509),
     "liberation mono": (2048, 1229, 2508, 2048, 1229, 2414),
     "liberation sans": (2048, 1187, 3780, 2048, 1248, 3658),
+    "liberation sans narrow": (2048, 1033, 2390, 2048, 1070, 2358),
     "liberation serif": (2048, 1124, 3732, 2048, 1180, 3867),
     "nimbus mono ps": (1000, 600, 922, 1000, 600, 922),
     "nimbus roman": (1000, 629, 1168, 1000, 651, 1247),
     "nimbus sans": (1000, 639, 1242, 1000, 660, 1257),
     "noto mono": (2048, 1229, 1627, 2048, 1229, 1627),
+    "noto sans": (1000, 577, 3421, 1000, 614, 3444),
     "noto sans mono": (1000, 645, 2416, 1000, 645, 2436),
+    "noto serif": (1000, 595, 3490, 1000, 631, 3521),
     "p052": (1000, 653, 1246, 1000, 661, 1267),
     "ubuntu": (1000, 598, 1477, 1000, 598, 1477),
     "ubuntu mono": (1000, 560, 1084, 1000, 560, 1084),
+    "ubuntu sans": (1000, 593, 1477, 1000, 593, 1477),
+    "ubuntu sans mono": (1000, 560, 942, 1000, 560, 942),
     "urw bookman": (1000, 680, 1454, 1000, 707, 1540),
     "urw gothic": (1000, 642, 1295, 1000, 647, 1392),
     "z003": (1000, 593, 1293, 1000, 593, 1293),

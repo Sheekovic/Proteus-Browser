@@ -35,4 +35,6 @@ check  "DejaVu Sans: 19 x 8.11 + 45"                        "$(field "$LINUX" de
 check  "DejaVu Sans bold"                                   "$(field "$LINUX" dejavuBold)" "224"
 check  "Ubuntu: 19 x 10 + 24"                             "$(field "$LINUX" ubuntu)" "214"
 check  "Nimbus Sans: 19 x 10.22 + 20"                       "$(field "$LINUX" nimbus)" "215"
+check  "Noto Sans: 19 x 9.23 + 55"                          "$(field "$LINUX" notoSans)" "231"
+check  "Ubuntu Sans, Ubuntu 24.04's own: 19 x 9.49 + 24"    "$(field "$LINUX" ubuntuSans)" "205"
 check  "a Windows profile keeps the machine's widths"       "$WIN" "$PLAIN"
