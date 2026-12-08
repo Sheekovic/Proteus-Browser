@@ -151,8 +151,9 @@ for (const name of wanted.length ? wanted : Object.keys(SITES)) {
     }
     await delay(site.waitMs);
     // PROBE_READ is an expression to read in place of the site's own (with PROBE_INJECT).
+    // What it gives may be a promise: much of what a page reads is asked for.
     const expression = process.env.PROBE_READ || (process.env.PROBE_RAW ? 'document.body.innerText.slice(0, 6000)' : site.read);
-    const reply = await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId);
+    const reply = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
     console.log(`${name}: ${reply.result?.value ?? '(no result)'}`);
     // PROBE_POSTED names a file that gets what the page sent away and what came back,
     // to see what a site's verdict is made from.
