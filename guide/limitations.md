@@ -144,7 +144,13 @@ Worth knowing before relying on it:
   from a profile's own claims (its memory, processors, screen and connection), and
   one name, a link's `hrefTranslate`, which waited for a translating service a
   profile's browser does not start. The kernel after 0.1.7 gives that member too
-  (edit 0056), and then nothing but a profile's own claims differs.
+  (edit 0056), and then nothing but a profile's own claims differs. Google Chrome
+  itself is not the same everywhere: Google switches some of what it has on and off
+  per machine. Chrome 158 on a Windows server in the United States had no Topics API,
+  attribution reporting or fenced frames (some thirty names) and had
+  `navigator.globalPrivacyControl`, where Chrome 158 started fresh on the desktop the
+  readings were made on had the first three and not the last, as a computer's profile
+  has.
 - **Chrome's built-in AI is answered for, not there.** A page that asks a computer
   profile whether the language model, the summarizer or the language detector can
   be had is told "downloadable", as a Google Chrome that never used them says, and
