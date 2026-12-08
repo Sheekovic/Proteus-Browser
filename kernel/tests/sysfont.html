@@ -1,0 +1,30 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: the system's own fonts as a page reads them.
+function whole(keyword) {
+  const probe = document.createElement('div');
+  probe.style.font = keyword;
+  document.body.appendChild(probe);
+  const style = getComputedStyle(probe);
+  const read = style.fontFamily.replace(/"/g, '') + '/' + style.fontSize;
+  probe.remove();
+  return encodeURIComponent(read);
+}
+const pen = document.createElement('canvas').getContext('2d');
+function wide(font) {
+  pen.font = '16px ' + font;
+  return Math.round(pen.measureText('mmmmmmmmmmlliWW@#0O 1Il').width * 1000) / 1000;
+}
+document.body.innerText = 'RESULT ' + [
+  'menu=' + whole('menu'),
+  'smallCaption=' + whole('small-caption'),
+  'statusBar=' + whole('status-bar'),
+  'caption=' + whole('caption'),
+  'messageBox=' + whole('message-box'),
+  'systemUi=' + wide('system-ui'),
+  'segoe=' + wide('"Segoe UI"'),
+  'arial=' + wide('Arial'),
+].join(' ');
+</script>
+</body>

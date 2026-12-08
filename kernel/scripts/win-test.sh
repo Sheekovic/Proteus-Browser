@@ -44,7 +44,7 @@ show() { echo "$1: $(echo "$2" | tr ' ' '\n' | sed 's/^/    /')"; }
 # with openssl beside it, and a STUN server a browser on this machine can reach (here
 # the firewall stands between). Their Windows counterparts, where there are any, are
 # tests of their own (fonts-win).
-LINUX_ONLY=" fonts fontsubs fontways fieldwidth syscolors shippedfonts safari webrtc webrtcspoof "
+LINUX_ONLY=" fonts fontsubs fontways fieldwidth syscolors sysfont shippedfonts safari webrtc webrtcspoof "
 # Without names: every test there is.
 if [ $# -eq 0 ]; then
   set -- $(ls "$STAGE"/tests/*.test.sh | xargs -n1 basename | sed 's/[.]test[.]sh$//')
