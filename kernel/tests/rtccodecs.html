@@ -1,0 +1,20 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: the WebRTC video codecs a page is told the
+// browser sends that come from the graphics card (patch 0069): H.264 High and H.265,
+// with their parameters, '|' between entries, and the codecs in an offer's m-line.
+const codecs = (RTCRtpSender.getCapabilities('video') || { codecs: [] }).codecs;
+const fmtp = (codec) => (codec.sdpFmtpLine || '').replace(/ /g, '');
+const high = codecs.filter((c) => c.mimeType === 'video/H264' && /profile-level-id=64/.test(fmtp(c)))
+  .map((c) => fmtp(c).match(/profile-level-id=(\w+)/)[1]);
+const h265 = codecs.filter((c) => c.mimeType === 'video/H265').map(fmtp);
+const pc = new RTCPeerConnection();
+pc.addTransceiver('video');
+pc.createOffer().then((offer) => {
+  const offered = offer.sdp.split('\r\n').filter((l) => /^a=fmtp:\d+ .*profile-id=2/.test(l) && /level-id/.test(l));
+  document.body.textContent = 'RESULT high=' + (high.join('|') || 'none') +
+    ' h265=' + (h265.join('|') || 'none') + ' offeredmain10=' + offered.length;
+}, (error) => { document.body.textContent = 'RESULT error=' + error.name; });
+</script>
+</body>
