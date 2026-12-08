@@ -239,3 +239,13 @@ test('the largest reading with full capabilities still fits the kernel command l
   const packed = packedConfigLength(JSON.stringify(buildKernelConfig(profile)));
   assert.ok(packed < MAX_PACKED_CONFIG, `${packed} characters packed`);
 });
+
+test('a reading keeps the WebGPU adapter\'s limits and features, and only plain ones', () => {
+  const caps = { limits: { maxTextureDimension2D: 16384, maxBindGroups: 4 }, features: ['timestamp-query', 'depth-clip-control'],
+                 subgroupMinSize: 32, subgroupMaxSize: 32 };
+  const kept = parseCollected({ ...windowsLaptop(), webgpuCaps: caps }).webgpuCaps;
+  assert.deepEqual(kept, { limits: caps.limits, features: ['depth-clip-control', 'timestamp-query'], subgroupMinSize: 32, subgroupMaxSize: 32 });
+  assert.equal(parseCollected(windowsLaptop()).webgpuCaps, null, 'an older reading has none');
+  assert.equal(parseCollected({ ...windowsLaptop(), webgpuCaps: { limits: { 'bad name!': 1 }, features: [] } }).webgpuCaps, null);
+  assert.equal(parseCollected({ ...windowsLaptop(), webgpuCaps: { limits: {}, features: ['<script>'] } }).webgpuCaps, null);
+});

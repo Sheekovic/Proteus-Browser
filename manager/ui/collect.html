@@ -233,6 +233,23 @@ async function readWebgpu() {
   } catch { return null; }
 }
 
+// What the adapter offers, for the kernel to answer with this card's own later.
+async function readWebgpuCaps() {
+  try {
+    if (!navigator.gpu) return null;
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return null;
+    const limits = {};
+    for (const name in adapter.limits) {
+      const value = adapter.limits[name];
+      if (typeof value === 'number') limits[name] = value;
+    }
+    const info = adapter.info || {};
+    return { limits, features: [...adapter.features].sort(),
+             subgroupMinSize: Number(info.subgroupMinSize) || 0, subgroupMaxSize: Number(info.subgroupMaxSize) || 0 };
+  } catch { return null; }
+}
+
 async function readUaData() {
   const data = navigator.userAgentData;
   if (!data) return null;
@@ -300,6 +317,7 @@ async function collect() {
     webgl: readWebgl(),
     webglCaps: readWebglCaps(),
     webgpu: await readWebgpu(),
+    webgpuCaps: await readWebgpuCaps(),
     voices: await readVoices(),
     mediaKinds: await readMediaKinds(),
     fonts: detectFonts(),

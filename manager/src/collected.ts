@@ -54,6 +54,13 @@ export interface Collected {
   /** Absent in readings made before the collector read it. */
   webglCaps: WebGLCaps | null;
   webgpu: { vendor: string; architecture: string } | null;
+  /**
+   * What the WebGPU adapter offers: its limits, features and subgroup sizes, as the
+   * device reported them. Kept with the reading for the kernel to answer with a
+   * card's own (not used yet); null where there was no adapter, or in readings made
+   * before the collector read it.
+   */
+  webgpuCaps: WebGPUCaps | null;
   voices: Voice[];
   fonts: string[];
   /**
@@ -61,6 +68,28 @@ export interface Collected {
    * "audiooutput"); null in readings made before the collector read it.
    */
   mediaKinds: string[] | null;
+}
+
+export interface WebGPUCaps {
+  limits: Record<string, number>;
+  features: string[];
+  subgroupMinSize: number;
+  subgroupMaxSize: number;
+}
+
+/** A reading's WebGPU capabilities, kept only when they are plainly a device's. */
+function cleanWebGPUCaps(value: unknown): WebGPUCaps | null {
+  if (!isObject(value) || !isObject(value.limits) || !Array.isArray(value.features)) return null;
+  const limits: Record<string, number> = {};
+  for (const [name, limit] of Object.entries(value.limits)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(name) || typeof limit !== 'number' || !Number.isFinite(limit) || limit < 0) return null;
+    limits[name] = limit;
+  }
+  if (Object.keys(limits).length > 100 || value.features.length > 100) return null;
+  const features = value.features.filter((f): f is string => typeof f === 'string' && /^[a-z0-9-]{1,64}$/.test(f)).sort();
+  if (features.length !== value.features.length) return null;
+  const size = (raw: unknown): number => (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 1024 ? raw : 0);
+  return { limits, features, subgroupMinSize: size(value.subgroupMinSize), subgroupMaxSize: size(value.subgroupMaxSize) };
 }
 
 // The kernel receives its configuration on the command line, which is short on
@@ -188,6 +217,7 @@ export function parseCollected(raw: unknown): Collected {
     webgl: pair(raw.webgl, 'webgl', 'vendor', 'renderer'),
     webglCaps: cleanWebGLCaps(raw.webglCaps),
     webgpu: pair(raw.webgpu, 'webgpu', 'vendor', 'architecture'),
+    webgpuCaps: cleanWebGPUCaps(raw.webgpuCaps),
     voices,
     fonts,
     mediaKinds: Array.isArray(raw.mediaKinds)
