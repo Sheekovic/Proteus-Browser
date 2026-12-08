@@ -16,7 +16,10 @@ test('a Windows or Mac profile on another system is given its system\'s generic 
   assert.equal(genericFontsFor({ os: 'linux' }, 'win32'), LINUX_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'linux' }, 'darwin'), LINUX_GENERIC_FONTS);
   assert.equal(LINUX_GENERIC_FONTS.serif, undefined);
-  assert.deepEqual(genericFontsFor({ os: 'linux', fonts: ['DejaVu Sans Mono', 'Ubuntu'] }, 'win32'), { fixed: 'DejaVu Sans Mono' });
+  assert.equal(genericFontsFor({ os: 'linux', fonts: ['DejaVu Sans Mono', 'Ubuntu'] }, 'win32'), LINUX_GENERIC_FONTS);
+  assert.deepEqual(genericFontsFor({ os: 'linux', fonts: ['Ubuntu'] }, 'win32'),
+    { cursive: 'Times New Roman', fantasy: 'Times New Roman', math: 'Times New Roman' }, 'Times New Roman is never hidden');
+  assert.equal(LINUX_GENERIC_FONTS.cursive, 'Times New Roman', 'Chrome on Linux draws cursive with the standard font');
   assert.equal(genericFontsFor({ os: 'android' }, 'linux'), ANDROID_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'ios' }, 'darwin'), IOS_GENERIC_FONTS);
   assert.equal(ANDROID_GENERIC_FONTS.fixed, 'Droid Sans Mono');
@@ -27,7 +30,8 @@ test('a Windows or Mac profile on another system is given its system\'s generic 
 test('a family is written only when the profile claims its font', () => {
   const some = genericFontsFor({ os: 'macos', fonts: ['Menlo', 'times', 'Helvetica', 'Papyrus', 'Arial'] }, 'linux')!;
   assert.deepEqual(some, { standard: 'Times', serif: 'Times', sansserif: 'Helvetica', fixed: 'Menlo', fantasy: 'Papyrus' });
-  assert.equal(genericFontsFor({ os: 'macos', fonts: ['Arial'] }, 'linux'), undefined);
+  assert.deepEqual(genericFontsFor({ os: 'macos', fonts: ['Arial'] }, 'linux'),
+    { standard: 'Times', serif: 'Times', sansserif: 'Helvetica' }, 'names the kernel never hides are written');
   assert.equal(genericFontsFor({ os: 'macos', fonts: [] }, 'linux'), MAC_GENERIC_FONTS, 'no list: the machine shows its own fonts');
   assert.equal(genericFontsFor({ os: 'windows', fonts: Object.values(WINDOWS_GENERIC_FONTS) }, 'linux'), WINDOWS_GENERIC_FONTS);
 });

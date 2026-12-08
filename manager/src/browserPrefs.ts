@@ -43,19 +43,21 @@ export const MAC_GENERIC_FONTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * What a Linux machine's font configuration answers Chrome's choices with, where it
- * differs in measure from what Windows and a Mac draw them with. Chrome on Linux asks
- * for "Monospace", "Comic Sans MS", "Impact" and "Latin Modern Math"
- * (locale_settings_linux.grd), and Ubuntu 24.04 with the fonts a Linux profile claims
- * answers with these (read with fc-match). `serif` and `sans-serif` are not here: Linux
- * draws them with fonts made to the measures of Times New Roman and Arial, which is
- * what the other systems' own have.
+ * What Chrome on Linux draws the generic families with, where it differs in measure
+ * from what Windows and a Mac draw them with. Read with Chrome and the fonts of every
+ * font package of Ubuntu 24.04 Desktop: "Monospace" is DejaVu Sans Mono, and for
+ * `cursive`, `fantasy` and `math` Chrome asks for Comic Sans MS, Impact and Latin
+ * Modern Math (locale_settings_linux.grd), turns down the fonts the font
+ * configuration offers in their place, and draws the standard font, Liberation Serif.
+ * Times New Roman has its measures and is on every Windows and Mac. `serif` and
+ * `sans-serif` are not here: Linux draws them with fonts made to the measures of Times
+ * New Roman and Arial, which is what the other systems' own have.
  */
 export const LINUX_GENERIC_FONTS: Readonly<Record<string, string>> = {
   fixed: 'DejaVu Sans Mono',
-  cursive: 'Z003',
-  fantasy: 'DejaVu Sans',
-  math: 'DejaVu Sans',
+  cursive: 'Times New Roman',
+  fantasy: 'Times New Roman',
+  math: 'Times New Roman',
 };
 
 /**
@@ -87,6 +89,12 @@ export const IOS_GENERIC_FONTS: Readonly<Record<string, string>> = {
   fantasy: 'Papyrus',
 };
 
+/**
+ * Families the kernel never hides, whatever the profile claims (kAlwaysAllowed in
+ * proteus_font_filter.cc): pages find them on every system.
+ */
+const ALWAYS_SHOWN = ['arial', 'times new roman', 'courier new', 'helvetica', 'times', 'courier'];
+
 type Claims = Pick<Profile, 'os'> & Partial<Pick<Profile, 'fonts' | 'block'>>;
 
 /**
@@ -107,7 +115,7 @@ export function genericFontsFor(profile: Claims, hostPlatform: NodeJS.Platform =
     : profile.os === 'ios' ? IOS_GENERIC_FONTS
     : undefined;
   if (all === undefined || profile.fonts === undefined || profile.fonts.length === 0) return all;
-  const claimed = new Set(profile.fonts.map((font) => font.toLowerCase()));
+  const claimed = new Set([...profile.fonts.map((font) => font.toLowerCase()), ...ALWAYS_SHOWN]);
   const kept = Object.entries(all).filter(([, font]) => claimed.has(font.toLowerCase()));
   if (kept.length === Object.keys(all).length) return all;
   return kept.length === 0 ? undefined : Object.fromEntries(kept);
