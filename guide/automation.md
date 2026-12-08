@@ -184,6 +184,14 @@ with `--enable-features`, lost the Topics API, attribution reporting and fenced 
 which it has. After 0.1.7 the two lists are joined, and where they disagree on a
 feature the extra argument wins.
 
+A machine reached over a remote desktop has Windows' animations turned off, and
+Google Chrome there answers `(prefers-reduced-motion: reduce)`, which hardly any
+computer does. Up to 0.1.7 a profile started on such a machine did the same; after it
+every profile answers "no preference" (`--force-prefers-reduced-motion` among the
+extra launch arguments turns it back). What is still the machine's there is the rate
+at which frames are drawn: the same Chrome counted 33 a second over the remote
+desktop, with a real card (see [the limitations](limitations.md)).
+
 ## What a profile's camera shows
 
 A page that is allowed the camera of a profile gets a covered lens: a dark picture
