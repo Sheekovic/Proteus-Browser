@@ -18,7 +18,7 @@ OUT_IP=127.0.0.1
 RELAY_FLAGS=""
 # win-test.sh names its kernel; server-test.sh's runs as root, without the sandbox.
 BIN=${KERNEL:-./out/Linux/chrome}
-[ -z "$KERNEL" ] && RELAY_FLAGS="--no-sandbox"
+[ -z "${KERNEL:-}" ] && RELAY_FLAGS="--no-sandbox"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     OUT_IP=$(python3 -c "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('192.0.2.1', 9)); print(s.getsockname()[0])")
@@ -68,6 +68,6 @@ echo "without it: requests $((H2 - H1)), relayed $((R2 - R1)), arrived $((U2 - U
 differ "the site was loaded through the proxy"            "$((H1 - H0))" "0"
 differ "HTTP/3 was tried through the relay"               "$((R1 - R0))" "0"
 check  "every QUIC datagram came through the relay"       "$((U1 - U0))" "$((R1 - R0))"
-check  "the proxy was given the site's name"              "$NAMES" "quic.test:$SITE_PORT"
+check  "the proxy was given the site's name"              "$(echo "$NAMES" | grep -cx "quic.test:$SITE_PORT")" "1"
 differ "control: the site loads without the relay too"    "$((H2 - H1))" "0"
 check  "control: without the relay no QUIC leaves at all" "$((U2 - U1)) $((R2 - R1))" "0 0"

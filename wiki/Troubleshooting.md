@@ -20,6 +20,8 @@ would show your computer's time zone. Give the profile a time zone, or untick ma
 **WebRTC calls do not connect behind a proxy.** They need UDP. Behind a SOCKS5 proxy
 that relays UDP they connect (kernel newer than 0.1.8); an HTTP proxy, or a SOCKS5 one
 without UDP, carries none. Ask your provider whether the proxy supports UDP ASSOCIATE.
+The same goes for HTTP/3: without UDP through the proxy, sites are reached over
+ordinary connections.
 
 **"From my Chrome" fails with "Chrome is open".** Close every Google Chrome window
 (and its background apps in the tray), then try again.

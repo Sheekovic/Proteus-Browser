@@ -202,6 +202,9 @@ WebRTC behind a SOCKS5 proxy: when the proxy relays UDP (UDP ASSOCIATE), the man
 sends the profile's WebRTC UDP through it, so STUN finds the proxy's address the real
 way and calls connect (needs kernel patch 0071). Behind an HTTP proxy, or a SOCKS5
 one without UDP, WebRTC has no UDP and shows a made-up candidate with the exit address.
+The same relay carries HTTP/3 (kernel patch 0073): a SOCKS5 profile, but a Safari one,
+uses QUIC where a site offers it, the proxy finding the site by its name. On Windows a
+profile with the relay runs without the network process's sandbox.
 
 What sites measured: the browser keeps, per site, which fingerprinting interfaces it
 read (canvas, WebGL, audio, fonts, screen, navigator, voices, ...; kernel patch 0070).

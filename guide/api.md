@@ -78,6 +78,11 @@ process's sandbox, which may not pass UDP to the manager; the pages keep theirs.
 Behind an HTTP proxy, or a SOCKS5 one without UDP, WebRTC has
 no UDP and shows a made-up candidate with the exit's address.
 
+**HTTP/3 behind a SOCKS5 proxy.** Through the same relay, a profile (but a Safari one)
+uses HTTP/3 where a site offers it, as Chrome without a proxy does; the proxy finds
+the site by its name, and no QUIC datagram goes around it. A proxy that relays UDP
+badly leaves the page on an ordinary connection.
+
 **Proxy passwords** are kept sealed in `profile.json`, with a key the system protects
 (DPAPI on Windows). The API takes and returns them readable; an exported `.proteus`
 file holds the password readable too.

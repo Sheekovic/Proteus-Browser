@@ -4,8 +4,9 @@ header in front, naming an IPv4 address or a name (as HTTP/3 through the relay n
 its site); the header is taken off and the rest sent on from a socket of its own on
 <out-ip> (127.0.0.1 if not given), as a proxy would send it from its address. Windows
 sends from 127.0.0.1 only to 127.0.0.1, so there the out-ip is a LAN one. A name ending
-in ".test" is found at <out-ip>, as a proxy finds a site by its name; each name asked
-for, with its port, is kept in <count-file>.names. What comes back goes to the sender
+in ".test" is found at <out-ip>, as a proxy finds a site by its name, and any other
+name is dropped (a browser's own requests, which a test does not send out); each name
+asked for, with its port, is kept in <count-file>.names. What comes back goes to the sender
 with the header naming where it came from. The number of datagrams passed on is kept
 in <count-file>.
 usage: udprelay.py <port> <count-file> [<out-ip>]"""
@@ -40,8 +41,9 @@ def target_of(data):
             names.add("%s:%d" % (name, port))
             with open(count_file + ".names", "w") as f:
                 f.write("\n".join(sorted(names)) + "\n")
-        address = out_ip if name.endswith(".test") else socket.gethostbyname(name)
-        return (address, port), where + 2
+        if not name.endswith(".test"):
+            return None  # a test sends nothing out into the world
+        return (out_ip, port), where + 2
     return None
 
 

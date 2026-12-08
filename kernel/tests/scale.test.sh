@@ -21,17 +21,20 @@ steady() {  # steady <key> <value>
   esac
 }
 
-PLAIN=$(run scale.html --proteus-config="$WORK/screen.json" --window-size=800,600)
+PLAIN=$(run scale.html --proteus-config="$WORK/screen.json" --window-position=60,60 --window-size=800,600)
 show "the machine's scale" "$PLAIN"
 check "control: the machine's scale is 1" "$(field "$PLAIN" ratio)" "1"
 
 for RATIO in 1.25 1.5 2; do
   echo "{\"seed\": \"1\", \"screen\": {\"width\": 1536, \"height\": 864, \"availWidth\": 1536, \"availHeight\": 824, \"pixelRatio\": $RATIO}}" > "$WORK/scale-$RATIO.json"
-  REAL=$(run scale.html --proteus-config="$WORK/screen.json" --window-size=800,600 --force-device-scale-factor=$RATIO)
+  # Every window is put at the same place on the machine's screen, 60 device pixels in:
+  # a browser started at a scale is told the place in its own units.
+  case $RATIO in 1.25) AT=48 ;; 1.5) AT=40 ;; 2) AT=30 ;; esac
+  REAL=$(run scale.html --proteus-config="$WORK/screen.json" --window-position=$AT,$AT --window-size=800,600 --force-device-scale-factor=$RATIO)
   # A profile's first window leaves room for its bars, which do not grow with the
   # page (patch 0042): asked for this much more, it is as large as the other.
   case $RATIO in 1.25) SIZE=808,632 ;; 1.5) SIZE=813,653 ;; 2) SIZE=820,680 ;; esac
-  OURS=$(run scale.html --proteus-config="$WORK/scale-$RATIO.json" --window-size=$SIZE)
+  OURS=$(run scale.html --proteus-config="$WORK/scale-$RATIO.json" --window-position=60,60 --window-size=$SIZE)
   # Those sizes are for the bars of the Linux build server. Where the bars are another
   # width (Windows), the window is asked for again, as much narrower or wider as it
   # came out: the comparison is of two windows of one size, however that is reached.
@@ -40,7 +43,7 @@ for RATIO in 1.25 1.5 2; do
     OFF=$(( ${OURS_WIDE%%/*} - ${REAL_WIDE%%/*} ))
     [ $OFF -eq 0 ] && break
     SIZE=$(( ${SIZE%,*} - OFF )),${SIZE#*,}
-    OURS=$(run scale.html --proteus-config="$WORK/scale-$RATIO.json" --window-size=$SIZE)
+    OURS=$(run scale.html --proteus-config="$WORK/scale-$RATIO.json" --window-position=60,60 --window-size=$SIZE)
   done
   show "started at $RATIO" "$REAL"
   show "a profile at $RATIO" "$OURS"
