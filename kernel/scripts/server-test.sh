@@ -83,6 +83,14 @@ run() {  # run <page> [chrome flags...]  -> prints the page's RESULT line
     --dump-dom "http://127.0.0.1:$PORT/$page" 2>/dev/null |
     grep -o 'RESULT [^<]*' || echo "RESULT (none)"
 }
+browse() {  # browse <seconds> <page> [chrome flags...]: the page stays open that long;
+  # its profile folder is then $BROWSED
+  N=$((N + 1))
+  local seconds=$1 page=$2; shift 2
+  BROWSED="$WORK/profile-$N"
+  timeout "$seconds" ./out/Linux/chrome --headless=new --no-sandbox $GPU_FLAGS \
+    --user-data-dir="$BROWSED" "$@" "http://127.0.0.1:$PORT/$page" >/dev/null 2>&1
+}
 field() { echo "$1" | tr ' ' '\n' | grep "^$2=" | cut -d= -f2-; }
 FAIL=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1 ($2 vs $3)"; FAIL=1; fi; }

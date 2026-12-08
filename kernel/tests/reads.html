@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>reads</title>
+<body>
+<script>
+// Patch 0070: the page reads what fingerprinting scripts read; the browser keeps the list.
+const canvas = document.createElement('canvas');
+const context = canvas.getContext('2d');
+context.fillText('Proteus', 2, 10);
+canvas.toDataURL();
+context.measureText('Proteus');
+void navigator.platform;
+void navigator.hardwareConcurrency;
+void screen.width;
+speechSynthesis.getVoices();
+document.title = 'read';
+</script>

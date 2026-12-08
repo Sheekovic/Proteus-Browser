@@ -40,6 +40,8 @@
 //   GET    /api/profiles/:id/cookies                   PUT /api/profiles/:id/cookies  [cookie, ...]
 //   GET    /api/profiles/:id/export                    the profile in one file (.proteus): settings and browser data
 //   POST   /api/profiles/import                        such a file as the body (application/x-proteus-profile): a new profile
+//   GET    /api/profiles/:id/reads                     the fingerprinting interfaces each site read (fingerprintReads.ts)
+//   DELETE /api/profiles/:id/reads                     forgets them
 //   GET    /api/chrome/profiles                        the profiles of the user's own Google Chrome
 //   POST   /api/profiles/:id/from-chrome               {chromeProfile, cookies, history, bookmarks}: brought from it (realChrome.ts)
 //
@@ -68,6 +70,7 @@ import { handleMcp } from './mcp.ts';
 import { type Profile, validateProxy, ValidationError } from './profile.ts';
 import { toProfileInput } from './profileInput.ts';
 import { ArchiveError, readProfileArchive, writeProfileArchive } from './profileArchive.ts';
+import { clearFingerprintReads, readFingerprintReads } from './fingerprintReads.ts';
 import { checkProxy } from './proxyExit.ts';
 import { chromeUserDataDir, copyFromChrome, listChromeProfiles, RealChromeError } from './realChrome.ts';
 import { NotFoundError, type Store, type StoredFingerprint } from './store.ts';
@@ -94,7 +97,7 @@ const ROUTES = [
   'GET /api/profiles/:id/tabs/:tab/text', 'GET /api/profiles/:id/tabs/:tab/screenshot',
   'POST /api/profiles/:id/tabs/:tab/click', 'POST /api/profiles/:id/tabs/:tab/type', 'POST /api/profiles/:id/tabs/:tab/scroll',
   'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies', 'GET /api/chrome/profiles', 'POST /api/profiles/:id/from-chrome',
-  'GET /api/profiles/:id/export', 'POST /api/profiles/import',
+  'GET /api/profiles/:id/export', 'POST /api/profiles/import', 'GET /api/profiles/:id/reads', 'DELETE /api/profiles/:id/reads',
   'WS /api/profiles/:id/cdp', 'GET /api/profiles/:id/cdp/json/version', 'GET /api/profiles/:id/cdp/json/list',
   'GET /api/fingerprints', 'POST /api/fingerprints', 'GET /api/fingerprints/:id', 'DELETE /api/fingerprints/:id',
   'POST /mcp',
@@ -310,6 +313,15 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
       });
       await writeProfileArchive(store.profileDir(profile.id), response, JSON.stringify(profile, null, 2));
       return;
+    }
+    const reads = /^\/api\/profiles\/([^/]+)\/reads$/.exec(path);
+    if (reads && (method === 'GET' || method === 'DELETE')) {
+      const profile = await store.getProfile(reads[1]);
+      if (method === 'DELETE') {
+        await clearFingerprintReads(store.profileDir(profile.id));
+        return sendJson(response, 200, { cleared: true });
+      }
+      return sendJson(response, 200, { sites: await readFingerprintReads(store.profileDir(profile.id)) });
     }
     if (path === '/api/profiles/import' && method === 'POST') {
       // A type no form can send, as for JSON: a web page would need a preflight.

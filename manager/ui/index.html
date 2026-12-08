@@ -186,6 +186,13 @@
            max-width: min(780px, 92vw); padding: 20px; }
   dialog::backdrop { background: rgba(3, 12, 36, .5); }
   dialog h2 { margin: 0 0 10px; font-size: 18px; }
+  .reads { display: grid; gap: 10px; max-height: 60vh; overflow: auto; min-width: min(640px, 86vw); }
+  .reads .site { background: var(--raised); border-radius: 12px; padding: 10px 14px; }
+  .reads .site b { word-break: break-all; }
+  .reads .when, .reads .frames, .reads .empty { color: var(--muted); font-size: 12.5px; }
+  .reads .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .reads .kind { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+  .reads .names { font: 12px/1.5 var(--mono); color: var(--muted); }
   pre { margin: 0; overflow: auto; max-height: 60vh; font: 12.5px/1.5 var(--mono); background: var(--raised); padding: 14px; border-radius: 12px; }
 
   .toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; }
@@ -471,6 +478,12 @@
   <pre id="details-body"></pre>
   <div class="row"><button class="button" id="details-close">Close</button></div>
 </dialog>
+<dialog id="reads-dialog">
+  <h2 id="reads-title"></h2>
+  <p class="sub">What each site read to tell this browser apart, as the browser counted it. Sites never see this list.</p>
+  <div class="reads" id="reads-list"></div>
+  <div class="row"><button class="button" id="reads-clear">Forget</button><button class="button" id="reads-close">Close</button></div>
+</dialog>
 <div class="toasts" id="toasts" role="status"></div>
 
 <script>
@@ -493,6 +506,31 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// The fingerprinting interfaces each site read (kept by the kernel, patch 0070).
+let readsProfile = null;
+async function showReads(p) {
+  readsProfile = p;
+  $('reads-title').textContent = `What sites read — ${p.name}`;
+  const list = $('reads-list');
+  list.replaceChildren();
+  const { sites } = await api('GET', `/api/profiles/${p.id}/reads`);
+  if (sites.length === 0) {
+    list.append(el('div', 'empty', 'Nothing yet. Sites this profile opens from now on are listed here.'));
+  }
+  for (const site of sites) {
+    const box = el('div', 'site');
+    box.append(el('b', '', site.site));
+    box.append(el('div', 'when', 'Last read ' + new Date(site.last).toLocaleString()));
+    const kinds = el('div', 'kinds');
+    for (const kind of site.kinds) kinds.append(el('span', 'kind', kind));
+    box.append(kinds);
+    box.append(el('div', 'names', Object.keys(site.reads).join('  ·  ')));
+    if (site.frames.length > 0) box.append(el('div', 'frames', 'Also from frames of: ' + site.frames.join(', ')));
+    list.append(box);
+  }
+  $('reads-dialog').showModal();
 }
 
 function toast(text, bad = false) {
@@ -614,6 +652,7 @@ function profileCard(p, index) {
       $('details-body').textContent = JSON.stringify(await api('GET', `/api/profiles/${p.id}`), null, 2);
       $('details').showModal();
     });
+    item('What sites read', async () => showReads(p));
     item('Edit', async () => drawer(true, p), '', running);
     item('Duplicate', async () => {
       const copy = await api('POST', `/api/profiles/${p.id}/duplicate`);
@@ -1137,6 +1176,13 @@ $('api-address').textContent = location.origin + '/api';
 $('mcp-address').textContent = location.origin + '/mcp';
 
 $('details-close').addEventListener('click', () => $('details').close());
+$('reads-close').addEventListener('click', () => $('reads-dialog').close());
+$('reads-clear').addEventListener('click', async () => {
+  if (!readsProfile) return;
+  await api('DELETE', `/api/profiles/${readsProfile.id}/reads`);
+  await showReads(readsProfile);
+  toast('Forgotten.');
+});
 
 show(['profiles', 'devices', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'profiles');
 Promise.all([loadProfiles(), loadSettings(), loadFingerprints()]).catch((error) => toast(error.message, true));

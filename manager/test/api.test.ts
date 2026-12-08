@@ -134,6 +134,23 @@ test('bringing from Chrome waits for a stopped profile and takes only a Chrome p
   }
 });
 
+test('the fingerprinting reads the browser kept are listed per site and can be forgotten', async () => {
+  const profile = (await api('POST', '/api/profiles', { name: 'Reads', os: 'windows' })).body;
+  try {
+    assert.deepEqual((await api('GET', `/api/profiles/${profile.id}/reads`)).body, { sites: [] });
+    const file = join(store.profileDir(profile.id), 'browser', 'Default', 'Proteus Reads.jsonl');
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify({ t: 5, site: 'https://a.example', frame: 'https://a.example', reads: ['canvas.toDataURL'] }) + '\n');
+    const { body } = await api('GET', `/api/profiles/${profile.id}/reads`);
+    assert.equal(body.sites.length, 1);
+    assert.deepEqual(body.sites[0].reads, { 'canvas.toDataURL': 1 });
+    assert.equal((await api('DELETE', `/api/profiles/${profile.id}/reads`)).status, 200);
+    assert.deepEqual((await api('GET', `/api/profiles/${profile.id}/reads`)).body, { sites: [] });
+  } finally {
+    await api('DELETE', `/api/profiles/${profile.id}`);
+  }
+});
+
 test('a profile is exported in one file and imported as a new profile with its browser data', async () => {
   const profile = (await api('POST', '/api/profiles', { name: 'Shop: main', os: 'macos', launchArgs: ['--mute-audio'],
     proxy: { type: 'socks5', host: '127.0.0.1', port: 1080, username: 'u', password: 'secret-pw' } })).body;

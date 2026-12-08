@@ -80,14 +80,17 @@ for rel in changed:
     for _ in range(4):
         command = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: values.get(m.group(1) or m.group(2), ""), command)
     command = command.replace("$ ", " ").replace("$:", ":").replace("$$", "$")
+    # A file may include a header by its own folder's name ("x.h"): the copy's folder
+    # lacks it, so the checkout's folder is searched for quoted includes.
+    home = SRC / pathlib.Path(rel).parent
     # First on the include path, so an edited header is the one that is read.
     if WINDOWS:
         command = re.sub(r" /Fo\S+", " /Zs", command, count=1).replace(" /showIncludes:user", "")
-        command = command.replace("clang-cl ", "clang-cl /I%s " % SCRATCH, 1)
+        command = command.replace("clang-cl ", "clang-cl /I%s /I%s " % (SCRATCH, home), 1)
     else:
         command = re.sub(r" -MF \S+", " -MF %s" % (SCRATCH / "dep.d"), command)
         command = command.replace(" -c ", " -fsyntax-only -c ", 1)
-        command = command.replace("clang++ ", "clang++ -I%s " % SCRATCH, 1)
+        command = command.replace("clang++ ", "clang++ -I%s -iquote %s " % (SCRATCH, home), 1)
     run = subprocess.run(command, shell=True, cwd=OUT, capture_output=True, text=True)
     if run.returncode == 0:
         print("OK    ", rel)
