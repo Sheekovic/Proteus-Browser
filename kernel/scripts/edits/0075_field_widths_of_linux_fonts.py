@@ -14,7 +14,7 @@ So for a profile whose system is Linux, on Windows, the two numbers now come fro
 table of the fonts a Linux profile claims, read from the font files of Ubuntu 24.04
 Desktop (fonts-liberation 2.1.5, fonts-liberation-sans-narrow 1.07.6, fonts-dejavu-core
 2.37, fonts-ubuntu 0.869, fonts-urw-base35 20200910, fonts-noto-core and
-fonts-noto-mono 20201225): the family the field's style names first, or what
+fonts-noto-mono 20201225; kernel/scripts/read-field-widths.py --linux reads it): the family the field's style names first, or what
 Chrome on Linux draws it with. Chrome on Linux asks for Arial, Times New Roman and
 "Monospace" for the generic families, and the font configuration answers Arial with
 Liberation Sans, Times New Roman with Liberation Serif, Courier New with Liberation

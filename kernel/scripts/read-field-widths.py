@@ -13,6 +13,8 @@ has no bold face). Families without a letter x (symbol fonts) and those whose fi
 no plain "Regular" face by that family name (variable fonts) are left out.
 
 usage: read-field-widths.py [fonts dir, default C:/Windows/Fonts]
+       read-field-widths.py --linux <folder of Ubuntu Desktop's unpacked font packages>
+       (the second prints edit 0075's table: the OS/2 average in place of the x advance)
 Run on Windows, from the repository's root."""
 import os
 import re
@@ -103,6 +105,89 @@ def face(data, offset):
     return family, style, upem, x_advance(data, t), x_max - x_min
 
 
+def linux_face(data, offset):
+    """family, weight, upright, unitsPerEm, OS/2 average (the box where there is
+    none, as FreeType does), glyph box width"""
+    t = tables(data, offset)
+    if not all(k in t for k in ("head", "name", "OS/2")):
+        return None
+    head = t["head"][0]
+    upem = struct.unpack_from(">H", data, head + 18)[0]
+    x_min, _, x_max, _ = struct.unpack_from(">hhhh", data, head + 36)
+    os2 = t["OS/2"][0]
+    average = struct.unpack_from(">h", data, os2 + 2)[0]
+    weight = struct.unpack_from(">H", data, os2 + 4)[0]
+    selection = struct.unpack_from(">H", data, os2 + 62)[0]
+    family, _ = names(data, t["name"])
+    return family, weight, not selection & 0x201, upem, average or x_max - x_min, x_max - x_min
+
+
+def font_files(folder):
+    for root, _, files in os.walk(folder):
+        for name in sorted(files):
+            if name.lower().endswith((".ttf", ".ttc", ".otf")):
+                yield os.path.join(root, name)
+
+
+def faces_of(path, read):
+    with open(path, "rb") as handle:
+        data = handle.read()
+    offsets = [0]
+    if data[:4] == b"ttcf":
+        count = struct.unpack_from(">L", data, 8)[0]
+        offsets = list(struct.unpack_from(">%dL" % count, data, 12))
+    for offset in offsets:
+        try:
+            row = read(data, offset)
+        except struct.error:
+            row = None
+        if row:
+            yield row
+
+
+def css_pick(weights, wanted):
+    """The weight CSS font matching takes for `wanted` among `weights`."""
+    if wanted in weights:
+        return wanted
+    if wanted <= 500:
+        # Up to 500 first, then lighter, then heavier.
+        order = (sorted(w for w in weights if wanted < w <= 500) +
+                 sorted((w for w in weights if w < wanted), reverse=True) +
+                 sorted(w for w in weights if w > 500))
+    else:
+        # Heavier first, then lighter.
+        order = (sorted(w for w in weights if w > wanted) +
+                 sorted((w for w in weights if w < wanted), reverse=True))
+    return order[0]
+
+
+def linux_main(folder):
+    """The table of edit 0075: what Chrome on Linux sizes a text field from, for the
+    fonts a Linux profile claims, from a folder of Ubuntu's font files (the font
+    packages of its Desktop manifest, unpacked). The upright face CSS takes for 400
+    and for 700; a variable font's OS/2 table is that of every weight. It prints every
+    claimed family it finds; the edit keeps the 24 whose fields were measured with
+    Chrome on Linux and agreed."""
+    found, slanted = {}, {}
+    for path in font_files(folder):
+        for family, weight, upright, upem, average, box in faces_of(path, linux_face):
+            (found if upright else slanted).setdefault(family, {}).setdefault(weight, (upem, average, box))
+    # A family that has slanted faces alone (Z003) is drawn with them.
+    for family, faces in slanted.items():
+        found.setdefault(family, faces)
+    source = open("manager/src/fingerprint.ts", encoding="utf-8").read().replace("\r", "")
+    fonts = source[source.index("const FONTS:"):]
+    listed = re.findall(r"'([^']+)'", re.search(r"linux: \[(.*?)\],", fonts, re.S).group(1))
+    for name in listed:
+        faces = found.get(name)
+        if not faces:
+            print("# not found: " + name, file=sys.stderr)
+            continue
+        regular = faces[css_pick(list(faces), 400)]
+        bold = faces[css_pick(list(faces), 700)]
+        print('    "%s": (%d, %d, %d, %d, %d, %d),' % ((name.lower(),) + regular + bold))
+
+
 def read_fonts(folder):
     found = {}
     for name in sorted(os.listdir(folder)):
@@ -134,6 +219,9 @@ def claimed_fonts():
 
 
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--linux":
+        linux_main(sys.argv[2])
+        return
     found = read_fonts(sys.argv[1] if len(sys.argv) > 1 else "C:/Windows/Fonts")
     left_out = []
     for name in claimed_fonts():
