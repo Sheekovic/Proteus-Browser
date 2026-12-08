@@ -1,0 +1,30 @@
+# A Windows profile on a machine that is not Windows has Windows' CSS system colours.
+# Sourced by server-test.sh, which provides run/field/check/differ/show and $WORK.
+#
+# Patch 0059. A page reads a system colour by giving it to an element and asking for
+# the computed style. Read on Windows 11 and on a Linux server, the same Windows
+# profile differed in nine names of the light scheme and one of the dark; a red
+# ActiveText is one of creepjs.com's signs of a browser without a window. Linux only:
+# on Windows the colours are the machine's.
+
+decode() { python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$1"; }
+
+echo '{"seed": "1", "uaData": {"platform": "Windows"}}' > "$WORK/colwin.json"
+echo '{"seed": "1", "uaData": {"platform": "Linux"}}' > "$WORK/collinux.json"
+
+PLAIN=$(run syscolors.html)
+WIN=$(run syscolors.html --proteus-config="$WORK/colwin.json")
+LINUX=$(run syscolors.html --proteus-config="$WORK/collinux.json")
+show "no profile"      "$PLAIN"
+show "Windows profile" "$WIN"
+
+# ActiveText LinkText VisitedText ButtonFace ButtonHighlight ButtonShadow ThreeDFace GrayText Highlight Canvas CanvasText
+WINDOWS_LIGHT='0,102,204|0,102,204|0,102,204|240,240,240|240,240,240|240,240,240|240,240,240|109,109,109|0,120,215|255,255,255|0,0,0'
+differ "control: this machine's colours are not Windows'" "$(decode "$(field "$PLAIN" light)")" "$WINDOWS_LIGHT"
+check  "a Windows profile has Windows' colours"            "$(decode "$(field "$WIN" light)")" "$WINDOWS_LIGHT"
+check  "a Linux profile keeps the machine's"               "$(field "$LINUX" light)" "$(field "$PLAIN" light)"
+case "$(decode "$(field "$WIN" dark)")" in
+  *'|25,103,210|18,18,18|255,255,255') echo "ok   in the dark scheme the highlight is Windows' too" ;;
+  *) echo "FAIL the dark scheme ($(decode "$(field "$WIN" dark)"))"; FAIL=1 ;;
+esac
+check  "and a Linux profile's dark scheme is the machine's" "$(field "$LINUX" dark)" "$(field "$PLAIN" dark)"

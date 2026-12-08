@@ -110,6 +110,19 @@ case "$(uname -s)" in
           *) echo "FAIL no adapter for a profile that names a card ($(decode "$(field "$NPROF" webgpu)"))"; FAIL=1 ;;
         esac
         check "and it does not call itself a fallback" "$(field "$NPROF" webgpuFallback)" "false"
+        # Patch 0058: it lists no feature of a phone's card, and a profile of another
+        # system is told the canvas format that system's Chrome prefers.
+        check "and it lists no texture compression of a phone's card" "$(field "$NPROF" webgpuPhone)" "0"
+        check "control: without a claimed system the format is Linux's" "$(field "$NPROF" webgpuFormat)" "rgba8unorm"
+        echo '{"seed": "1", "uaData": {"platform": "Windows"}, "webgpu": {"vendor": "intel", "architecture": "gen-12lp"}}' > "$WORK/wincard.json"
+        echo '{"seed": "1", "uaData": {"platform": "macOS"}, "webgpu": {"vendor": "apple", "architecture": "metal-3"}}' > "$WORK/maccard.json"
+        GPU_FLAGS="--enable-unsafe-swiftshader"
+        NWIN=$(run voices.html --proteus-config="$WORK/wincard.json")
+        NMAC=$(run voices.html --proteus-config="$WORK/maccard.json")
+        GPU_FLAGS="--disable-gpu"
+        check "a Windows profile is told bgra8unorm" "$(field "$NWIN" webgpuFormat)" "bgra8unorm"
+        check "a Mac profile is told bgra8unorm" "$(field "$NMAC" webgpuFormat)" "bgra8unorm"
+        differ "an Apple card keeps the texture compression it has" "$(field "$NMAC" webgpuPhone)" "0"
         ;;
     esac
     ;;

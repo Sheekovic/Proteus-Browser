@@ -1,0 +1,27 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs: the CSS system colours that differ between Chrome
+// on Windows and on Linux, as a page reads them, in the light and the dark scheme.
+const NAMES = ['ActiveText', 'LinkText', 'VisitedText', 'ButtonFace', 'ButtonHighlight', 'ButtonShadow',
+  'ThreeDFace', 'GrayText', 'Highlight', 'Canvas', 'CanvasText'];
+function read(scheme) {
+  const probe = document.createElement('div');
+  probe.style.colorScheme = scheme;
+  document.body.appendChild(probe);
+  const out = NAMES.map((name) => {
+    probe.style.backgroundColor = '';
+    probe.style.backgroundColor = name;
+    return getComputedStyle(probe).backgroundColor.replace(/[rgba() ]/g, '');
+  });
+  probe.remove();
+  return out.join('|');
+}
+const light = read('light');
+const dark = read('dark');
+document.body.innerText = 'RESULT ' + [
+  'light=' + encodeURIComponent(light),
+  'dark=' + encodeURIComponent(dark),
+].join(' ');
+</script>
+</body>
