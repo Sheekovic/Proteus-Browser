@@ -136,7 +136,7 @@ history and bookmarks from the user's own Chrome.
 - [ ] **Voices of the claimed language** — a German Windows has German voices *(needs: readings of other-language systems)*
 - [ ] **A fingerprint inspector** — per profile, which fingerprinting APIs each site read
 - [ ] **One mode model per field** — real, protected, manual, block, or from the proxy, for each surface
-- [ ] **A profile in one file** — export and import of settings and browser data together
+- [x] **A profile in one file** — export and import of settings and browser data together: a `.proteus` file (the profile menu's Export the whole profile, Import a profile…, or GET /api/profiles/:id/export and POST /api/profiles/import); caches and locks stay behind, and reading one back takes only files under the new profile's own folder
 - [ ] **Passwords at rest in the system's key store** — proxy passwords out of profile.json
 
 ## Done before this list existed

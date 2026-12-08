@@ -38,6 +38,8 @@
 //   POST   /api/profiles/:id/tabs/:tab/scroll    {y}: the wheel turned by that many pixels, down when positive
 //   GET    /api/profiles/:id/tabs/:tab/screenshot      a PNG; ?full=1 for the whole page
 //   GET    /api/profiles/:id/cookies                   PUT /api/profiles/:id/cookies  [cookie, ...]
+//   GET    /api/profiles/:id/export                    the profile in one file (.proteus): settings and browser data
+//   POST   /api/profiles/import                        such a file as the body (application/x-proteus-profile): a new profile
 //   GET    /api/chrome/profiles                        the profiles of the user's own Google Chrome
 //   POST   /api/profiles/:id/from-chrome               {chromeProfile, cookies, history, bookmarks}: brought from it (realChrome.ts)
 //
@@ -49,7 +51,8 @@
 //   GET    /api                          this list, as JSON
 //   POST   /mcp                          the same abilities as Model Context Protocol tools (mcp.ts)
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -64,6 +67,7 @@ import { listPresets } from './presets.ts';
 import { handleMcp } from './mcp.ts';
 import { type Profile, validateProxy, ValidationError } from './profile.ts';
 import { toProfileInput } from './profileInput.ts';
+import { ArchiveError, readProfileArchive, writeProfileArchive } from './profileArchive.ts';
 import { checkProxy } from './proxyExit.ts';
 import { chromeUserDataDir, copyFromChrome, listChromeProfiles, RealChromeError } from './realChrome.ts';
 import { NotFoundError, type Store, type StoredFingerprint } from './store.ts';
@@ -90,6 +94,7 @@ const ROUTES = [
   'GET /api/profiles/:id/tabs/:tab/text', 'GET /api/profiles/:id/tabs/:tab/screenshot',
   'POST /api/profiles/:id/tabs/:tab/click', 'POST /api/profiles/:id/tabs/:tab/type', 'POST /api/profiles/:id/tabs/:tab/scroll',
   'GET /api/profiles/:id/cookies', 'PUT /api/profiles/:id/cookies', 'GET /api/chrome/profiles', 'POST /api/profiles/:id/from-chrome',
+  'GET /api/profiles/:id/export', 'POST /api/profiles/import',
   'WS /api/profiles/:id/cdp', 'GET /api/profiles/:id/cdp/json/version', 'GET /api/profiles/:id/cdp/json/list',
   'GET /api/fingerprints', 'POST /api/fingerprints', 'GET /api/fingerprints/:id', 'DELETE /api/fingerprints/:id',
   'POST /mcp',
@@ -293,6 +298,40 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
       // The profiles of the user's own Google Chrome, to bring cookies, history and bookmarks from.
       return sendJson(response, 200, { found: chromeUserDataDir() !== undefined, profiles: await listChromeProfiles() });
     }
+    const exported = /^\/api\/profiles\/([^/]+)\/export$/.exec(path);
+    if (exported && method === 'GET') {
+      const profile = await store.getProfile(exported[1]);
+      // Its running browser changes and locks these files.
+      if (launcher.isRunning(profile.id)) throw new HttpError(409, 'Stop the profile first, then export it.');
+      const fileName = (profile.name.replace(/[^A-Za-z0-9_. -]+/g, '_').trim() || 'profile') + '.proteus';
+      response.writeHead(200, {
+        'Content-Type': 'application/gzip', 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${fileName}"`,
+      });
+      await writeProfileArchive(store.profileDir(profile.id), response);
+      return;
+    }
+    if (path === '/api/profiles/import' && method === 'POST') {
+      // A type no form can send, as for JSON: a web page would need a preflight.
+      const contentType = (request.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+      if (contentType !== 'application/x-proteus-profile') throw new HttpError(415, 'Content-Type must be application/x-proteus-profile');
+      // Unpacked apart first, so that a bad file leaves nothing behind.
+      const staging = join(store.dataDir, `import-${randomUUID()}`);
+      await mkdir(staging, { recursive: true });
+      try {
+        const stored = await readProfileArchive(request, staging);
+        const profile = await store.createProfile(toProfileInput(stored));
+        const into = store.profileDir(profile.id);
+        for (const name of ['browser', PENDING_COOKIES]) {
+          await rename(join(staging, name), join(into, name)).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+        }
+        return sendJson(response, 201, await described(profile));
+      } finally {
+        await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    }
     const fromChrome = /^\/api\/profiles\/([^/]+)\/from-chrome$/.exec(path);
     if (fromChrome && method === 'POST') {
       const id = fromChrome[1];
@@ -489,6 +528,7 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
     if (error instanceof LaunchError) return 502;
     if (error instanceof browser.BrowserError) return 422;
     if (error instanceof RealChromeError) return 409;
+    if (error instanceof ArchiveError) return 400;
     return 500;
   }
 

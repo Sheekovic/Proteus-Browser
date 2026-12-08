@@ -244,6 +244,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg>
         <input id="filter" type="search" placeholder="Find a profile" aria-label="Find a profile">
       </div>
+      <button class="button" id="import-profile" title="A .proteus file exported from Proteus, here or on another computer">Import a profile…</button>
+      <input id="profile-file" type="file" accept=".proteus,application/gzip" hidden>
       <button class="button primary" id="new-profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New profile</button>
     </div>
     <div class="grid" id="profiles"></div>
@@ -622,6 +624,14 @@ function profileCard(p, index) {
       toast('Checking the proxy…');
       toast(describeCheck(await api('POST', '/api/proxy/check', { profileId: p.id })));
     }, '', !p.proxy);
+    item('Export the whole profile', async () => {
+      // Its settings, identity and browser data in one .proteus file, for a backup or another computer.
+      const link = el('a');
+      link.href = `/api/profiles/${p.id}/export`;
+      link.download = '';
+      link.click();
+      toast(`Exporting “${p.name}”…`);
+    }, '', running);
     item('Export cookies', async () => {
       const cookies = await api('GET', `/api/profiles/${p.id}/cookies`);
       const link = el('a');
@@ -882,6 +892,22 @@ $('update-go').addEventListener('click', async () => {
 });
 
 $('new-profile').addEventListener('click', () => drawer(true));
+$('import-profile').addEventListener('click', () => $('profile-file').click());
+$('profile-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  toast(`Importing ${file.name}…`);
+  try {
+    const answer = await fetch('/api/profiles/import', { method: 'POST', headers: { 'Content-Type': 'application/x-proteus-profile' }, body: file });
+    const data = await answer.json();
+    if (!answer.ok) throw new Error(data.error || `import failed (${answer.status})`);
+    toast(`Imported “${data.name}”.`);
+    await loadProfiles();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
 $('new-profile-empty').addEventListener('click', () => drawer(true));
 $('drawer-cancel').addEventListener('click', () => drawer(false));
 $('scrim').addEventListener('click', () => drawer(false));

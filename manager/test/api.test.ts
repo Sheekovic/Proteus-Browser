@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -131,6 +131,37 @@ test('bringing from Chrome waits for a stopped profile and takes only a Chrome p
   } finally {
     await api('POST', `/api/profiles/${profile.id}/stop`);
     await api('DELETE', `/api/profiles/${profile.id}`);
+  }
+});
+
+test('a profile is exported in one file and imported as a new profile with its browser data', async () => {
+  const profile = (await api('POST', '/api/profiles', { name: 'Shop: main', os: 'macos', launchArgs: ['--mute-audio'] })).body;
+  let copyId = '';
+  try {
+    const cookies = join(store.profileDir(profile.id), 'browser', 'Default', 'Cookies');
+    await mkdir(join(cookies, '..'), { recursive: true });
+    await writeFile(cookies, 'cookie database');
+    const exported = await fetch(`${base}/api/profiles/${profile.id}/export`);
+    assert.equal(exported.status, 200);
+    assert.match(exported.headers.get('content-disposition') ?? '', /filename="Shop_ main\.proteus"/);
+    const file = Buffer.from(await exported.arrayBuffer());
+
+    // Not as JSON, nor as a form: a type only a script of this page sends.
+    const wrongType = await fetch(`${base}/api/profiles/import`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: file });
+    assert.equal(wrongType.status, 415);
+    const imported = await fetch(`${base}/api/profiles/import`, { method: 'POST', headers: { 'Content-Type': 'application/x-proteus-profile' }, body: file });
+    assert.equal(imported.status, 201);
+    const copy = await imported.json();
+    copyId = copy.id;
+    assert.notEqual(copy.id, profile.id);
+    for (const key of ['name', 'seed', 'userAgent', 'screen', 'webgl', 'fonts', 'launchArgs']) assert.deepEqual(copy[key], profile[key], key);
+    assert.equal(await readFile(join(store.profileDir(copy.id), 'browser', 'Default', 'Cookies'), 'utf8'), 'cookie database');
+
+    const junk = await fetch(`${base}/api/profiles/import`, { method: 'POST', headers: { 'Content-Type': 'application/x-proteus-profile' }, body: 'junk' });
+    assert.equal(junk.status, 400);
+  } finally {
+    await api('DELETE', `/api/profiles/${profile.id}`);
+    if (copyId) await api('DELETE', `/api/profiles/${copyId}`);
   }
 });
 
