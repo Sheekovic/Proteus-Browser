@@ -10,7 +10,9 @@ button is pressed. Then the release's file for your system is fetched into the d
 folder, its SHA-256 is compared with the one the release lists, it is unpacked, and
 Proteus closes, puts the new kernel, manager and Node.js in the place of the old ones
 and opens again. Profiles and settings are not in the program folder and stay as they
-are. No profile may be running when the new version is put in.
+are. Profiles still running are closed first, as **Stop** closes them, when you press
+**Update** (the bar says how many are open); through the API, `POST /api/update/apply`
+refuses while profiles run unless asked with `{"force": true}`.
 
 - Turn the asking off in the settings ("Ask GitHub at each start…"); the button
   "Check for a newer version" there still asks when pressed.
