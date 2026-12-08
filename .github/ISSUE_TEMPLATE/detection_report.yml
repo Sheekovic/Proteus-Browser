@@ -1,0 +1,73 @@
+name: Detection report
+description: A site or test page tells a Proteus profile from a real browser.
+labels: [detection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports are how Proteus improves. Tell us where, and what the page flagged.
+        The profile's **What sites read** menu item lists what the site measured: it helps a lot.
+        **Never paste proxy lines, passwords, cookies or account details.**
+  - type: input
+    id: page
+    attributes:
+      label: Page or site
+      description: A public test page if you can; for a site that needs an account, its name only.
+      placeholder: https://example.com/fingerprint-test
+    validations:
+      required: true
+  - type: textarea
+    id: flagged
+    attributes:
+      label: What the page flagged
+      description: Its words, or a screenshot with private details covered.
+    validations:
+      required: true
+  - type: textarea
+    id: reads
+    attributes:
+      label: What the site read
+      description: From the profile's menu, **What sites read**, for that site (the kinds and the interfaces).
+  - type: input
+    id: version
+    attributes:
+      label: Proteus version
+      placeholder: "0.1.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: The profile's system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Your computer's system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Connection
+      options:
+        - No proxy
+        - HTTP proxy
+        - SOCKS5 proxy
+  - type: checkboxes
+    id: real
+    attributes:
+      label: Control
+      options:
+        - label: The same page does not flag my own, unmodified Google Chrome on this computer.

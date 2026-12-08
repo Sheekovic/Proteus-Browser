@@ -1,0 +1,23 @@
+name: Idea or request
+description: Something Proteus should do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Check [the roadmap](https://github.com/Sheekovic/Proteus-Browser/blob/kernel-and-manager/ROADMAP.md) first; it may be planned already.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The task or problem, in your own words, before any solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How Proteus could help
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: How you work around it today, or examples from elsewhere.

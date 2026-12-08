@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in Proteus does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A site that tells a profile from a real browser has its own form: *Detection report*.
+        **Never paste proxy lines, passwords, cookies or tokens.** Replace them with `***`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a Windows profile with a SOCKS5 proxy
+        2. Press Start
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Proteus version
+      description: Shown at the foot of the manager's side bar.
+      placeholder: "0.1.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer's system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: The profile's system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS
+        - Not about a profile
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages or logs
+      description: Error messages from the window, or the API's reply. Remove anything private first.
+      render: text

@@ -44,7 +44,41 @@ curl -X POST http://127.0.0.1:5310/api/profiles/<id>/tabs/<tab>/scroll \
 curl -X PUT http://127.0.0.1:5310/api/profiles/<id>/cookies \
      -H 'Content-Type: application/json' \
      -d '[{"name": "sid", "value": "…", "domain": ".example.com", "path": "/", "secure": true}]'
+
+# Bring cookies, history and bookmarks from the user's own Google Chrome (Chrome closed)
+curl http://127.0.0.1:5310/api/chrome/profiles
+curl -X POST http://127.0.0.1:5310/api/profiles/<id>/from-chrome \
+     -H 'Content-Type: application/json' -d '{"chromeProfile": "Default", "cookies": true, "history": true, "bookmarks": true}'
+
+# A whole profile in one file, and back (stopped profiles only)
+curl -o shop.proteus http://127.0.0.1:5310/api/profiles/<id>/export
+curl -X POST http://127.0.0.1:5310/api/profiles/import \
+     -H 'Content-Type: application/x-proteus-profile' --data-binary @shop.proteus
+
+# What each site read to fingerprint the profile, and forgetting it
+curl http://127.0.0.1:5310/api/profiles/<id>/reads
+curl -X DELETE http://127.0.0.1:5310/api/profiles/<id>/reads
+
+# Withhold surfaces from sites, and add switches of your own
+curl -X PATCH http://127.0.0.1:5310/api/profiles/<id> -H 'Content-Type: application/json' \
+     -d '{"block": {"canvas": false, "audio": false, "webgl": false, "webgpu": true, "location": true},
+          "launchArgs": ["--mute-audio"], "notes": "work account"}'
 ```
+
+**Modes of what sites measure.** Each surface is *protected* (the profile's own
+values, the same on every visit), *real* (this machine's) or *blocked* (withheld):
+`noise.canvas` / `noise.audio` switch between protected and real, and `block` holds
+one boolean per surface (`canvas`, `audio`, `webgl`, `webgpu`, `location`). Few real
+browsers block anything, so a blocked surface stands out; it is off unless chosen.
+
+**WebRTC behind a SOCKS5 proxy.** When the proxy relays UDP (SOCKS5 UDP ASSOCIATE),
+the profile's WebRTC traffic goes through it: STUN finds the proxy's address the real
+way and calls connect. Behind an HTTP proxy, or a SOCKS5 one without UDP, WebRTC has
+no UDP and shows a made-up candidate with the exit's address.
+
+**Proxy passwords** are kept sealed in `profile.json`, with a key the system protects
+(DPAPI on Windows). The API takes and returns them readable; an exported `.proteus`
+file holds the password readable too.
 
 `GET /api` lists every route; they are described at the top of
 [`manager/src/server.ts`](../manager/src/server.ts).
