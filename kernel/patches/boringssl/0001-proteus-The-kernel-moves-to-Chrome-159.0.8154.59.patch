@@ -1,22 +1,21 @@
-From cae83e7a37bab9cfa4916f58f6976f3b0817e901 Mon Sep 17 00:00:00 2001
+From 3dac08e99cd98163b00872939907073419979d43 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
-Date: Thu, 19 Nov 2026 20:34:27 +0000
-Subject: [PATCH] proteus: cipher suites and signature algorithms of a
- ClientHello as given
+Date: Wed, 9 Dec 2026 20:02:06 +0000
+Subject: [PATCH] proteus: The kernel moves to Chrome 159.0.8154.59
 
 ---
  include/openssl/ssl.h   | 13 +++++++++++++
- ssl/extensions.cc       | 11 +++++++++++
+ ssl/extensions.cc       |  9 +++++++++
  ssl/handshake_client.cc | 10 ++++++++++
  ssl/internal.h          |  5 +++++
  ssl/ssl_lib.cc          | 13 +++++++++++++
- 5 files changed, 52 insertions(+)
+ 5 files changed, 50 insertions(+)
 
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index e42a0ac08..232365438 100644
+index b5a149db7..5b6434c3d 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -5687,6 +5687,19 @@ OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
+@@ -5686,6 +5686,19 @@ OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
  // permute extensions. For now, this is only implemented for the ClientHello.
  OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
  
@@ -37,16 +36,14 @@ index e42a0ac08..232365438 100644
  // record with `ssl`.
  OPENSSL_EXPORT size_t SSL_max_seal_overhead(const SSL *ssl);
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index db650c8bf..eb0f36358 100644
+index 8d0b99fc6..a6fd3717c 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -1028,6 +1028,17 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
-       !CBB_add_u16_length_prefixed(&contents, &sigalgs_cbb)) {
+@@ -1036,6 +1036,15 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+                    ssl_get_grease_value(hs, ssl_grease_signature_algorithm))) {
      return false;
    }
-+  // Proteus: the list as given, in place of the verify preferences, and
-+  // without the fake one put before them (a browser that is given a list here
-+  // does not send one).
++  // Proteus: the list as given, in place of the verify preferences.
 +  if (!hs->config->proteus_hello_sigalgs.empty()) {
 +    for (uint16_t sigalg : hs->config->proteus_hello_sigalgs) {
 +      if (!CBB_add_u16(&sigalgs_cbb, sigalg)) {
@@ -55,9 +52,9 @@ index db650c8bf..eb0f36358 100644
 +    }
 +    return CBB_flush(out_compressible);
 +  }
-   // Add a fake signature algorithm. See RFC 8701.
-   if (hs->ssl->ctx->grease_enabled &&
-       !CBB_add_u16(&sigalgs_cbb,
+   if (!tls12_add_verify_sigalgs(hs, &sigalgs_cbb) ||
+       !CBB_flush(out_compressible)) {
+     return false;
 diff --git a/ssl/handshake_client.cc b/ssl/handshake_client.cc
 index 3d57f34da..e4da41632 100644
 --- a/ssl/handshake_client.cc
@@ -96,7 +93,7 @@ index bff133b11..555b5b4b1 100644
    // workaround for https://bugs.openjdk.java.net/browse/JDK-8211806.
    bool jdk11_workaround : 1;
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index 4a53066c1..d0e4d11e3 100644
+index f28a49b73..1ea175d5d 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
 @@ -3321,6 +3321,19 @@ void SSL_set_permute_extensions(SSL *ssl, int enabled) {

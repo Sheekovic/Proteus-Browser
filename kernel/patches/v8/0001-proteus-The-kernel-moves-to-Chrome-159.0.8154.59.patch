@@ -1,9 +1,7 @@
-From 825c5192db486119ddd6a2d7551f21a82b88b7ce Mon Sep 17 00:00:00 2001
+From 60f0c264c0c57235740fc87839ef5b510b04a3f7 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
-Date: Wed, 9 Dec 2026 04:52:24 +0000
-Subject: [PATCH] proteus: Edits 0079 and 0080: a shown page keeps the focus
- with keepFocus, and code a debugger client runs in a page is not in its
- stacks or caller (V8)
+Date: Wed, 9 Dec 2026 20:02:10 +0000
+Subject: [PATCH] proteus: The kernel moves to Chrome 159.0.8154.59
 
 ---
  src/builtins/accessors.cc              | 20 ++++++++++++++++++++
@@ -13,7 +11,7 @@ Subject: [PATCH] proteus: Edits 0079 and 0080: a shown page keeps the focus
  4 files changed, 47 insertions(+), 3 deletions(-)
 
 diff --git a/src/builtins/accessors.cc b/src/builtins/accessors.cc
-index c3223b6448e..0eed00cfcf1 100644
+index 34005cb7ff0..c0bb15d3e0f 100644
 --- a/src/builtins/accessors.cc
 +++ b/src/builtins/accessors.cc
 @@ -635,6 +635,22 @@ class FrameFunctionIterator {
@@ -51,7 +49,7 @@ index c3223b6448e..0eed00cfcf1 100644
    if (!AllowAccessToFunction(isolate->context(), *caller)) {
      return {};
 diff --git a/src/debug/debug-evaluate.cc b/src/debug/debug-evaluate.cc
-index 0f27ba101f1..a93ce2d47c5 100644
+index cf76ce5bae5..f115dd66c86 100644
 --- a/src/debug/debug-evaluate.cc
 +++ b/src/debug/debug-evaluate.cc
 @@ -33,8 +33,11 @@ namespace internal {
@@ -69,10 +67,10 @@ index 0f27ba101f1..a93ce2d47c5 100644
    ScriptCompiler::CompilationDetails compilation_details;
    return Compiler::GetSharedFunctionInfoForScript(
 diff --git a/src/execution/isolate.cc b/src/execution/isolate.cc
-index 24685d3983c..064ed8e673e 100644
+index cecce29db95..a9620e09fbd 100644
 --- a/src/execution/isolate.cc
 +++ b/src/execution/isolate.cc
-@@ -972,6 +972,22 @@ int GetGeneratorBytecodeOffset(
+@@ -973,6 +973,22 @@ int GetGeneratorBytecodeOffset(
           (BytecodeArray::kHeaderSize - kHeapObjectTag);
  }
  
@@ -95,7 +93,7 @@ index 24685d3983c..064ed8e673e 100644
  class CallSiteBuilder {
   public:
    CallSiteBuilder(Isolate* isolate, FrameSkipMode mode, uint32_t limit,
-@@ -1188,6 +1204,10 @@ class CallSiteBuilder {
+@@ -1190,6 +1206,10 @@ class CallSiteBuilder {
    }
  
    bool IsNotHidden(DirectHandle<JSFunction> function) {
@@ -107,10 +105,10 @@ index 24685d3983c..064ed8e673e 100644
      //               by default.
      if (!v8_flags.experimental_stack_trace_frames &&
 diff --git a/src/inspector/v8-runtime-agent-impl.cc b/src/inspector/v8-runtime-agent-impl.cc
-index ac4cd7f119b..c6ce5547503 100644
+index 7bc03f24bbb..8a3cc4f45b4 100644
 --- a/src/inspector/v8-runtime-agent-impl.cc
 +++ b/src/inspector/v8-runtime-agent-impl.cc
-@@ -153,7 +153,8 @@ void innerCallFunctionOn(
+@@ -185,7 +185,8 @@ void innerCallFunctionOn(
    v8::MaybeLocal<v8::Value> maybeFunctionValue;
    v8::Local<v8::Script> functionScript;
    if (inspector
@@ -118,8 +116,8 @@ index ac4cd7f119b..c6ce5547503 100644
 +          ->compileScript(scope.context(), "(" + expression + ")",
 +                          String16("devtools://proteus-evaluate"))  // Proteus: patch 0080
            .ToLocal(&functionScript)) {
-     v8::MicrotasksScope microtasksScope(scope.context(),
-                                         v8::MicrotasksScope::kRunMicrotasks);
+     v8::MicrotasksScope microtasksScope(
+         scope.context(), throwOnSideEffect
 -- 
 2.43.0
 

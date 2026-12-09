@@ -1,18 +1,17 @@
-From d1f853aad0311f32771612100fad63a5c5e0aae2 Mon Sep 17 00:00:00 2001
+From 1e0ddc2d543c1ae9a0bed6d093677f626f56e1eb Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
-Date: Sat, 5 Dec 2026 18:54:11 +0000
-Subject: [PATCH] proteus: Chrome 158.0.8127.108, built-in AI answered for as
- Chrome answers, ANGLE limits in the series
+Date: Wed, 9 Dec 2026 20:02:07 +0000
+Subject: [PATCH] proteus: The kernel moves to Chrome 159.0.8154.59
 
 ---
  src/libANGLE/Context.cpp | 121 +++++++++++++++++++++++++++++++++++++++
  1 file changed, 121 insertions(+)
 
 diff --git a/src/libANGLE/Context.cpp b/src/libANGLE/Context.cpp
-index 5c0f686891..bec44d6d5e 100644
+index 9bb231cb8d..f9e68754cc 100644
 --- a/src/libANGLE/Context.cpp
 +++ b/src/libANGLE/Context.cpp
-@@ -4317,6 +4317,122 @@ Extensions Context::generateSupportedExtensions() const
+@@ -4287,6 +4287,122 @@ Extensions Context::generateSupportedExtensions() const
      return supportedExtensions;
  }
  
@@ -135,7 +134,7 @@ index 5c0f686891..bec44d6d5e 100644
  void Context::initCaps()
  {
      Caps *caps = mState.getMutableCaps();
-@@ -4448,6 +4564,11 @@ void Context::initCaps()
+@@ -4418,6 +4534,11 @@ void Context::initCaps()
  
      const Limitations &limitations = getLimitations();
  
