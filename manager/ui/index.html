@@ -787,7 +787,17 @@ $('filter').addEventListener('input', renderProfiles);
 function describeCheck(check) {
   if (check.error) return 'The proxy failed: ' + check.error;
   const shown = check.ipv4 || check.ip;
-  return `The proxy works: it comes out at ${shown}${check.timezone ? ' (' + check.timezone + ')' : ''}, in ${(check.ms / 1000).toFixed(1)} s.`;
+  let text = `The proxy works: it comes out at ${shown}${check.timezone ? ' (' + check.timezone + ')' : ''}, in ${(check.ms / 1000).toFixed(1)} s.`;
+  const r = check.reputation;
+  if (r) {
+    const kind = { residential: 'home address', hosting: 'datacenter', mobile: 'mobile network' }[r.connection] || r.connection;
+    const verdict = { good: 'good for bot checks', risky: 'risky for bot checks', bad: 'likely to be challenged by bot checks' }[r.rating] || r.rating;
+    const parts = [kind];
+    if (r.flaggedProxy) parts.push('flagged as a proxy or VPN');
+    if (r.operator) parts.push(r.operator);
+    text += ` The address is a ${parts.join(', ')} — ${verdict}.`;
+  }
+  return text;
 }
 
 let editing = null;   // The profile the drawer is changing, or null while it makes new ones.

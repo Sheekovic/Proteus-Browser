@@ -255,15 +255,80 @@ export function withProxyExit(profile: Profile, exit: ProxyExit): Profile {
   };
 }
 
+/**
+ * How the exit's address is seen by a reputation service: the kind of network it is on
+ * and whether it is flagged as a proxy. A datacenter address, or one flagged as a
+ * proxy or VPN, is the main reason a bot check (hCaptcha and the like) shows a puzzle
+ * or refuses, however real the browser looks.
+ */
+export interface ProxyReputation {
+  /** The network the exit is on: a home line, a datacenter, a mobile carrier, or unknown. */
+  connection: 'residential' | 'hosting' | 'mobile' | 'unknown';
+  /** The service recognised the exit as a proxy, VPN or Tor node. */
+  flaggedProxy: boolean;
+  /** What it means for passing bot checks: good, risky, or likely to be challenged. */
+  rating: 'good' | 'risky' | 'bad';
+  /** The network's number, when the service gave it ("AS15169"). */
+  asn?: string;
+  /** Who runs the network, when the service gave it ("Google LLC"). */
+  operator?: string;
+}
+
+/**
+ * ip-api.com, asked about the caller itself (no address in the path), so that going
+ * through the proxy scores the exit and never the machine's own address. Free, needs
+ * no key, http only, and limited to 45 calls a minute — enough for a button.
+ */
+const REPUTATION_URL = 'http://ip-api.com/json/?fields=status,message,countryCode,proxy,hosting,mobile,as,asname,isp,org,query';
+
+/** Reads a reputation out of the JSON ip-api returns, or null when it cannot be read. */
+export function parseReputation(json: string): ProxyReputation | null {
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (typeof data.status === 'string' && data.status !== 'success') return null;
+  const proxy = data.proxy === true;
+  const hosting = data.hosting === true;
+  const mobile = data.mobile === true;
+  // A clean home line reads as none of the three flags; the order matters for the kind.
+  const connection: ProxyReputation['connection'] = hosting ? 'hosting' : mobile ? 'mobile' : 'residential';
+  // A datacenter address, or one known as a proxy or VPN, is what a bot check turns away.
+  const rating: ProxyReputation['rating'] = proxy || hosting ? 'bad' : 'good';
+  const reputation: ProxyReputation = { connection, flaggedProxy: proxy, rating };
+  const as = typeof data.as === 'string' ? data.as.trim() : '';
+  if (/^AS\d+/.test(as)) reputation.asn = as.split(/\s+/)[0];
+  const operator = [data.asname, data.isp, data.org].find((value) => typeof value === 'string' && value.trim() !== '');
+  if (typeof operator === 'string') reputation.operator = operator.trim();
+  return reputation;
+}
+
+/**
+ * Goes through `proxy` to the reputation service and scores the exit, or returns null
+ * when it cannot be reached (the score is an extra, never a reason the check fails).
+ */
+export async function scoreProxy(proxy: ProxySettings): Promise<ProxyReputation | null> {
+  try {
+    return parseReputation(await getThroughProxy(proxy, new URL(REPUTATION_URL)));
+  } catch {
+    return null;
+  }
+}
+
 /** What a proxy looks like from outside, and how long it took to find out. */
 export interface ProxyCheck extends ProxyExit {
   /** Milliseconds from asking to the answer, through the proxy. */
   ms: number;
+  /** How the exit's address scores, when the reputation service could be reached. */
+  reputation?: ProxyReputation;
 }
 
 /**
  * Tries `proxy`: goes through it to the lookup services and reports where it comes
- * out. Throws, with the reason, when it cannot be used.
+ * out, with a reputation for the exit when one can be had. Throws, with the reason,
+ * when the proxy cannot be used at all.
  */
 export async function checkProxy(proxy: ProxySettings, lookupSetting: string): Promise<ProxyCheck> {
   if (lookupServices(lookupSetting).length === 0) {
@@ -271,5 +336,7 @@ export async function checkProxy(proxy: ProxySettings, lookupSetting: string): P
   }
   const started = Date.now();
   const exit = await lookupProxyExit(proxy, lookupSetting);
-  return { ...exit, ms: Date.now() - started };
+  const ms = Date.now() - started;
+  const reputation = await scoreProxy(proxy);
+  return { ...exit, ms, ...(reputation ? { reputation } : {}) };
 }

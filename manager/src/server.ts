@@ -375,7 +375,8 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
       try {
         const check = await checkProxy(proxy, (await store.getSettings()).exitLookupUrl);
         // Remembered, so the profiles using this proxy can show where it comes out.
-        const { ms: _ms, ...exit } = check;
+        // The timing and the reputation belong to the check, not to the stored exit.
+        const { ms: _ms, reputation: _reputation, ...exit } = check;
         await launcher.noteExit(proxy, exit);
         return sendJson(response, 200, check);
       } catch (error) {

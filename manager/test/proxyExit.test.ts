@@ -7,7 +7,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer, connect, type Server } from 'node:net';
 import { after, before, test } from 'node:test';
 
-import { lookupProxyExit, lookupServices, parseExit, withProxyExit } from '../src/proxyExit.ts';
+import { lookupProxyExit, lookupServices, parseExit, parseReputation, withProxyExit } from '../src/proxyExit.ts';
 import { languagesOf } from '../src/languages.ts';
 import type { Profile } from '../src/profile.ts';
 import { setTunnelTimeoutForTests } from '../src/proxyRelay.ts';
@@ -136,6 +136,29 @@ test('WebRTC shows the IPv4 address of an exit that answered over IPv6', () => {
   assert.equal(withProxyExit(blank, { ip: '203.0.113.50', timezone: '' }).webrtcPublicIp, '203.0.113.50');
   assert.equal(withProxyExit({ ...blank, webrtcPublicIp: '198.51.100.1' }, { ip: '203.0.113.50', timezone: '' }).webrtcPublicIp,
                '198.51.100.1', 'what the user set stays');
+});
+
+test('a datacenter or flagged exit is rated bad, a clean home line good', () => {
+  const datacenter = parseReputation('{"status":"success","proxy":false,"hosting":true,"mobile":false,"as":"AS14061 DigitalOcean, LLC","asname":"DIGITALOCEAN-ASN","isp":"DigitalOcean","org":""}');
+  assert.deepEqual(datacenter, { connection: 'hosting', flaggedProxy: false, rating: 'bad', asn: 'AS14061', operator: 'DIGITALOCEAN-ASN' });
+
+  const flagged = parseReputation('{"status":"success","proxy":true,"hosting":false,"mobile":false,"as":"AS9009 M247","isp":"M247 Europe"}');
+  assert.equal(flagged?.rating, 'bad');
+  assert.equal(flagged?.flaggedProxy, true);
+  assert.equal(flagged?.connection, 'residential');
+
+  const home = parseReputation('{"status":"success","proxy":false,"hosting":false,"mobile":false,"as":"AS3215 Orange S.A.","asname":"Orange S.A.","isp":"Orange"}');
+  assert.deepEqual(home, { connection: 'residential', flaggedProxy: false, rating: 'good', asn: 'AS3215', operator: 'Orange S.A.' });
+
+  const mobile = parseReputation('{"status":"success","proxy":false,"hosting":false,"mobile":true,"isp":"Vodafone"}');
+  assert.equal(mobile?.connection, 'mobile');
+  assert.equal(mobile?.rating, 'good');
+  assert.equal(mobile?.operator, 'Vodafone');
+});
+
+test('an unreadable or failed reputation reply is null, not a bad rating', () => {
+  assert.equal(parseReputation('not json'), null);
+  assert.equal(parseReputation('{"status":"fail","message":"private range"}'), null);
 });
 
 test('the country of an exit is read whatever the service calls it', () => {
