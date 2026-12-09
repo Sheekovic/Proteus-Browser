@@ -93,6 +93,72 @@ const MEDIA_QUERIES = ['(hover: hover)', '(any-hover: hover)', '(pointer: fine)'
 // Chrome this is the profile's device and differs on purpose; between two machines
 // running one profile it is what should not differ.
 const hash = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
+// Font names looked for, the same list as manager/ui/collect.html: only these names are
+// tested, never the device's whole font list.
+const FONT_CANDIDATES = [
+  // Windows
+  'Arial', 'Arial Black', 'Bahnschrift', 'Calibri', 'Cambria', 'Cambria Math', 'Candara', 'Cascadia Code',
+  'Cascadia Mono', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Ebrima',
+  'Franklin Gothic Medium', 'Gabriola', 'Gadugi', 'Georgia', 'HoloLens MDL2 Assets', 'Impact', 'Ink Free',
+  'Javanese Text', 'Leelawadee UI', 'Lucida Console', 'Lucida Sans Unicode', 'Malgun Gothic', 'Marlett',
+  'Microsoft Himalaya', 'Microsoft JhengHei', 'Microsoft JhengHei UI', 'Microsoft New Tai Lue',
+  'Microsoft PhagsPa', 'Microsoft Sans Serif', 'Microsoft Tai Le', 'Microsoft YaHei', 'Microsoft YaHei UI',
+  'Microsoft Yi Baiti', 'MingLiU-ExtB', 'MingLiU_HKSCS-ExtB', 'Mongolian Baiti', 'MS Gothic', 'MS PGothic',
+  'MS UI Gothic', 'MV Boli', 'Myanmar Text', 'Nirmala UI', 'NSimSun', 'Palatino Linotype', 'PMingLiU-ExtB',
+  'Sans Serif Collection', 'Segoe Fluent Icons', 'Segoe MDL2 Assets', 'Segoe Print', 'Segoe Script',
+  'Segoe UI', 'Segoe UI Emoji', 'Segoe UI Historic', 'Segoe UI Symbol', 'Segoe UI Variable Display',
+  'Segoe UI Variable Small', 'Segoe UI Variable Text', 'SimSun', 'SimSun-ExtB', 'Sitka Banner',
+  'Sitka Display', 'Sitka Heading', 'Sitka Small', 'Sitka Subheading', 'Sitka Text', 'Sylfaen', 'Symbol',
+  'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana', 'Webdings', 'Wingdings', 'Yu Gothic', 'Yu Gothic UI',
+  // Office and other common additions on Windows
+  'Agency FB', 'Algerian', 'Aptos', 'Aptos Display', 'Arial Narrow', 'Arial Rounded MT Bold', 'Baskerville Old Face',
+  'Bell MT', 'Berlin Sans FB', 'Bodoni MT', 'Book Antiqua', 'Bookman Old Style', 'Bradley Hand ITC',
+  'Britannic Bold', 'Broadway', 'Brush Script MT', 'Californian FB', 'Calisto MT', 'Castellar', 'Centaur',
+  'Century', 'Century Gothic', 'Century Schoolbook', 'Colonna MT', 'Cooper Black', 'Copperplate Gothic Bold',
+  'Curlz MT', 'Dubai', 'Elephant', 'Engravers MT', 'Eras ITC', 'Felix Titling', 'Footlight MT Light', 'Forte',
+  'Franklin Gothic Book', 'Freestyle Script', 'French Script MT', 'Garamond', 'Gigi', 'Gill Sans MT',
+  'Gloucester MT Extra Condensed', 'Goudy Old Style', 'Haettenschweiler', 'Harrington', 'High Tower Text',
+  'Imprint MT Shadow', 'Informal Roman', 'Jokerman', 'Juice ITC', 'Kristen ITC', 'Kunstler Script',
+  'Lucida Bright', 'Lucida Calligraphy', 'Lucida Fax', 'Lucida Handwriting', 'Lucida Sans',
+  'Lucida Sans Typewriter', 'Magneto', 'Maiandra GD', 'Matura MT Script Capitals', 'Mistral',
+  'Modern No. 20', 'Monotype Corsiva', 'MS Outlook', 'MS Reference Sans Serif', 'MT Extra', 'Niagara Engraved',
+  'OCR A Extended', 'Old English Text MT', 'Onyx', 'Palace Script MT', 'Papyrus', 'Parchment', 'Perpetua',
+  'Playbill', 'Poor Richard', 'Pristina', 'Rage Italic', 'Ravie', 'Rockwell', 'Script MT Bold',
+  'Segoe UI Light', 'Segoe UI Semibold', 'Showcard Gothic', 'Snap ITC', 'Stencil', 'Tempus Sans ITC',
+  'Tw Cen MT', 'Viner Hand ITC', 'Vivaldi', 'Vladimir Script', 'Wide Latin', 'Wingdings 2', 'Wingdings 3',
+  // macOS
+  'American Typewriter', 'Andale Mono', 'Apple Chancery', 'Apple Color Emoji', 'Apple SD Gothic Neo',
+  'Arial Unicode MS', 'Avenir', 'Avenir Next', 'Avenir Next Condensed', 'Baskerville', 'Big Caslon',
+  'Bodoni 72', 'Bradley Hand', 'Chalkboard', 'Chalkboard SE', 'Chalkduster', 'Charter', 'Cochin',
+  'Copperplate', 'Courier', 'Didot', 'Futura', 'Geneva', 'Gill Sans', 'Helvetica', 'Helvetica Neue',
+  'Herculanum', 'Hiragino Sans', 'Hoefler Text', 'Lucida Grande', 'Luminari', 'Marker Felt', 'Menlo',
+  'Monaco', 'Noteworthy', 'Optima', 'Palatino', 'Phosphate', 'PingFang SC', 'PT Sans', 'PT Serif',
+  'Savoye LET', 'SF Pro', 'SignPainter', 'Skia', 'Snell Roundhand', 'Times', 'Trattatello', 'Zapfino',
+  // Linux
+  'Cantarell', 'C059', 'D050000L', 'DejaVu Sans', 'DejaVu Sans Mono', 'DejaVu Serif', 'Droid Sans',
+  'FreeMono', 'FreeSans', 'FreeSerif', 'Liberation Mono', 'Liberation Sans', 'Liberation Sans Narrow',
+  'Liberation Serif', 'Nimbus Mono PS', 'Nimbus Roman', 'Nimbus Sans', 'Nimbus Sans Narrow',
+  'Noto Color Emoji', 'Noto Mono', 'Noto Sans', 'Noto Sans CJK JP', 'Noto Sans Mono', 'Noto Serif',
+  'Noto Serif CJK JP', 'P052', 'Standard Symbols PS', 'Ubuntu', 'Ubuntu Condensed', 'Ubuntu Mono',
+  'URW Bookman', 'URW Gothic', 'Z003',
+  // Android and others
+  'Roboto', 'Open Sans', 'Source Code Pro', 'Fira Sans', 'Fira Code', 'Inter',
+];
+// Each name this device draws with a font of its own, with its width in sans-serif.
+function readFonts() {
+  const context = document.createElement('canvas').getContext('2d');
+  const sample = 'mmMwWLliI0O&1@#$% abcdefghijklmnopqrstuvwxyz';
+  const bases = ['monospace', 'sans-serif', 'serif'];
+  const width = (family) => { context.font = '72px ' + family; return context.measureText(sample).width; };
+  const baseWidths = bases.map(width);
+  const found = {};
+  for (const name of FONT_CANDIDATES) {
+    const widths = bases.map((base) => width('"' + name + '", ' + base));
+    if (widths.some((w, i) => w !== baseWidths[i])) found[name] = Math.round(widths[1] * 100) / 100;
+  }
+  return { bases: baseWidths.map((w) => Math.round(w * 100) / 100), found };
+}
+
 window.readMachine = async () => {
   const out = {};
   const safe = async (name, run) => { try { out[name] = await run(); } catch (error) { out[name] = 'threw ' + error.name + ': ' + error.message; } };
@@ -431,6 +497,22 @@ window.read = async () => {
   await safe('keyboard', async () => navigator.keyboard ? [...(await timed(navigator.keyboard.getLayoutMap(), 3000)).entries?.() ?? []].length : 'none');
   await safe('wasm', () => ({ simd: WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])),
     names: own(WebAssembly), jspi: typeof WebAssembly.Suspending, sharedMemory: typeof SharedArrayBuffer }));
+  // What a profile of this kind of device needs and the rest of the page does not read.
+  await safe('voiceUris', () => timed(new Promise((ok) => { const give = () => { const voices = speechSynthesis.getVoices(); if (voices.length) ok(voices.map((v) => v.name + '|' + v.voiceURI)); };
+    give(); speechSynthesis.addEventListener('voiceschanged', give); }), 5000));
+  await safe('fonts', () => readFonts());
+  await safe('screenEdges', () => ({ availTop: screen.availTop, availLeft: screen.availLeft, left: screen.left, top: screen.top,
+    visualViewport: window.visualViewport ? [visualViewport.width, visualViewport.height, visualViewport.scale] : 'none' }));
+  await safe('connectionKind', () => navigator.connection ? { type: navigator.connection.type ?? 'none', downlinkMax: navigator.connection.downlinkMax ?? 'none' } : 'none');
+  await safe('systemFonts', () => { const probe = document.createElement('span'); probe.textContent = 'Proteus'; document.body.append(probe); const answers = {};
+    for (const keyword of ['caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar', '16px system-ui', '16px -apple-system', '16px BlinkMacSystemFont']) {
+      probe.style.font = ''; probe.style.font = keyword; const style = getComputedStyle(probe); answers[keyword] = style.fontFamily + '|' + style.fontSize + '|' + style.fontWeight + '|' + probe.getBoundingClientRect().width; }
+    probe.remove(); return answers; });
+  await safe('emojiWidths', () => { const context = document.createElement('canvas').getContext('2d'); const answers = {};
+    const text = String.fromCodePoint(0x1F600, 0x1F44D, 0x1F1FA, 0x1F1F8, 0x2764, 0xFE0F, 0x1F9D1, 0x200D, 0x1F4BB);
+    for (const family of ['sans-serif', 'serif', 'monospace', 'emoji', 'NoSuchFamily', '"Apple Color Emoji"', '"Segoe UI Emoji"', '"Noto Color Emoji"']) { context.font = '32px ' + family; answers[family] = Math.round(context.measureText(text).width * 100) / 100; }
+    return answers; });
+  await safe('keyboardLayout', async () => navigator.keyboard ? Object.fromEntries([...(await timed(navigator.keyboard.getLayoutMap(), 3000)).entries()].sort()) : 'none');
   await safe('sent', async () => servedByTool ? (await fetch('/sent')).json() : 'not served by compare-chrome.mjs');
   await safe('machine', () => readMachine());
   await safe('speed', () => readSpeed());
