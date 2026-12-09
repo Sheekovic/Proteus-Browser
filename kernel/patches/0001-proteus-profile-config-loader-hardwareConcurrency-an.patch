@@ -1,7 +1,7 @@
 From 429bc062ce241b3b8c5538c01f2bb31ea150505c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Sun, 15 Nov 2026 11:38:58 +0000
-Subject: [PATCH 01/41] proteus: profile config loader, hardwareConcurrency and
+Subject: [PATCH 01/42] proteus: profile config loader, hardwareConcurrency and
  deviceMemory overrides
 
 ---

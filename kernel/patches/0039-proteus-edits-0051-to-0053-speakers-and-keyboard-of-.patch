@@ -1,7 +1,7 @@
 From b32718fbd662b468fecaa6bacb4563029d3127c7 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 7 Dec 2026 15:26:55 +0000
-Subject: [PATCH 39/41] proteus: edits 0051 to 0053: speakers and keyboard of
+Subject: [PATCH 39/42] proteus: edits 0051 to 0053: speakers and keyboard of
  the profile, processor tier from its cores, light or dark from the profile
 
 ---

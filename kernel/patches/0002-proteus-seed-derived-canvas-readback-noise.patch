@@ -1,7 +1,7 @@
 From eff42805adf98e49e0c538d463534b7bbf111f48 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Sun, 15 Nov 2026 11:50:25 +0000
-Subject: [PATCH 02/41] proteus: seed-derived canvas readback noise
+Subject: [PATCH 02/42] proteus: seed-derived canvas readback noise
 
 ---
  base/proteus/proteus_config.cc                |   1 +

@@ -1,7 +1,7 @@
 From a8d1ea6f8f077b18009f09f2df2fd2d3ad41bf7d Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Sun, 15 Nov 2026 17:20:47 +0000
-Subject: [PATCH 12/41] proteus: speech synthesis voices and WebGPU adapter
+Subject: [PATCH 12/42] proteus: speech synthesis voices and WebGPU adapter
  info from the profile
 
 ---
