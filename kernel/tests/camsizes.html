@@ -39,6 +39,18 @@ async function ask(key, constraints) {
   await ask('small', { width: { exact: 320 }, height: { exact: 240 } });
   await ask('full', { width: { exact: 1920 }, height: { exact: 1080 } });
   await ask('odd', { width: { ideal: 1000 }, height: { ideal: 700 } });
+  // Each camera listed, opened by its id: the largest picture it gives, or why not.
+  const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'videoinput');
+  for (const [index, camera] of cameras.entries()) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: camera.deviceId } } });
+      const capabilities = stream.getVideoTracks()[0].getCapabilities();
+      out.push('cam' + index + '=' + capabilities.width.max + 'x' + capabilities.height.max);
+      for (const each of stream.getTracks()) each.stop();
+    } catch (error) {
+      out.push('cam' + index + '=' + error.name);
+    }
+  }
   document.body.innerText = 'RESULT ' + out.join(' ');
 })();
 </script>

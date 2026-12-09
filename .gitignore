@@ -8,3 +8,4 @@
 
 # The folder for trying the current state (release/update-dist.ps1)
 /dist/
+__pycache__/

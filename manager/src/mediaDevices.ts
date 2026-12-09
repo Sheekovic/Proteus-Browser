@@ -18,6 +18,13 @@ export interface MediaDevice {
    * device it would choose itself; absent for a device.
    */
   id?: 'default' | 'communications';
+  /**
+   * For a camera: the largest picture it gives. The kernel's stand-in camera offers
+   * the usual sizes up to this one; without it, those of a computer's camera (1280 by
+   * 720) or a phone's (1920 by 1080).
+   */
+  width?: number;
+  height?: number;
 }
 
 export interface MediaDevices {
@@ -42,7 +49,8 @@ function windowsAudio(name: string): MediaDevice[] {
 }
 
 // A sound chip and the laptop cameras sold with it. The numbers after a camera's name
-// are its USB vendor and product ids, as Chrome prints them.
+// are its USB vendor and product ids, as Chrome prints them. These are "HD" laptop
+// cameras: 1280 by 720 at most.
 const WINDOWS_AUDIO = [
   { microphone: 'Microphone (Realtek(R) Audio)', speakers: 'Speakers (Realtek(R) Audio)' },
   { microphone: 'Microphone Array (Realtek(R) Audio)', speakers: 'Speakers (Realtek(R) Audio)' },
@@ -54,10 +62,15 @@ const WINDOWS_CAMERAS = [
   'HP TrueVision HD Camera (0408:5365)', 'USB2.0 HD UVC WebCam (13d3:56a2)', 'Integrated Camera (04f2:b6cb)',
 ] as const;
 
+// The FaceTime HD camera of a MacBook since 2021 (Pro) and 2022 (Air) gives 1080p.
 const MACS = [
   { name: 'MacBook Pro', camera: 'FaceTime HD Camera (3A71:F4B5)' },
   { name: 'MacBook Air', camera: 'FaceTime HD Camera (5B00:3AA6)' },
 ] as const;
+
+/** A laptop camera of 720p, a Mac's of 1080p, a phone's of 1080p (as Chrome captures). */
+const HD = { width: 1280, height: 720 } as const;
+const FULL_HD = { width: 1920, height: 1080 } as const;
 
 const LINUX_CAMERAS = [
   'Integrated Camera: Integrated C (04f2:b6cb)', 'HD WebCam: HD WebCam (04f2:b5d6)',
@@ -71,7 +84,7 @@ export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng): MediaDevice
       const audio = pick(rng, WINDOWS_AUDIO);
       return {
         audioInput: windowsAudio(audio.microphone),
-        videoInput: [{ label: pick(rng, WINDOWS_CAMERAS) }],
+        videoInput: [{ label: pick(rng, WINDOWS_CAMERAS), ...HD }],
         audioOutput: windowsAudio(audio.speakers),
       };
     }
@@ -80,7 +93,7 @@ export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng): MediaDevice
       return {
         audioInput: [{ id: 'default', label: `Default - ${mac.name} Microphone (Built-in)` },
                      { label: `${mac.name} Microphone (Built-in)` }],
-        videoInput: [{ label: mac.camera }],
+        videoInput: [{ label: mac.camera, ...FULL_HD }],
         audioOutput: [{ id: 'default', label: `Default - ${mac.name} Speakers (Built-in)` },
                       { label: `${mac.name} Speakers (Built-in)` }],
       };
@@ -88,21 +101,21 @@ export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng): MediaDevice
     case 'linux':
       return {
         audioInput: [{ id: 'default', label: 'Default' }, { label: 'Built-in Audio Analog Stereo' }],
-        videoInput: [{ label: pick(rng, LINUX_CAMERAS) }],
+        videoInput: [{ label: pick(rng, LINUX_CAMERAS), ...HD }],
         audioOutput: [{ id: 'default', label: 'Default' }, { label: 'Built-in Audio Analog Stereo' }],
       };
     case 'android':
       // Chrome on Android names audio routes, not hardware, and numbers the cameras.
       return {
         audioInput: [{ id: 'default', label: 'Default' }, { label: 'Speakerphone' }, { label: 'Headset earpiece' }],
-        videoInput: [{ label: 'camera2 1, facing front' }, { label: 'camera2 0, facing back' }],
+        videoInput: [{ label: 'camera2 1, facing front', ...FULL_HD }, { label: 'camera2 0, facing back', ...FULL_HD }],
         audioOutput: [{ id: 'default', label: 'Default' }],
       };
     case 'ios':
       // Safari lists no speakers at all.
       return {
         audioInput: [{ label: 'iPhone Microphone' }],
-        videoInput: [{ label: 'Front Camera' }, { label: 'Back Camera' }],
+        videoInput: [{ label: 'Front Camera', ...FULL_HD }, { label: 'Back Camera', ...FULL_HD }],
         audioOutput: [],
       };
   }
@@ -128,13 +141,22 @@ export function cleanMediaDevices(value: unknown): MediaDevices | null {
     const list = raw[kind] ?? [];
     if (!Array.isArray(list) || list.length > MAX_PER_KIND) fail(`${kind} must be a list of at most ${MAX_PER_KIND} devices`);
     for (const entry of list as unknown[]) {
-      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) fail(`${kind} entries must be {label, id?}`);
-      const { label, id, ...rest } = entry as Record<string, unknown>;
-      if (Object.keys(rest).length > 0) fail(`${kind} entries must be {label, id?}`);
+      const shape = kind === 'videoInput' ? '{label, width?, height?}' : '{label, id?}';
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) fail(`${kind} entries must be ${shape}`);
+      const { label, id, width, height, ...rest } = entry as Record<string, unknown>;
+      if (Object.keys(rest).length > 0) fail(`${kind} entries must be ${shape}`);
+      if ((width !== undefined || height !== undefined) && kind !== 'videoInput') fail(`only cameras have a width and height`);
+      if ((width === undefined) !== (height === undefined)) fail(`${kind}: give a camera both a width and a height, or neither`);
+      if (width !== undefined && (!Number.isInteger(width) || (width as number) < 160 || (width as number) > 7680 ||
+          !Number.isInteger(height) || (height as number) < 120 || (height as number) > 4320)) {
+        fail(`${kind}: a camera's width is 160 to 7680 and its height 120 to 4320`);
+      }
       if (typeof label !== 'string' || label.trim() === '' || label.length > 200) fail(`${kind} labels must be 1 to 200 characters`);
       if (id !== undefined && id !== 'default' && id !== 'communications') fail(`${kind} ids may only be "default" or "communications"`);
       if (id !== undefined && result[kind].some((device) => device.id === id)) fail(`${kind} has more than one "${id}" entry`);
-      result[kind].push(id === undefined ? { label: label as string } : { id, label: label as string });
+      const device: MediaDevice = id === undefined ? { label: label as string } : { id, label: label as string };
+      if (width !== undefined) Object.assign(device, { width, height });
+      result[kind].push(device);
     }
   }
   return result;

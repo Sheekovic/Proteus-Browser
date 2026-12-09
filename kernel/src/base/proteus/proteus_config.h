@@ -354,9 +354,14 @@ struct BASE_EXPORT Config {
   // instead of the names of this machine's hardware. |id| is "default" or
   // "communications" for the entries an operating system adds for its chosen
   // device, and empty for a device itself.
+  // For a camera, |width| and |height| are the largest picture it gives: a
+  // stand-in camera offers the usual sizes up to that one (0: the size of a
+  // computer's camera, or of a phone's).
   struct MediaDevice {
     std::string label;
     std::string id;
+    int width = 0;
+    int height = 0;
   };
   bool has_media_devices = false;
   std::vector<MediaDevice> media_devices[3];

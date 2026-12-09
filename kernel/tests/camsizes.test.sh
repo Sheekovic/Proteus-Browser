@@ -20,7 +20,12 @@ cat > "$WORK/cam-phone.json" <<'EOF'
 {"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5},
  "screen": {"width": 412, "height": 915},
  "mediaDevices": {"audioInput": [{"label": "Default"}],
-                  "videoInput": [{"label": "camera2 1, facing front"}, {"label": "camera2 0, facing back"}]}}
+                  "videoInput": [{"label": "camera2 1, facing front", "width": 1920, "height": 1080},
+                                 {"label": "camera2 0, facing back", "width": 3840, "height": 2160}]}}
+EOF
+cat > "$WORK/cam-vga.json" <<'EOF'
+{"seed": "1", "mediaDevices": {"audioInput": [{"label": "Microphone (USB Audio Device)"}],
+                                "videoInput": [{"label": "USB Camera (0c45:6340)", "width": 640, "height": 480}]}}
 EOF
 echo '{"seed": "1"}' > "$WORK/bare.json"
 
@@ -30,10 +35,12 @@ camera() { run camsizes.html --use-fake-device-for-media-stream --use-fake-ui-fo
 BARE=$(camera --proteus-config="$WORK/bare.json")
 DESK=$(camera --proteus-config="$WORK/cam-desktop.json")
 PHONE=$(camera --proteus-config="$WORK/cam-phone.json")
+VGA=$(camera --proteus-config="$WORK/cam-vga.json")
 VT_FLAGS="--virtual-time-budget=6000"
 show "without devices of its own" "$BARE"
 show "a computer's camera" "$DESK"
 show "a phone's camera" "$PHONE"
+show "a camera of 640 by 480" "$VGA"
 
 if [ "$(field "$BARE" plain)" = "" ] || [ "$(field "$BARE" plain)" = "NotFoundError" ]; then
   echo "SKIP camera sizes: no camera from a file in this environment"
@@ -52,3 +59,11 @@ check "asked for exactly 320 by 240, it gives that"       "$(field "$DESK" small
 check "what it does not have is still an error"           "$(field "$DESK" full)" "OverconstrainedError"
 check "a phone's camera goes up to 1920 by 1080"          "$(field "$PHONE" most)" "1920x1080"
 check "and gives that when asked for exactly it"          "$(field "$PHONE" full)" "1920x1080/1920x1080/dark"
+
+# Patch 0081: each camera listed is a device of its own, with its own sizes.
+check "a computer's one camera opens by its id"           "$(field "$DESK" cam0)" "1280x720"
+check "a phone's front camera opens, up to 1920 by 1080"  "$(field "$PHONE" cam0)" "1920x1080"
+check "and its back camera opens too, up to 3840 by 2160" "$(field "$PHONE" cam1)" "3840x2160"
+check "a camera of 640 by 480 goes no further"            "$(field "$VGA" most)" "640x480"
+check "asked for 1280 by 720, it gives its most"          "$(field "$VGA" wide)" "640x480/640x480/dark"
+check "and 1920 by 1080 is not there"                     "$(field "$VGA" full)" "OverconstrainedError"

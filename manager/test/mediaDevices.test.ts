@@ -59,6 +59,17 @@ test('generated identities carry devices and hand them to the kernel', async () 
   }
 });
 
+test('each camera has the largest picture it gives', () => {
+  assert.deepEqual(cleanMediaDevices({ videoInput: [{ label: 'Camera', width: 1920, height: 1080 }] })?.videoInput,
+                   [{ label: 'Camera', width: 1920, height: 1080 }]);
+  for (const os of ['windows', 'linux'] as const) {
+    assert.ok(mediaDevicesFor(os).videoInput.every((camera) => camera.width === 1280 && camera.height === 720), os);
+  }
+  for (const os of ['macos', 'android', 'ios'] as const) {
+    assert.ok(mediaDevicesFor(os).videoInput.every((camera) => camera.width === 1920 && camera.height === 1080), os);
+  }
+});
+
 test('a malformed device list is refused', () => {
   assert.equal(cleanMediaDevices(null), null);
   assert.deepEqual(cleanMediaDevices({}), { audioInput: [], videoInput: [], audioOutput: [] });
@@ -70,6 +81,8 @@ test('a malformed device list is refused', () => {
     { videoInput: [{ label: 'Camera', path: '/dev/video0' }] },
     { audioInput: [{ id: 'default', label: 'A' }, { id: 'default', label: 'B' }] },
     { videoInput: Array.from({ length: 17 }, () => ({ label: 'Camera' })) },
+    { videoInput: [{ label: 'Camera', width: 1280 }] }, { videoInput: [{ label: 'Camera', width: 100, height: 100 }] },
+    { videoInput: [{ label: 'Camera', width: 1280.5, height: 720 }] }, { audioInput: [{ label: 'Mic', width: 1280, height: 720 }] },
   ]) {
     assert.throws(() => cleanMediaDevices(bad), ValidationError, JSON.stringify(bad).slice(0, 60));
   }

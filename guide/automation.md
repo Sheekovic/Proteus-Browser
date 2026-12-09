@@ -233,6 +233,12 @@ in a loop with a silent microphone, or to `machine` for a video call: pages you 
 then get this machine's own camera and microphone. A profile saved before profiles
 had devices of their own uses the machine's as before.
 
+Each camera a profile lists can be opened, and offers the usual sizes up to the
+largest its camera gives: a laptop's "HD" camera 1280 by 720, a MacBook's and a
+phone's 1920 by 1080. Through the API a camera in `mediaDevices.videoInput` may say
+its own, e.g. `{"label": "camera2 0, facing back", "width": 3840, "height": 2160}`
+(with the kernel from 0.1.12).
+
 ## MCP (for AI assistants)
 
 The manager is also a [Model Context Protocol](https://modelcontextprotocol.io)

@@ -450,7 +450,7 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **Newer than the kernel** | A profile is the kernel's Chrome version. What the next Chrome adds is not there until the kernel follows. Chrome's built-in AI is answered for as Chrome answers ("downloadable"), but its models are Google's and never arrive. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
-| **Cameras** | Every camera a profile lists shows the same picture, in the same list of sizes. |
+| **Cameras** | Every camera a profile lists shows the same picture (each in its own sizes since the kernel after 0.1.11). |
 | **Tested on few machines** | What holds on one Windows 11 machine is not a guarantee elsewhere. |
 | **No protection is complete** | Sites combine many signals — address reputation, behaviour, account history — that no browser controls. |
 

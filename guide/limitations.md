@@ -191,10 +191,13 @@ Worth knowing before relying on it:
   and Apple Color Emoji may not be passed on, and a page that draws an emoji on a
   canvas and reads it back sees the difference.
 - **A profile's cameras show one picture.** A covered lens, or a `.y4m` video, is
-  offered in the sizes a camera has (up to 1280 by 720 on a computer, 1920 by 1080 on
-  a phone), cut and scaled from the one picture; that list is the same for every
-  profile and not the claimed camera's own, a `.mjpeg` video has its one size, and
-  every camera a profile lists shows the same picture. A profile set to use the
+  offered in the sizes a camera has, cut and scaled from the one picture: since the
+  kernel after 0.1.11 each camera the profile lists is a device of its own and goes up
+  to the largest size the profile gives it (a laptop's 1280 by 720, a MacBook's or a
+  phone's 1920 by 1080); before it, one list served every camera and only the first
+  could be opened. The sizes are the usual ladder up to that one, not a reading of
+  the claimed camera's own list. A `.mjpeg` video has its one size, and every camera a
+  profile lists shows the same picture. A profile set to use the
   machine's camera gives this machine's picture and sound and the sizes its hardware
   offers.
 - **Tested on few machines.** Results on detection sites depend on the host; what

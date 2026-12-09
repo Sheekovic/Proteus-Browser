@@ -543,6 +543,14 @@ Config LoadConfig() {
         if (id == "default" || id == "communications") {
           device.id = id;
         }
+        if (kind == 1) {
+          const int width = entry->FindInt("width").value_or(0);
+          const int height = entry->FindInt("height").value_or(0);
+          if (width >= 160 && width <= 7680 && height >= 120 && height <= 4320) {
+            device.width = width;
+            device.height = height;
+          }
+        }
         config.media_devices[kind].push_back(std::move(device));
       }
     }
