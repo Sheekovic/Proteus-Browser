@@ -1,0 +1,6 @@
+# The receiver of donated readings (index.php), at https://proteus-browser.com/readings/
+Options -Indexes
+RewriteEngine On
+# Pass the puller's token on to PHP.
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^(reading|list|get)$ index.php?op=$1 [QSA,L]

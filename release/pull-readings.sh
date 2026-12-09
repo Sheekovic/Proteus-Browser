@@ -4,8 +4,8 @@
 #
 # The receiver's address and token are not in the repository: they are read from a
 # file of the server's own (default /opt/proteus/readings.env) holding
-#   READINGS_URL=https://<the worker's address>
-#   READINGS_TOKEN=<the worker's PULL_TOKEN>
+#   READINGS_URL=https://proteus-browser.com/readings
+#   READINGS_TOKEN=<the receiver's pull-token, a file of the web host beside public_html>
 # A pulled reading is anyone's word; nothing takes from it until it has been looked at.
 #
 # usage: pull-readings.sh [env file] [folder, default /opt/proteus/readings]
