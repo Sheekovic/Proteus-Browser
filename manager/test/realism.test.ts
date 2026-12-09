@@ -11,6 +11,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { ANDROID_DEVICES, androidVersionsFor, generateAndroidIdentity } from '../src/android.ts';
+import { generateIosIdentity } from '../src/ios.ts';
 import { identityFromCollected, parseCollected } from '../src/collected.ts';
 import { generateIdentity } from '../src/fingerprint.ts';
 import { borrowedLists, listsToKeep } from '../src/hostLists.ts';
@@ -320,4 +321,15 @@ test('an Android phone claims an Android it runs, and the screen colours Chrome 
   assert.equal(ANDROID_DEVICES.find((device) => device.model === 'SM-A145F')?.screenColours.dynamicRange, 'standard', 'an LCD');
   const kernel = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'pixel-8')) as Record<string, any>;
   assert.deepEqual([kernel.screen?.dynamicRange, kernel.screen?.colorGamut], ['high', 'srgb'], 'the kernel is told');
+});
+
+test("a phone's page and screen leave room for the bars a real phone has", () => {
+  const rng = (bound: number) => Math.floor(Math.random() * bound);
+  // A Galaxy S26 Ultra read a screen of 384 by 832, 779 of it left to apps, and a page of 721.
+  const galaxy = generateAndroidIdentity('159.0.8154.59', rng, 'SM-S948B');
+  assert.deepEqual([galaxy.screen.width, galaxy.screen.height, galaxy.screen.availHeight], [384, 832, 779]);
+  assert.deepEqual([galaxy.mobile?.viewWidth, galaxy.mobile?.viewHeight], [384, 721]);
+  // An iPhone 17 Pro Max read a page of 796 on its 956.
+  const iphone = generateIosIdentity(rng, [440, 956]);
+  assert.deepEqual([iphone.screen.availHeight, iphone.mobile?.viewHeight], [956, 796]);
 });

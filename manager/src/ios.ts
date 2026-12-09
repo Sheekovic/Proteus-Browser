@@ -61,9 +61,10 @@ export const IOS_FONTS: readonly string[] = [
 
 /**
  * Height in points that the status bar and Safari's address and tool bars take from
- * the screen while they are all showing.
+ * the screen while they are all showing: an iPhone 17 Pro Max (956 high) read a page
+ * of 796.
  */
-const BARS_HEIGHT = 190;
+const BARS_HEIGHT = 160;
 
 /** A fresh Safari-on-iPhone identity. */
 export function generateIosIdentity(rng: Rng, screen?: readonly [number, number]): GeneratedIdentity {

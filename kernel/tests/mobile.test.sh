@@ -30,6 +30,8 @@ check  "control: the plain browser has plugins"     "$(field "$PLAIN" plugins)" 
 
 check  "screen is the phone's"                      "$(field "$PHONE" screen)" "412x915"
 check  "the page is laid out at the phone's width"  "$(field "$PHONE" inner)" "412x785"
+# Patch 0083: Chrome's window on an Android phone is the screen, as wide as the page.
+check  "the window is the phone's screen"           "$(field "$PHONE" outer)" "412x915"
 check  "device pixel ratio"                         "$(field "$PHONE" dpr)" "2.625"
 check  "five touch points"                          "$(field "$PHONE" touchPoints)" "5"
 check  "touch events exist"                         "$(field "$PHONE" touchEvents)" "true"

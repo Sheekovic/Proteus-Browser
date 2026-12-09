@@ -62,6 +62,12 @@ Worth knowing before relying on it:
   arguments) has the bars a window on Windows has: read in a window and without one,
   the same profile agreed in every one of thirty things a page reads, the browser's
   name, plugins, permissions, graphics card and voices among them.
+  A phone's are a phone's: an Android profile's window is its screen, as Chrome's on
+  an Android phone is (a Galaxy S26 Ultra read a window of 384 by 832 around a page
+  of 721), since the kernel after 0.1.12 (edit 0083); before it the window was the
+  page, with no bars at all. Its screen leaves 53 points to the system's bars and its
+  page 111 to them and Chrome's toolbar, as that Galaxy read; an iPhone's page leaves
+  160 to the status bar and Safari's bars, as an iPhone 17 Pro Max read (190 before).
 - **A profile's page has the profile's scale, its window the machine's.** A screen
   comes with the pixel ratio it was read at (1536 by 864 is a 1920 by 1080 panel at
   125%, a Mac's is 2). Pages are laid out at that ratio, so that everything a page

@@ -117,10 +117,13 @@ export const ANDROID_FONTS: readonly string[] = [
 ];
 
 /**
- * Height in CSS pixels that Android's status bar, Chrome's toolbar and the system
- * navigation bar take from the screen, leaving the rest to the page.
+ * What Android and Chrome take from the screen's height, in CSS pixels, as a Galaxy
+ * S26 Ultra read (a screen of 384 by 832): the system's bars leave 779 of it to apps
+ * (screen.availHeight), and with Chrome's toolbar as well a page of 721. Chrome's
+ * window is the whole screen around them (kernel patch 0083).
  */
-const SYSTEM_BARS_HEIGHT = 130;
+const SYSTEM_BARS_HEIGHT = 53;
+const PAGE_BARS_HEIGHT = 111;
 
 /** A fresh Chrome-on-Android identity matching kernel version `kernelVersion`. */
 export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?: string): GeneratedIdentity {
@@ -152,7 +155,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     hardwareConcurrency: device.cores,
     deviceMemory: device.memory,
     screen: {
-      width: device.width, height: device.height, availWidth: device.width, availHeight: device.height, colorDepth: 24,
+      width: device.width, height: device.height, availWidth: device.width, availHeight: device.height - SYSTEM_BARS_HEIGHT, colorDepth: 24,
       ...device.screenColours,
     },
     webgl: device.read?.webgl ?? { vendor: 'Google Inc. (ARM)', renderer: `ANGLE (ARM, ${device.gpu}, OpenGL ES 3.2)` },
@@ -164,7 +167,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     mediaDevices: mediaDevicesFor('android', rng),
     mobile: {
       viewWidth: device.width,
-      viewHeight: device.height - SYSTEM_BARS_HEIGHT,
+      viewHeight: device.height - PAGE_BARS_HEIGHT,
       deviceScaleFactor: device.pixelRatio,
       maxTouchPoints: 5,
     },
