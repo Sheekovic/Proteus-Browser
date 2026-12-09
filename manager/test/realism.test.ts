@@ -333,3 +333,16 @@ test("a phone's page and screen leave room for the bars a real phone has", () =>
   const iphone = generateIosIdentity(rng, [440, 956]);
   assert.deepEqual([iphone.screen.availHeight, iphone.mobile?.viewHeight], [956, 796]);
 });
+
+test("a Mac profile has macOS 26's voices, each with its name for an address as in Chrome", async () => {
+  const mac = await store.createProfile({ os: 'macos' });
+  assert.equal(mac.voices.length, 199, '180 of the system and the 19 Google ones, as Chrome 158 on macOS 26.6 listed');
+  assert.deepEqual(mac.voices.filter((voice) => voice.default).map((voice) => voice.name), ['Samantha']);
+  assert.ok(mac.voices.some((voice) => voice.name === 'Eddy (English (United States))'), "macOS 26's own voices");
+  assert.ok(!mac.voices.some((voice) => voice.name === 'Alex'), 'not a default installation\'s');
+  // Chrome gives every voice its name for an address (speech_synthesis_impl.cc).
+  assert.ok(mac.voices.every((voice) => voice.uri === undefined), 'no address of its own');
+  const config = buildKernelConfig(mac) as Record<string, any>;
+  assert.ok(!('voiceUris' in config));
+  assert.ok(packedConfigLength(JSON.stringify(config)) <= MAX_PACKED_CONFIG, 'it still fits the command line');
+});
