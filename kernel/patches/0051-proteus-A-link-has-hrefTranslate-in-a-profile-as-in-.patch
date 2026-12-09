@@ -1,0 +1,30 @@
+From 769641a1110931bcac28f815599f84f241710e6c Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 51/74] proteus: A link has `hrefTranslate` in a profile, as in
+ Google Chrome
+
+---
+ chrome/browser/chrome_content_browser_client.cc | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index 8cbc93179b..bc208aa1e2 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -5087,6 +5087,12 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
+       GetRootScrollbarThemeColor(web_contents);
+ 
+   web_prefs->translate_service_available = TranslateService::IsAvailable(prefs);
++  // Patch 0056: a Chrome profile's links have hrefTranslate, which is all of the
++  // service a page sees; the service itself stays as it was started.
++  if (const auto& proteus = base::proteus::GetConfig();
++      proteus.active && proteus.chrome_object) {
++    web_prefs->translate_service_available = true;
++  }
+ 
+   std::optional<ui::CaptionStyle> style =
+       captions::GetCaptionStyleFromUserSettings(prefs,
+-- 
+2.43.0
+

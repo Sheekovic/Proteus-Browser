@@ -1,0 +1,29 @@
+From 0c042cd45fd3b25bc28fd05498b89a200eef5ca6 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 63/74] proteus: A Mac profile run without a window has the
+ bars of a Mac's window
+
+---
+ third_party/blink/renderer/core/frame/local_dom_window.cc | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
+index bd4ddc7a4f..b09f844c33 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.cc
++++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
+@@ -1839,6 +1839,11 @@ static bool ProteusWithoutWindow() {
+ }
+ 
+ static gfx::Size ProteusWindowBars(float ratio) {
++  // Proteus: see patch 0068. A Mac's window: no frame, 87 points of tabs and
++  // toolbar.
++  if (base::proteus::GetConfig().navigator_platform.starts_with("Mac")) {
++    return gfx::Size(0, 87);
++  }
+   return ratio < 1.25f ? gfx::Size(16, 95)
+                        : ratio < 2 ? gfx::Size(14, 94) : gfx::Size(13, 93);
+ }
+-- 
+2.43.0
+

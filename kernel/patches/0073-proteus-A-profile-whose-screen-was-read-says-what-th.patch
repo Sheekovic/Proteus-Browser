@@ -1,0 +1,43 @@
+From 7355b9c22958e5bf9731482cded494049a4344a2 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 73/74] proteus: A profile whose screen was read says what that
+ screen shows
+
+---
+ third_party/blink/renderer/core/css/media_values.cc | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/css/media_values.cc b/third_party/blink/renderer/core/css/media_values.cc
+index d525f47f9a..8579f4f93f 100644
+--- a/third_party/blink/renderer/core/css/media_values.cc
++++ b/third_party/blink/renderer/core/css/media_values.cc
+@@ -227,6 +227,11 @@ static int ProteusScreenColours() {
+ bool MediaValues::CalculateDeviceSupportsHDR(LocalFrame* frame) {
+   DCHECK(frame);
+   DCHECK(frame->GetPage());
++  // Proteus: see patch 0078. What a read screen shows comes first.
++  if (const auto& screen = base::proteus::GetConfig().screen;
++      screen && screen->dynamic_range >= 0) {
++    return screen->dynamic_range == 1;
++  }
+   if (const int colours = ProteusScreenColours(); colours >= 0) {
+     return colours == 2;
+   }
+@@ -420,6 +425,13 @@ ColorSpaceGamut MediaValues::CalculateColorGamut(LocalFrame* frame) {
+       frame->GetPage()->GetMediaFeatureOverrides();
+   std::optional<ColorSpaceGamut> override_value =
+       overrides ? overrides->GetColorGamut() : std::nullopt;
++  // Proteus: see patch 0078. What a read screen shows comes first.
++  if (const auto& screen = base::proteus::GetConfig().screen;
++      !override_value && screen && screen->color_gamut >= 0) {
++    return screen->color_gamut == 0   ? ColorSpaceGamut::SRGB
++           : screen->color_gamut == 1 ? ColorSpaceGamut::P3
++                                      : ColorSpaceGamut::BT2020;
++  }
+   if (const int colours = ProteusScreenColours();
+       !override_value && colours >= 0) {
+     return colours == 0 ? ColorSpaceGamut::SRGB : ColorSpaceGamut::P3;
+-- 
+2.43.0
+

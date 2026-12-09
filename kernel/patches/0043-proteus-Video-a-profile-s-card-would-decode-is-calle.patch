@@ -1,0 +1,41 @@
+From ab46afc17ec3315825b80c59c07563ab731d662d Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 43/74] proteus: Video a profile's card would decode is called
+ power-efficient
+
+---
+ .../modules/media_capabilities/media_capabilities.cc   | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+index 20f4e5af60..48552c972e 100644
+--- a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
++++ b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+@@ -14,6 +14,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "media/base/media_switches.h"
+ #include "media/base/media_util.h"
+@@ -1570,7 +1571,14 @@ void MediaCapabilities::ResolveCallbackIfReady(int callback_id) {
+ 
+   if (UseGpuFactoriesForPowerEfficient(execution_context,
+                                        pending_cb->key_system_access)) {
+-    info->setPowerEfficient(*pending_cb->is_gpu_factories_supported);
++    // Proteus: see patch 0048.
++    bool proteus_efficient = *pending_cb->is_gpu_factories_supported;
++    const base::proteus::Config& proteus = base::proteus::GetConfig();
++    if (proteus.active && !proteus.mobile && !proteus.webgpu_vendor.empty() &&
++        pending_cb->is_builtin_video_codec.value_or(true)) {
++      proteus_efficient = true;
++    }
++    info->setPowerEfficient(proteus_efficient);
+     // Builtin video codec guarantee a certain codec can be decoded under any
+     // circumstances, and if the result is not powerEfficient and the video
+     // codec is not builtin, that means the video will failed to play at the
+-- 
+2.43.0
+

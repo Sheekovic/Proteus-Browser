@@ -1,0 +1,52 @@
+From 486e5ce592c71bdec797840132741ca29f629668 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 47/74] proteus: How strong a processor a page is told of comes
+ from the profile
+
+---
+ .../core/frame/navigator_cpu_performance.cc   | 21 +++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc b/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
+index 1b2753e576..3955be9fa1 100644
+--- a/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
++++ b/third_party/blink/renderer/core/frame/navigator_cpu_performance.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "third_party/blink/renderer/core/frame/navigator_cpu_performance.h"
+ 
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/public/mojom/cpu_performance.mojom-blink.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/core/frame/navigator.h"
+@@ -13,6 +14,26 @@ namespace blink {
+ 
+ // static
+ uint16_t NavigatorCPUPerformance::cpuPerformance(Navigator& navigator) {
++  // Patch 0052: the processor the profile states, by the rules of
++  // content/browser/cpu_performance for a processor it knows only the cores
++  // of.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.hardware_concurrency) {
++    const int cores = *config.hardware_concurrency;
++    const bool apple = config.navigator_platform == "MacIntel" &&
++                       config.ua_data &&
++                       config.ua_data->architecture == "arm";
++    if (cores <= 1) {
++      return 1;
++    }
++    if (cores <= 4) {
++      return 2;
++    }
++    if (cores <= 10) {
++      return apple && cores >= 8 ? 4 : 3;
++    }
++    return 4;
++  }
+   mojom::blink::PerformanceTier tier =
+       Platform::Current()->GetCpuPerformanceTier();
+   probe::ApplyCPUPerformanceOverride(
+-- 
+2.43.0
+

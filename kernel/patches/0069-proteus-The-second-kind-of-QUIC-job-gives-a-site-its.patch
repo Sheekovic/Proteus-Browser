@@ -1,0 +1,65 @@
+From e1bb647ccc1f7c9ca36fca34738ac7cd6135df45 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 69/74] proteus: The second kind of QUIC job gives a site its
+ stand-in address too
+
+---
+ net/quic/quic_session_pool_async_dns_job.cc | 27 ++++++++++++++++++++-
+ 1 file changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/net/quic/quic_session_pool_async_dns_job.cc b/net/quic/quic_session_pool_async_dns_job.cc
+index 5d74c2d7ef..aeff79d2d2 100644
+--- a/net/quic/quic_session_pool_async_dns_job.cc
++++ b/net/quic/quic_session_pool_async_dns_job.cc
+@@ -4,6 +4,11 @@
+ 
+ #include "net/quic/quic_session_pool_async_dns_job.h"
+ 
++#include "base/proteus/proteus_config.h"
++#include "base/proteus/proteus_stand_in_address.h"
++#include "net/base/host_port_pair.h"
++#include "net/base/ip_address.h"
++
+ #include <algorithm>
+ #include <tuple>
+ #include <utility>
+@@ -980,6 +985,26 @@ std::optional<int> QuicSessionPool::AsyncDnsJob::LastFailureResult() const {
+   return last_attempt_failure_->rv;
+ }
+ 
++namespace {
++
++// Proteus: see patches 0073 and 0074. Through the relay the proxy finds the site
++// by its name; QUIC is given the name's stand-in address, which needs no lookup.
++HostResolver::Host ProteusQuicHost(const url::SchemeHostPort& destination) {
++  if (base::proteus::GetConfig().quic_udp_relay_port == 0) {
++    return HostResolver::Host(destination);
++  }
++  const uint32_t stand_in =
++      base::proteus::StandInAddressFor(destination.host());
++  const IPAddress address(static_cast<uint8_t>(stand_in >> 24),
++                          static_cast<uint8_t>(stand_in >> 16),
++                          static_cast<uint8_t>(stand_in >> 8),
++                          static_cast<uint8_t>(stand_in));
++  return HostResolver::Host(
++      HostPortPair(address.ToString(), destination.port()));
++}
++
++}  // namespace
++
+ int QuicSessionPool::AsyncDnsJob::DoResolveHost() {
+   dns_resolution_start_time_ = base::TimeTicks::Now();
+ 
+@@ -991,7 +1016,7 @@ int QuicSessionPool::AsyncDnsJob::DoResolveHost() {
+         STALE_ALLOWED_WHILE_REFRESHING;
+   }
+   service_endpoint_request_ = host_resolver_->CreateServiceEndpointRequest(
+-      HostResolver::Host(key_.destination()),
++      ProteusQuicHost(key_.destination()),
+       key_.session_key().network_anonymization_key(),
+       key_.session_key().target_network(), net_log_, std::move(parameters));
+   return service_endpoint_request_->Start(this);
+-- 
+2.43.0
+

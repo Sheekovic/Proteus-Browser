@@ -1,0 +1,115 @@
+From f655a7c3f9c3a50dc2f2bb8939ccd90cd95cd3d3 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 44/74] proteus: How fast a page is told the connection is
+ comes from the profile
+
+---
+ content/browser/client_hints/client_hints.cc  | 15 +++++++++++++
+ .../network/network_state_notifier.cc         | 21 +++++++++++++++++++
+ .../platform/network/network_state_notifier.h |  3 ++-
+ 3 files changed, 38 insertions(+), 1 deletion(-)
+
+diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/client_hints/client_hints.cc
+index 494e7801ad..fc05e019a6 100644
+--- a/content/browser/client_hints/client_hints.cc
++++ b/content/browser/client_hints/client_hints.cc
+@@ -399,6 +399,11 @@ void AddRttHeader(net::HttpRequestHeaders* headers,
+         web_holdback_ect.value());
+   } else if (network_quality_tracker) {
+     http_rtt = network_quality_tracker->GetHttpRTT();
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      http_rtt =
++          base::Milliseconds(base::proteus::GetConfig().connection_rtt_ms);
++    }
+   } else {
+     http_rtt = net::NetworkQualityEstimatorParams::GetDefaultTypicalHttpRtt(
+         net::EFFECTIVE_CONNECTION_TYPE_UNKNOWN);
+@@ -423,6 +428,11 @@ void AddDownlinkHeader(net::HttpRequestHeaders* headers,
+   } else if (network_quality_tracker) {
+     downlink_throughput_kbps =
+         network_quality_tracker->GetDownstreamThroughputKbps();
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      downlink_throughput_kbps =
++          base::proteus::GetConfig().connection_downlink_kbps;
++    }
+   } else {
+     downlink_throughput_kbps =
+         net::NetworkQualityEstimatorParams::GetDefaultTypicalDownlinkKbps(
+@@ -447,6 +457,11 @@ void AddEctHeader(net::HttpRequestHeaders* headers,
+   } else if (network_quality_tracker) {
+     effective_connection_type =
+         static_cast<int>(network_quality_tracker->GetEffectiveConnectionType());
++    // Proteus: see patch 0049.
++    if (base::proteus::GetConfig().connection_rtt_ms > 0) {
++      effective_connection_type =
++          static_cast<int>(net::EFFECTIVE_CONNECTION_TYPE_4G);
++    }
+   } else {
+     effective_connection_type =
+         static_cast<int>(net::EFFECTIVE_CONNECTION_TYPE_UNKNOWN);
+diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.cc b/third_party/blink/renderer/platform/network/network_state_notifier.cc
+index ad1c85e337..9afd765534 100644
+--- a/third_party/blink/renderer/platform/network/network_state_notifier.cc
++++ b/third_party/blink/renderer/platform/network/network_state_notifier.cc
+@@ -28,6 +28,7 @@
+ #include <array>
+ #include <memory>
+ 
++#include "base/proteus/proteus_config.h"
+ #include "base/synchronization/lock.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "net/nqe/effective_connection_type.h"
+@@ -77,6 +78,18 @@ NetworkStateNotifier& GetNetworkStateNotifier() {
+   return network_state_notifier;
+ }
+ 
++// Proteus: see patch 0049.
++NetworkStateNotifier::NetworkStateNotifier() : has_override_(false) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.connection_rtt_ms > 0) {
++    state_.effective_type = WebEffectiveConnectionType::kType4G;
++    state_.http_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    state_.transport_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    state_.downlink_throughput_mbps =
++        static_cast<double>(proteus.connection_downlink_kbps) / 1000;
++  }
++}
++
+ NetworkStateNotifier::ScopedNotifier::ScopedNotifier(
+     NetworkStateNotifier& notifier)
+     : notifier_(notifier) {
+@@ -143,6 +156,14 @@ void NetworkStateNotifier::SetNetworkQuality(WebEffectiveConnectionType type,
+                                              base::TimeDelta transport_rtt,
+                                              int downlink_throughput_kbps) {
+   DCHECK(IsMainThread());
++  // Proteus: see patch 0049.
++  if (const base::proteus::Config& proteus = base::proteus::GetConfig();
++      proteus.connection_rtt_ms > 0) {
++    type = WebEffectiveConnectionType::kType4G;
++    http_rtt = base::Milliseconds(proteus.connection_rtt_ms);
++    transport_rtt = http_rtt;
++    downlink_throughput_kbps = proteus.connection_downlink_kbps;
++  }
+   ScopedNotifier notifier(*this);
+   {
+     base::AutoLock locker(lock_);
+diff --git a/third_party/blink/renderer/platform/network/network_state_notifier.h b/third_party/blink/renderer/platform/network/network_state_notifier.h
+index 931199134e..a6c06ac76d 100644
+--- a/third_party/blink/renderer/platform/network/network_state_notifier.h
++++ b/third_party/blink/renderer/platform/network/network_state_notifier.h
+@@ -124,7 +124,8 @@ class PLATFORM_EXPORT NetworkStateNotifier {
+     const ObserverListUniqueId id_;
+   };
+ 
+-  NetworkStateNotifier() : has_override_(false) {}
++  // Proteus: defined in the .cc file, see patch 0049.
++  NetworkStateNotifier();
+   NetworkStateNotifier(const NetworkStateNotifier&) = delete;
+   NetworkStateNotifier& operator=(const NetworkStateNotifier&) = delete;
+ 
+-- 
+2.43.0
+

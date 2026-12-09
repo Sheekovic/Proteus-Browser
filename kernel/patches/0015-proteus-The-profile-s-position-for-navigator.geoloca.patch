@@ -1,0 +1,90 @@
+From 23d1bfc19c06d49b9e1706d0c759a91a78298ecb Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 15/74] proteus: The profile's position for
+ navigator.geolocation
+
+---
+ .../geolocation/geolocation_provider_impl.cc  | 22 +++++++++++++++++++
+ .../geolocation_system_permission_manager.cc  |  4 ++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/services/device/geolocation/geolocation_provider_impl.cc b/services/device/geolocation/geolocation_provider_impl.cc
+index 7c9363dc73..caea6a5743 100644
+--- a/services/device/geolocation/geolocation_provider_impl.cc
++++ b/services/device/geolocation/geolocation_provider_impl.cc
+@@ -18,6 +18,7 @@
+ #include "base/memory/singleton.h"
+ #include "base/no_destructor.h"
+ #include "base/notreached.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/time/default_tick_clock.h"
+ #include "build/build_config.h"
+@@ -40,6 +41,20 @@ namespace device {
+ 
+ namespace {
+ 
++// The profile's position as a fresh fix, or null without one.
++mojom::GeopositionResultPtr ProteusForcedPosition() {
++  const base::proteus::Config& config = base::proteus::GetConfig();
++  if (!config.has_geolocation) {
++    return nullptr;
++  }
++  auto position = mojom::Geoposition::New();
++  position->latitude = config.geolocation_latitude;
++  position->longitude = config.geolocation_longitude;
++  position->accuracy = config.geolocation_accuracy;
++  position->timestamp = base::Time::Now();
++  return mojom::GeopositionResult::NewPosition(std::move(position));
++}
++
+ CustomLocationProviderCallback& GetCustomLocationProviderCallback() {
+   static base::NoDestructor<CustomLocationProviderCallback> callback;
+   return *callback;
+@@ -114,6 +129,10 @@ GeolocationProviderImpl::AddLocationUpdateCallback(
+     const LocationUpdateCallback& callback,
+     bool enable_high_accuracy) {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
++  if (mojom::GeopositionResultPtr forced = ProteusForcedPosition()) {
++    callback.Run(*forced);
++    return base::CallbackListSubscription();
++  }
+   base::CallbackListSubscription subscription;
+   if (enable_high_accuracy) {
+     subscription = high_accuracy_callbacks_.Add(callback);
+@@ -146,6 +165,9 @@ GeolocationProviderImpl::AddLocationUpdateCallback(
+ 
+ mojom::GeopositionResultPtr GeolocationProviderImpl::GetCachedPosition() {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
++  if (mojom::GeopositionResultPtr forced = ProteusForcedPosition()) {
++    return forced;
++  }
+   if (base::FeatureList::IsEnabled(
+           content_settings::features::kApproximateGeolocationPermission)) {
+     if (low_accuracy_result_) {
+diff --git a/services/device/public/cpp/geolocation/geolocation_system_permission_manager.cc b/services/device/public/cpp/geolocation/geolocation_system_permission_manager.cc
+index 1539da0e61..c640583006 100644
+--- a/services/device/public/cpp/geolocation/geolocation_system_permission_manager.cc
++++ b/services/device/public/cpp/geolocation/geolocation_system_permission_manager.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/check_op.h"
+ #include "base/no_destructor.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/sequence_checker.h"
+ #include "services/device/public/cpp/device_features.h"
+ 
+@@ -94,6 +95,9 @@ GeolocationSystemPermissionManager::SystemGeolocationSourceForTest() {
+ LocationSystemPermissionStatus
+ GeolocationSystemPermissionManager::GetSystemPermission() const {
+   CHECK(features::IsOsLevelGeolocationPermissionSupportEnabled());
++  if (base::proteus::GetConfig().has_geolocation) {
++    return LocationSystemPermissionStatus::kAllowed;
++  }
+   return permission_cache_;
+ }
+ 
+-- 
+2.43.0
+

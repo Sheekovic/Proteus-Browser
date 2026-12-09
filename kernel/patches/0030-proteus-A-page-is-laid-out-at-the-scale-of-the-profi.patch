@@ -1,0 +1,465 @@
+From 857876218e7cd1acaeb057896a78146b42e0a0f8 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 30/74] proteus: A page is laid out at the scale of the
+ profile's system while the window is drawn at the machine's
+
+---
+ chrome/app/chrome_main_delegate.cc            |   8 ++
+ chrome/browser/ui/browser_window_state.cc     |  15 +++
+ .../blink/renderer/core/events/mouse_event.cc |   4 +-
+ .../blink/renderer/core/events/wheel_event.cc |   6 +-
+ .../renderer/core/exported/web_view_impl.h    |  14 ++-
+ .../blink/renderer/core/frame/find_in_page.cc |   4 +-
+ .../renderer/core/frame/local_dom_window.cc   | 108 +++++++++++++++++-
+ .../renderer/core/frame/local_dom_window.h    |   8 ++
+ .../blink/renderer/core/frame/local_frame.cc  |   8 +-
+ .../blink/renderer/core/frame/local_frame.h   |   3 +
+ .../core/frame/local_frame_mojo_handler.cc    |   2 +-
+ .../renderer/core/page/chrome_client_impl.cc  |   6 +
+ .../modules/accessibility/ax_object.cc        |   3 +-
+ ui/gfx/font_render_params_linux.cc            |  12 ++
+ 14 files changed, 180 insertions(+), 21 deletions(-)
+
+diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
+index 2a95c14be1..3b045a9f09 100644
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -91,6 +91,7 @@
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/resource/resource_bundle.h"
+ #include "ui/base/resource/scoped_startup_resource_bundle.h"
++#include "base/proteus/proteus_config.h"
+ #include "ui/base/ui_base_switches.h"
+ #include "ui/webui/buildflags.h"
+ 
+@@ -1210,6 +1211,13 @@ void ChromeMainDelegate::SetupTracing() {
+ std::optional<int> ChromeMainDelegate::BasicStartupComplete() {
+   crash_reporter::InitializeCrashKeys();
+ 
++  // Proteus: see patch 0035.
++  if (const auto& proteus_screen = base::proteus::GetConfig().screen;
++      proteus_screen && proteus_screen->pixel_ratio > 0) {
++    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
++        "force-device-scale-factor");
++  }
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   ash::BootTimesRecorder::Get()->SaveChromeMainStats();
+ #endif
+diff --git a/chrome/browser/ui/browser_window_state.cc b/chrome/browser/ui/browser_window_state.cc
+index f7eec9ad25..6da3ce658f 100644
+--- a/chrome/browser/ui/browser_window_state.cc
++++ b/chrome/browser/ui/browser_window_state.cc
+@@ -4,6 +4,11 @@
+ 
+ #include "chrome/browser/ui/browser_window_state.h"
+ 
++#include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
++#include "ui/display/display.h"
++#include "ui/display/screen.h"
++
+ #include <stddef.h>
+ 
+ #include <string_view>
+@@ -182,6 +187,16 @@ void UpdateWindowBoundsAndShowStateFromCommandLine(
+     std::string str = command_line.GetSwitchValueASCII(switches::kWindowSize);
+     int width, height;
+     if (ParseCommaSeparatedIntegers(str, &width, &height)) {
++      if (const auto& screen = base::proteus::GetConfig().screen;
++          screen && screen->pixel_ratio > 0 && display::Screen::Get()) {
++        const double real = display::Screen::Get()
++                                ->GetDisplayMatching(*bounds)
++                                .device_scale_factor();
++        if (real > 0) {
++          width = base::ClampRound(width * screen->pixel_ratio / real);
++          height = base::ClampRound(height * screen->pixel_ratio / real);
++        }
++      }
+       bounds->set_size(gfx::Size(width, height));
+       *show_state = ui::mojom::WindowShowState::kNormal;
+     }
+diff --git a/third_party/blink/renderer/core/events/mouse_event.cc b/third_party/blink/renderer/core/events/mouse_event.cc
+index f1ab5544b7..cebf9a6a3e 100644
+--- a/third_party/blink/renderer/core/events/mouse_event.cc
++++ b/third_party/blink/renderer/core/events/mouse_event.cc
+@@ -221,8 +221,8 @@ void MouseEvent::SetCoordinatesFromWebPointerProperties(
+   }
+ 
+   if (dom_window) {
+-    // Proteus: see LocalDOMWindow::ProteusScreenShift().
+-    screen_point -= gfx::Vector2dF(dom_window->ProteusScreenShift());
++    // Proteus: see LocalDOMWindow::ProteusScreenPoint().
++    screen_point = dom_window->ProteusScreenPoint(screen_point);
+   }
+   initializer->setScreenX(screen_point.x());
+   initializer->setScreenY(screen_point.y());
+diff --git a/third_party/blink/renderer/core/events/wheel_event.cc b/third_party/blink/renderer/core/events/wheel_event.cc
+index 4f876dd6a0..94481f341f 100644
+--- a/third_party/blink/renderer/core/events/wheel_event.cc
++++ b/third_party/blink/renderer/core/events/wheel_event.cc
+@@ -106,8 +106,10 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
+       wheel_delta_(
+           (event.wheel_ticks_x * kTickMultiplier) / window.devicePixelRatio(),
+           (event.wheel_ticks_y * kTickMultiplier) / window.devicePixelRatio()),
+-      delta_x_(-event.DeltaXInRootFrame() / window.devicePixelRatio()),
+-      delta_y_(-event.DeltaYInRootFrame() / window.devicePixelRatio()),
++      delta_x_(-event.DeltaXInRootFrame() / window.devicePixelRatio() /
++               window.ProteusScreenScale()),
++      delta_y_(-event.DeltaYInRootFrame() / window.devicePixelRatio() /
++               window.ProteusScreenScale()),
+       delta_z_(0),
+       delta_mode_(ConvertDeltaMode(event)),
+       native_event_(event),
+diff --git a/third_party/blink/renderer/core/exported/web_view_impl.h b/third_party/blink/renderer/core/exported/web_view_impl.h
+index b2315840f5..5c86fbe11e 100644
+--- a/third_party/blink/renderer/core/exported/web_view_impl.h
++++ b/third_party/blink/renderer/core/exported/web_view_impl.h
+@@ -40,6 +40,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/observer_list.h"
+ #include "build/build_config.h"
+ #include "mojo/public/cpp/bindings/associated_receiver.h"
+@@ -193,9 +194,16 @@ class CORE_EXPORT WebViewImpl final : public WebView,
+     // compositor_device_scale_factor_override_ is set by dev tools emulation to
+     // simulate a device scale factor of a particular device. If this is set we
+     // should use it rather than the host's device scale factor.
+-    return compositor_device_scale_factor_override_
+-               ? compositor_device_scale_factor_override_
+-               : zoom_factor_for_device_scale_factor_;
++    if (compositor_device_scale_factor_override_) {
++      return compositor_device_scale_factor_override_;
++    }
++    // Proteus: the scale of the profile's system stands for the machine's.
++    if (const auto& screen = base::proteus::GetConfig().screen;
++        screen && screen->pixel_ratio > 0) {
++      return static_cast<float>(screen->pixel_ratio *
++                                zoom_factor_for_text_scale_multiplier_);
++    }
++    return zoom_factor_for_device_scale_factor_;
+   }
+   float ZoomFactorForViewportLayoutWithoutTextScale() override {
+     return ZoomFactorForViewportLayout() /
+diff --git a/third_party/blink/renderer/core/frame/find_in_page.cc b/third_party/blink/renderer/core/frame/find_in_page.cc
+index 8b52967c36..4062be7b65 100644
+--- a/third_party/blink/renderer/core/frame/find_in_page.cc
++++ b/third_party/blink/renderer/core/frame/find_in_page.cc
+@@ -364,9 +364,7 @@ void FindInPage::ReportFindInPageSelection(
+ 
+   float device_scale_factor = 1.f;
+   if (LocalFrame* local_frame = frame_->GetFrame()) {
+-    device_scale_factor =
+-        local_frame->GetPage()->GetChromeClient().WindowToViewportScalar(
+-            local_frame, 1.0f);
++    device_scale_factor = local_frame->ProteusMachineScale();
+   }
+   auto selection_rect = gfx::ScaleToEnclosingRect(local_selection_rect,
+                                                   1.f / device_scale_factor);
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
+index fa6f2886dd..4b3c01d342 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.cc
++++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
+@@ -1717,7 +1717,7 @@ int LocalDOMWindow::outerHeight() const {
+         lroundf(chrome_client.RootWindowRect(*frame).height() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int height = chrome_client.RootWindowRect(*frame).height();
++  int height = static_cast<int>(lroundf(ProteusOuterSize().height()));
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     height = static_cast<int>(lroundf(
+         height * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+@@ -1749,7 +1749,7 @@ int LocalDOMWindow::outerWidth() const {
+         lroundf(chrome_client.RootWindowRect(*frame).width() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int width = chrome_client.RootWindowRect(*frame).width();
++  int width = static_cast<int>(lroundf(ProteusOuterSize().width()));
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     width = static_cast<int>(lroundf(
+         width * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+@@ -1828,6 +1828,98 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
+   return gfx::Vector2d(window.x() - x, window.y() - y);
+ }
+ 
++// Proteus: where the page's area is on the machine's screen, in the machine's
++// units; empty for a frame whose page's main frame is in another process.
++static gfx::Rect ProteusViewOnScreen(LocalFrame* frame) {
++  LocalFrame& root = frame->LocalFrameRoot();
++  if (!root.IsOutermostMainFrame() || !root.View() || !frame->GetPage()) {
++    return gfx::Rect();
++  }
++  return frame->GetPage()->GetChromeClient().LocalRootToScreenDIPs(
++      gfx::Rect(root.View()->Size()), root.View());
++}
++
++// Proteus: sizes and places on the screen reach a page in the machine's units.
++// A profile with a scale of its own has pages laid out at that scale, so one
++// of the machine's units is this many of the page's CSS pixels.
++float LocalDOMWindow::ProteusScreenScale() const {
++  const auto& forced = base::proteus::GetConfig().screen;
++  LocalFrame* frame = GetFrame();
++  if (!forced || forced->pixel_ratio <= 0 || !frame || !frame->GetPage()) {
++    return 1;
++  }
++  const float real = frame->GetPage()
++                         ->GetChromeClient()
++                         .GetScreenInfo(*frame)
++                         .device_scale_factor;
++  return real > 0 ? real / static_cast<float>(forced->pixel_ratio) : 1;
++}
++
++// Proteus: the window is told to be where it is on the machine's screen it is
++// on, in the profile's units and kept inside the profile's screen as far as
++// its size allows; every other place on the screen keeps its distance to it.
++gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
++  const auto& forced = base::proteus::GetConfig().screen;
++  LocalFrame* frame = GetFrame();
++  if (!forced || !frame || !frame->GetPage()) {
++    return real;
++  }
++  ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
++  const gfx::Rect window = chrome_client.RootWindowRect(*frame);
++  const gfx::Rect screen = chrome_client.GetScreenInfo(*frame).rect;
++  const float scale = ProteusScreenScale();
++  const gfx::SizeF outer = ProteusOuterSize();
++  const float x =
++      std::clamp((window.x() - screen.x()) * scale, 0.f,
++                 std::max(0.f, forced->width - outer.width()));
++  const float y =
++      std::clamp((window.y() - screen.y()) * scale, 0.f,
++                 std::max(0.f, forced->height - outer.height()));
++  // The window's bars are as thick as they are; the page begins after them
++  // and is measured in its own pixels.
++  const gfx::Rect view = ProteusViewOnScreen(frame);
++  if (view.IsEmpty()) {
++    return gfx::PointF(x + (real.x() - window.x()) * scale,
++                       y + (real.y() - window.y()) * scale);
++  }
++  // Along one axis, from the window's edge: the machine's units up to the
++  // page's area, the page's pixels inside it, the machine's again after it.
++  const auto along = [scale](float place, float edge, float start,
++                             float size) {
++    const float inside = std::clamp(place - start, 0.f, size);
++    return (start - edge) + inside * scale + (place - start - inside);
++  };
++  return gfx::PointF(
++      x + along(real.x(), window.x(), view.x(), view.width()),
++      y + along(real.y(), window.y(), view.y(), view.height()));
++}
++
++// Proteus: the window's size as a page reads it: its bars, which are drawn at
++// the machine's scale and are as many units there as on any machine, around
++// the page's area in the page's own pixels.
++gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
++  LocalFrame* frame = GetFrame();
++  if (!frame || !frame->GetPage()) {
++    return gfx::SizeF();
++  }
++  const gfx::Rect window =
++      frame->GetPage()->GetChromeClient().RootWindowRect(*frame);
++  const float scale = ProteusScreenScale();
++  const gfx::Rect view = ProteusViewOnScreen(frame);
++  if (scale == 1 || view.IsEmpty()) {
++    return gfx::SizeF(window.width() * scale, window.height() * scale);
++  }
++  // The page's area, rounded as its inner size is.
++  const gfx::Size area = frame->LocalFrameRoot().View()->Size();
++  const float ratio = static_cast<float>(
++      base::proteus::GetConfig().screen->pixel_ratio);
++  return gfx::SizeF(
++      window.width() - view.width() +
++          AdjustForAbsoluteZoom::AdjustInt(area.width(), ratio),
++      window.height() - view.height() +
++          AdjustForAbsoluteZoom::AdjustInt(area.height(), ratio));
++}
++
+ int LocalDOMWindow::screenX() const {
+   LocalFrame* frame = GetFrame();
+   if (!frame) {
+@@ -1845,8 +1937,10 @@ int LocalDOMWindow::screenX() const {
+         lroundf(chrome_client.RootWindowRect(*frame).x() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int screenX =
+-      chrome_client.RootWindowRect(*frame).x() - ProteusScreenShift().x();
++  int screenX = static_cast<int>(lroundf(
++      ProteusScreenPoint(
++          gfx::PointF(chrome_client.RootWindowRect(*frame).origin()))
++          .x()));
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     screenX = static_cast<int>(lroundf(
+         screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+@@ -1871,8 +1965,10 @@ int LocalDOMWindow::screenY() const {
+         lroundf(chrome_client.RootWindowRect(*frame).y() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int screenY =
+-      chrome_client.RootWindowRect(*frame).y() - ProteusScreenShift().y();
++  int screenY = static_cast<int>(lroundf(
++      ProteusScreenPoint(
++          gfx::PointF(chrome_client.RootWindowRect(*frame).origin()))
++          .y()));
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     screenY = static_cast<int>(lroundf(
+         screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
+index e45cf023a7..d4498af9d5 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.h
++++ b/third_party/blink/renderer/core/frame/local_dom_window.h
+@@ -40,6 +40,8 @@
+ #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_result.h"
+ #include "third_party/blink/renderer/core/core_export.h"
++#include "ui/gfx/geometry/point_f.h"
++#include "ui/gfx/geometry/size_f.h"
+ #include "ui/gfx/geometry/vector2d.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/events/event_target.h"
+@@ -302,6 +304,12 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+   // Proteus: how far the place a page is told lies from the real one, for a
+   // profile with a screen of its own (see local_dom_window.cc).
+   gfx::Vector2d ProteusScreenShift() const;
++  // Proteus: how many CSS pixels of the profile's system one of the machine's
++  // units is, and a place on the machine's screen and the window's size as a
++  // page of the profile reads them.
++  float ProteusScreenScale() const;
++  gfx::PointF ProteusScreenPoint(const gfx::PointF& real) const;
++  gfx::SizeF ProteusOuterSize() const;
+   int screenLeft() const { return screenX(); }
+   int screenTop() const { return screenY(); }
+   double scrollX() const;
+diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
+index 64d0e9b015..2863591a50 100644
+--- a/third_party/blink/renderer/core/frame/local_frame.cc
++++ b/third_party/blink/renderer/core/frame/local_frame.cc
+@@ -1928,6 +1928,11 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
+   return mojo_handler_->GetDevicePosture();
+ }
+ 
++float LocalFrame::ProteusMachineScale() {
++  FrameWidget* widget = GetWidgetForLocalRoot();
++  return widget ? widget->DIPsToBlinkSpace(1.0f) : 1.0f;
++}
++
+ double LocalFrame::DevicePixelRatio() const {
+   if (!page_) {
+     return 0;
+@@ -3712,8 +3717,7 @@ void LocalFrame::UpdateWindowControlsOverlay(
+   // window control overlay.
+   LocalFrame& local_frame_root = LocalFrameRoot();
+   const float window_to_viewport_factor =
+-      GetPage()->GetChromeClient().WindowToViewportScalar(&local_frame_root,
+-                                                          1.0f);
++      local_frame_root.ProteusMachineScale();
+   const float zoom_factor = local_frame_root.LayoutZoomFactor();
+   const float scale_factor = zoom_factor / window_to_viewport_factor;
+   gfx::Rect window_controls_overlay_rect =
+diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/blink/renderer/core/frame/local_frame.h
+index e0244fb02f..436c34f63b 100644
+--- a/third_party/blink/renderer/core/frame/local_frame.h
++++ b/third_party/blink/renderer/core/frame/local_frame.h
+@@ -455,6 +455,9 @@ class CORE_EXPORT LocalFrame final
+ 
+   void SetLayoutZoomFactor(float);
+   float LayoutZoomFactor() const { return layout_zoom_factor_; }
++  // Proteus: device pixels to one of the machine's units, for what is placed
++  // on the machine's screen (see patch 0035).
++  float ProteusMachineScale();
+   void SetTextZoomFactor(float);
+   float TextZoomFactor() const { return text_zoom_factor_; }
+   void SetCssZoomFactor(float);
+diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
+index db8b41603b..57fa4120f0 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
+@@ -621,7 +621,7 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
+   // page.
+   blink::LocalFrame& local_frame_root = frame_->LocalFrameRoot();
+   const float window_to_viewport_factor =
+-      page->GetChromeClient().WindowToViewportScalar(&local_frame_root, 1.0f);
++      local_frame_root.ProteusMachineScale();
+   const float zoom_factor = local_frame_root.LayoutZoomFactor();
+   const float scale_factor = zoom_factor / window_to_viewport_factor;
+   gfx::Rect scaled_rect(keyboard_rect.x() / scale_factor,
+diff --git a/third_party/blink/renderer/core/page/chrome_client_impl.cc b/third_party/blink/renderer/core/page/chrome_client_impl.cc
+index 83e55b5889..ab7025dbe5 100644
+--- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
++++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
+@@ -37,6 +37,7 @@
+ 
+ #include "base/check.h"
+ #include "base/debug/alias.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/feature_list.h"
+ #include "build/build_config.h"
+ #include "cc/animation/animation_host.h"
+@@ -647,6 +648,11 @@ float ChromeClientImpl::WindowToViewportScalar(LocalFrame* frame,
+     return scalar_value;
+   }
+ 
++  // Proteus: at the scale pages are laid out at.
++  if (const auto& screen = base::proteus::GetConfig().screen;
++      screen && screen->pixel_ratio > 0) {
++    return scalar_value * static_cast<float>(screen->pixel_ratio);
++  }
+   if (auto* widget = frame->GetWidgetForLocalRoot()) {
+     return widget->DIPsToBlinkSpace(scalar_value);
+   }
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_object.cc b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+index 94e79972ba..b756048a44 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_object.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+@@ -7958,8 +7958,7 @@ void AXObject::GetRelativeBounds(AXObject** out_container,
+         // Accessibility expects device scale factor applied here which is
+         // unapplied at the destination AXTree.
+         float scale_factor =
+-            view->GetPage()->GetChromeClient().WindowToViewportScalar(
+-                layout_object->GetFrame(), 1.0f);
++            layout_object->GetFrame()->ProteusMachineScale();
+         out_bounds_in_container.set_origin(gfx::PointF(
+             scale_factor * (frame_rect.x() - reference_frame_rect.x()),
+             scale_factor * (frame_rect.y() - reference_frame_rect.y())));
+diff --git a/ui/gfx/font_render_params_linux.cc b/ui/gfx/font_render_params_linux.cc
+index 84d1d86061..81bbac59dd 100644
+--- a/ui/gfx/font_render_params_linux.cc
++++ b/ui/gfx/font_render_params_linux.cc
+@@ -11,6 +11,7 @@
+ #include <memory>
+ 
+ #include "base/command_line.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/containers/hashing_lru_cache.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
+@@ -212,6 +213,13 @@ FontRenderParams GetFontRenderParams(const FontRenderParamsQuery& query,
+   TRACE_EVENT0("fonts", "gfx::GetFontRenderParams");
+ 
+   FontRenderParamsQuery actual_query(query);
++  // Proteus: letters are drawn as on a machine at the profile's scale.
++  if (const auto& proteus_screen = base::proteus::GetConfig().screen;
++      actual_query.device_scale_factor != 0 && proteus_screen &&
++      proteus_screen->pixel_ratio > 0) {
++    actual_query.device_scale_factor =
++        static_cast<float>(proteus_screen->pixel_ratio);
++  }
+   if (actual_query.device_scale_factor == 0)
+     actual_query.device_scale_factor = device_scale_factor_;
+ 
+@@ -299,6 +307,10 @@ float GetFontRenderParamsDeviceScaleFactor() {
+ }
+ 
+ void SetFontRenderParamsDeviceScaleFactor(float device_scale_factor) {
++  if (const auto& proteus_screen = base::proteus::GetConfig().screen;
++      proteus_screen && proteus_screen->pixel_ratio > 0) {
++    device_scale_factor = static_cast<float>(proteus_screen->pixel_ratio);
++  }
+   device_scale_factor_ = device_scale_factor;
+ }
+ 
+-- 
+2.43.0
+

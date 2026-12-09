@@ -1,0 +1,107 @@
+From e40cd71a297f09c5ff7ce4c429bf8c2c25250cd0 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 05/74] proteus: User agent, client hints, navigator.platform
+
+---
+ .../embedder_support/user_agent_utils.cc      | 40 +++++++++++++++++++
+ .../core/execution_context/navigator_base.cc  |  9 +++++
+ 2 files changed, 49 insertions(+)
+
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index 833293873f..437d74622c 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -18,6 +18,7 @@
+ #include "base/feature_list.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/strcat.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+@@ -482,7 +483,42 @@ std::optional<std::string> GetUserAgentFromCommandLine() {
+   return std::nullopt;
+ }
+ 
++// Proteus: builds client hints from the active profile, if it defines them.
++static std::optional<blink::UserAgentMetadata> ProteusUserAgentMetadata(
++    bool only_low_entropy_ch) {
++  const std::optional<base::proteus::UaData>& data =
++      base::proteus::GetConfig().ua_data;
++  if (!data) {
++    return std::nullopt;
++  }
++  blink::UserAgentMetadata metadata;
++  for (const base::proteus::UaBrand& brand : data->brands) {
++    metadata.brand_version_list.emplace_back(brand.brand, brand.version);
++  }
++  metadata.mobile = data->mobile;
++  metadata.platform = data->platform;
++  if (only_low_entropy_ch) {
++    return metadata;
++  }
++  for (const base::proteus::UaBrand& brand : data->full_version_list) {
++    metadata.brand_full_version_list.emplace_back(brand.brand,
++                                                  brand.version);
++  }
++  metadata.full_version = data->full_version;
++  metadata.platform_version = data->platform_version;
++  metadata.architecture = data->architecture;
++  metadata.bitness = data->bitness;
++  metadata.model = data->model;
++  metadata.wow64 = data->wow64;
++  metadata.form_factors = {data->mobile ? "Mobile" : "Desktop"};
++  return metadata;
++}
++
+ std::string GetUserAgent() {
++  if (const std::string& forced = base::proteus::GetConfig().user_agent;
++      !forced.empty()) {
++    return forced;
++  }
+   std::optional<std::string> custom_ua = GetUserAgentFromCommandLine();
+   if (custom_ua.has_value()) {
+     return custom_ua.value();
+@@ -633,6 +669,10 @@ std::string GetPlatformForUAMetadata() {
+ }
+ 
+ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
++  if (std::optional<blink::UserAgentMetadata> forced =
++          ProteusUserAgentMetadata(only_low_entropy_ch)) {
++    return *forced;
++  }
+   blink::UserAgentMetadata metadata;
+ 
+   // Low entropy client hints.
+diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc b/third_party/blink/renderer/core/execution_context/navigator_base.cc
+index 83f427c5ec..faa87791ac 100644
+--- a/third_party/blink/renderer/core/execution_context/navigator_base.cc
++++ b/third_party/blink/renderer/core/execution_context/navigator_base.cc
+@@ -4,7 +4,11 @@
+ 
+ #include "third_party/blink/renderer/core/execution_context/navigator_base.h"
+ 
++#include <string>
++
++#include "base/containers/span.h"
+ #include "base/feature_list.h"
++#include "base/proteus/proteus_config.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+@@ -67,6 +71,11 @@ String NavigatorBase::userAgent() const {
+ }
+ 
+ String NavigatorBase::platform() const {
++  if (const std::string& forced =
++          base::proteus::GetConfig().navigator_platform;
++      !forced.empty()) {
++    return String::FromUtf8(base::as_byte_span(forced));
++  }
+ #if BUILDFLAG(IS_ANDROID)
+   // We need to check the ReduceUserAgentMinorVersion feature flag for
+   // Android WebView, which does not currently ship a reduced User-Agent.
+-- 
+2.43.0
+

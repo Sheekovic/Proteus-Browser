@@ -1,0 +1,38 @@
+From 5b31fc913f50fbf4cf0b4212a52febb13c13878d Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 74/74] proteus: A page that is shown keeps the focus, whatever
+ window has the system's
+
+---
+ third_party/blink/renderer/core/page/page.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
+index 68b71d7787..73193896b0 100644
+--- a/third_party/blink/renderer/core/page/page.cc
++++ b/third_party/blink/renderer/core/page/page.cc
+@@ -21,6 +21,8 @@
+ 
+ #include "third_party/blink/renderer/core/page/page.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "base/check.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+@@ -815,6 +817,11 @@ void Page::VisitedStateChanged(LinkHash link_hash) {
+ void Page::SetVisibilityState(
+     mojom::blink::PageVisibilityState visibility_state,
+     bool is_initial_state) {
++  // Proteus: see patch 0079. A shown page has the focus, a hidden one does not.
++  if (base::proteus::GetConfig().keep_focus) {
++    GetFocusController().SetFocusEmulationEnabled(
++        visibility_state == mojom::blink::PageVisibilityState::kVisible);
++  }
+   if (lifecycle_state_->visibility == visibility_state)
+     return;
+ 
+-- 
+2.43.0
+

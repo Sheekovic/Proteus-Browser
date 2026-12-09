@@ -1,0 +1,105 @@
+From 018ccba808717d19a7e53f502b8cbf76e847d1d7 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 03/74] proteus: WebGL identity and readPixels noise
+
+---
+ .../webgl/webgl_rendering_context_base.cc     | 47 ++++++++++++++++++-
+ 1 file changed, 46 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+index 44aa417551..bcd0ff7545 100644
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -30,6 +30,9 @@
+ #include <memory>
+ #include <utility>
+ 
++#include <limits>
++#include <string>
++
+ #include "base/bit_cast.h"
+ #include "base/byte_size.h"
+ #include "base/compiler_specific.h"
+@@ -39,6 +42,7 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notimplemented.h"
+ #include "base/numerics/checked_math.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/synchronization/lock.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -146,6 +150,7 @@
+ #include "third_party/blink/renderer/platform/graphics/gpu/canvas_utils.h"
+ #include "third_party/blink/renderer/platform/graphics/gpu/image_extractor.h"
+ #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
++#include "third_party/blink/renderer/platform/graphics/proteus_canvas_noise.h"
+ #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/paint_record_builder.h"
+@@ -4358,6 +4363,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+       return ScriptValue::CreateNull(script_state->GetIsolate());
+     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
++        if (const std::string& forced =
++                base::proteus::GetConfig().webgl_renderer;
++            !forced.empty()) {
++          return WebGLAny(script_state,
++                          String::FromUtf8(base::as_byte_span(forced)));
++        }
+         return WebGLAny(script_state,
+                         String(ContextGL()->GetString(GL_RENDERER)));
+       }
+@@ -4367,6 +4378,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+       return ScriptValue::CreateNull(script_state->GetIsolate());
+     case WebGLDebugRendererInfo::kUnmaskedVendorWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
++        if (const std::string& forced =
++                base::proteus::GetConfig().webgl_vendor;
++            !forced.empty()) {
++          return WebGLAny(script_state,
++                          String::FromUtf8(base::as_byte_span(forced)));
++        }
+         return WebGLAny(script_state,
+                         String(ContextGL()->GetString(GL_VENDOR)));
+       }
+@@ -5514,7 +5531,35 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
+     if (!binder.Succeeded()) {
+       return;
+     }
+-    ContextGL()->ReadPixels(x, y, width, height, format, type, data);
++    // Proteus: read one extra column on the left as neighbour context, then
++    // hand the caller noised pixels. Canvas rows run top-down and WebGL rows
++    // bottom-up, hence the flipped origin and the -1 step.
++    bool proteus_noised = false;
++    if (ProteusCanvasNoiseEnabled() && format == GL_RGBA &&
++        type == GL_UNSIGNED_BYTE && data && width > 0 && height > 0 &&
++        width < std::numeric_limits<GLsizei>::max() &&
++        x > std::numeric_limits<GLint>::min()) {
++      const WebGLImageConversion::PixelStoreParams pack =
++          GetPackPixelStoreParams();
++      base::CheckedNumeric<wtf_size_t> scratch_size = width;
++      scratch_size += 1;
++      scratch_size *= height;
++      scratch_size *= 4;
++      if (pack.alignment <= 4 && pack.row_length == 0 &&
++          pack.skip_pixels == 0 && pack.skip_rows == 0 &&
++          scratch_size.IsValid()) {
++        Vector<uint8_t> scratch(scratch_size.ValueOrDie());
++        ContextGL()->ReadPixels(x - 1, y, width + 1, height, format, type,
++                                scratch.data());
++        ProteusNoiseAndCopyRgba(
++            scratch, width + 1, height, int64_t{x} - 1,
++            int64_t{drawingBufferHeight()} - 1 - int64_t{y}, -1, data);
++        proteus_noised = true;
++      }
++    }
++    if (!proteus_noised) {
++      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
++    }
+   }
+ }
+ 
+-- 
+2.43.0
+

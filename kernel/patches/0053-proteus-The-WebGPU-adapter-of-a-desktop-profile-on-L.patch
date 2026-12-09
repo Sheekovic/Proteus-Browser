@@ -1,0 +1,75 @@
+From cf372fbb9ed0c57c83160464d261d02e249ae516 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 53/74] proteus: The WebGPU adapter of a desktop profile on
+ Linux reads less like the software device it is
+
+---
+ third_party/blink/renderer/modules/webgpu/gpu.cc    | 11 +++++++++++
+ .../blink/renderer/modules/webgpu/gpu_adapter.cc    | 13 +++++++++++++
+ 2 files changed, 24 insertions(+)
+
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu.cc b/third_party/blink/renderer/modules/webgpu/gpu.cc
+index 74daeb175a..f66a89ce1d 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include <utility>
+ 
+ #include "base/feature_list.h"
+@@ -397,6 +399,15 @@ ScriptPromise<IDLNullable<GPUAdapter>> GPU::requestAdapter(
+ }
+ 
+ V8GPUTextureFormat GPU::getPreferredCanvasFormat() {
++  // Proteus: see patch 0058. Only what a page is told: the browser's own
++  // buffers keep this machine's format.
++  const auto& proteus = base::proteus::GetConfig();
++  if (proteus.active && proteus.ua_data && !proteus.ua_data->platform.empty()) {
++    return FromDawnEnum(proteus.mobile || proteus.ua_data->platform == "Linux" ||
++                                proteus.ua_data->platform == "Android"
++                            ? wgpu::TextureFormat::RGBA8Unorm
++                            : wgpu::TextureFormat::BGRA8Unorm);
++  }
+   return FromDawnEnum(GetPreferredCanvasFormat());
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+index 5d35a355c7..15fe5e4eb1 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu_adapter.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "services/metrics/public/cpp/ukm_builders.h"
+ #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
+@@ -40,7 +42,18 @@ GPUSupportedFeatures* MakeFeatureNameSet(wgpu::Adapter adapter) {
+   // SAFETY: Required from caller
+   const auto features_span = UNSAFE_BUFFERS(base::span<const wgpu::FeatureName>(
+       supported_features.features, supported_features.featureCount));
++  // Proteus: see patch 0058.
++  const auto& proteus = base::proteus::GetConfig();
++  const bool proteus_desktop_card =
++      proteus.active && !proteus.mobile && !proteus.webgpu_vendor.empty() &&
++      proteus.webgpu_vendor != "apple";
+   for (const auto& f : features_span) {
++    if (proteus_desktop_card &&
++        (f == wgpu::FeatureName::TextureCompressionASTC ||
++         f == wgpu::FeatureName::TextureCompressionASTCSliced3D ||
++         f == wgpu::FeatureName::TextureCompressionETC2)) {
++      continue;
++    }
+     auto feature_name_enum_optional =
+         GPUSupportedFeatures::ToV8FeatureNameEnum(f);
+     if (feature_name_enum_optional) {
+-- 
+2.43.0
+

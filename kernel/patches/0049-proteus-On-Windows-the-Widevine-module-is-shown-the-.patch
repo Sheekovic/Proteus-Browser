@@ -1,0 +1,32 @@
+From 83d4cdbdba6f8ab913d577e5394e114ba5d99bde Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 49/74] proteus: On Windows the Widevine module is shown the
+ browser's files, as Google Chrome shows it its own
+
+---
+ media/media_options.gni | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/media/media_options.gni b/media/media_options.gni
+index 7f05ffcb32..da5372b4bc 100644
+--- a/media/media_options.gni
++++ b/media/media_options.gni
+@@ -269,9 +269,12 @@ declare_args() {
+ declare_args() {
+   # Enables host verification for CDMs.
+   # Windows and Mac.
++  # Patch 0054: on Windows in every build, so the Widevine module answers a page
++  # as it does in Google Chrome.
+   enable_cdm_host_verification =
+-      enable_library_cdms && (is_mac || is_win) && is_chrome_branded &&
+-      !is_chrome_for_testing_branded
++      enable_library_cdms &&
++      (is_win || (is_mac && is_chrome_branded &&
++                  !is_chrome_for_testing_branded))
+ 
+   # Enable Storage ID which is used by CDMs. This is only available with chrome
+   # branding, but may be overridden by other embedders.
+-- 
+2.43.0
+

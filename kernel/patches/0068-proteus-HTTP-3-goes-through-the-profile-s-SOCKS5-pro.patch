@@ -1,0 +1,555 @@
+From d28fb5cbe160ebdaca08a608780b8238c5753ddb Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 68/74] proteus: HTTP/3 goes through the profile's SOCKS5 proxy
+
+---
+ base/BUILD.gn                            |   2 +
+ base/proteus/proteus_stand_in_address.cc |  72 ++++++++++++++
+ base/proteus/proteus_stand_in_address.h  |  38 +++++++
+ net/http/http_stream_factory_job.cc      |  20 +++-
+ net/quic/quic_chromium_packet_reader.cc  |   7 +-
+ net/quic/quic_session_pool.cc            |  33 +++++++
+ net/quic/quic_session_pool_direct_job.cc |  26 ++++-
+ net/socket/udp_client_socket.cc          | 121 ++++++++++++++++++++++-
+ net/socket/udp_client_socket.h           |  16 +++
+ 9 files changed, 327 insertions(+), 8 deletions(-)
+ create mode 100644 base/proteus/proteus_stand_in_address.cc
+ create mode 100644 base/proteus/proteus_stand_in_address.h
+
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+index 6ed7ba5d90..5e4bfc4c0d 100644
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -281,6 +281,8 @@ component("base") {
+     "proteus/proteus_config.h",
+     "proteus/proteus_place.cc",
+     "proteus/proteus_place.h",
++    "proteus/proteus_stand_in_address.cc",
++    "proteus/proteus_stand_in_address.h",
+     "base64url.cc",
+     "base64url.h",
+     "base_switches.h",
+diff --git a/base/proteus/proteus_stand_in_address.cc b/base/proteus/proteus_stand_in_address.cc
+new file mode 100644
+index 0000000000..9682d5c158
+--- /dev/null
++++ b/base/proteus/proteus_stand_in_address.cc
+@@ -0,0 +1,72 @@
++// Copyright 2026 The Proteus Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "base/proteus/proteus_stand_in_address.h"
++
++#include <map>
++#include <vector>
++
++#include "base/no_destructor.h"
++#include "base/synchronization/lock.h"
++
++namespace base::proteus {
++
++namespace {
++
++constexpr uint32_t kFirst = 0xC6120000;  // 198.18.0.0
++constexpr uint32_t kMask = 0xFFFE0000;   // /15
++// 198.18.0.1 up to 198.19.255.254: neither the range's first nor its last.
++constexpr uint32_t kCount = 0x20000 - 2;
++
++struct Table {
++  Lock lock;
++  std::map<std::string, uint32_t, std::less<>> by_name;
++  std::vector<std::string> names;  // names[i] has address kFirst + 1 + i
++  uint32_t next = 0;
++};
++
++Table& GetTable() {
++  static NoDestructor<Table> table;
++  return *table;
++}
++
++}  // namespace
++
++uint32_t StandInAddressFor(std::string_view host) {
++  Table& table = GetTable();
++  AutoLock hold(table.lock);
++  if (auto found = table.by_name.find(host); found != table.by_name.end()) {
++    return found->second;
++  }
++  const uint32_t index = table.next;
++  table.next = (table.next + 1) % kCount;
++  if (index < table.names.size()) {
++    table.by_name.erase(table.names[index]);
++    table.names[index] = std::string(host);
++  } else {
++    table.names.emplace_back(host);
++  }
++  const uint32_t address = kFirst + 1 + index;
++  table.by_name.emplace(std::string(host), address);
++  return address;
++}
++
++std::optional<std::string> NameForStandInAddress(uint32_t address) {
++  if (!IsStandInAddress(address) || address == kFirst) {
++    return std::nullopt;
++  }
++  const uint32_t index = address - kFirst - 1;
++  Table& table = GetTable();
++  AutoLock hold(table.lock);
++  if (index >= table.names.size()) {
++    return std::nullopt;
++  }
++  return table.names[index];
++}
++
++bool IsStandInAddress(uint32_t address) {
++  return (address & kMask) == kFirst;
++}
++
++}  // namespace base::proteus
+diff --git a/base/proteus/proteus_stand_in_address.h b/base/proteus/proteus_stand_in_address.h
+new file mode 100644
+index 0000000000..05131d4c51
+--- /dev/null
++++ b/base/proteus/proteus_stand_in_address.h
+@@ -0,0 +1,38 @@
++// Copyright 2026 The Proteus Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_PROTEUS_PROTEUS_STAND_IN_ADDRESS_H_
++#define BASE_PROTEUS_PROTEUS_STAND_IN_ADDRESS_H_
++
++#include <cstdint>
++#include <optional>
++#include <string>
++#include <string_view>
++
++#include "base/base_export.h"
++
++namespace base::proteus {
++
++// HTTP/3 through the profile's relay (patch 0073). Behind a SOCKS5 proxy a site's
++// name is found by the proxy, never on this machine; QUIC, though, is given an
++// address to send to. Each name is given a stand-in IPv4 address of its own, from
++// 198.18.0.0/15 (a range set aside for tests, which no site has), and the UDP
++// socket sent to such an address sends the name to the proxy instead.
++//
++// Addresses are numbers in host order (198.18.0.1 is 0xC6120001). The table holds
++// the names of the latest 131,070 addresses given; an older one's address is given
++// to a new name.
++
++// The stand-in address of `host`, the same each time it is asked for.
++BASE_EXPORT uint32_t StandInAddressFor(std::string_view host);
++
++// The name `address` stands in for, or none when it is not a stand-in given out.
++BASE_EXPORT std::optional<std::string> NameForStandInAddress(uint32_t address);
++
++// Whether `address` is in the stand-ins' range, given out or not.
++BASE_EXPORT bool IsStandInAddress(uint32_t address);
++
++}  // namespace base::proteus
++
++#endif  // BASE_PROTEUS_PROTEUS_STAND_IN_ADDRESS_H_
+diff --git a/net/http/http_stream_factory_job.cc b/net/http/http_stream_factory_job.cc
+index 7d56007697..ab3615d702 100644
+--- a/net/http/http_stream_factory_job.cc
++++ b/net/http/http_stream_factory_job.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "net/http/http_stream_factory_job.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include <memory>
+ #include <utility>
+ 
+@@ -64,6 +66,22 @@ namespace net {
+ 
+ namespace {
+ 
++// Proteus: see patch 0073. Behind a SOCKS5 proxy, with the manager's relay, an
++// HTTP/3 attempt is a direct one: its datagrams go to the relay, never elsewhere.
++ProxyInfo ProteusQuicProxyInfo(const ProxyInfo& proxy_info,
++                               NextProto alternative_protocol) {
++  if (alternative_protocol != NextProto::kProtoQUIC ||
++      base::proteus::GetConfig().quic_udp_relay_port == 0 ||
++      proxy_info.is_empty() || proxy_info.is_direct() ||
++      !proxy_info.proxy_chain().is_single_proxy() ||
++      proxy_info.proxy_chain().First().scheme() != ProxyServer::SCHEME_SOCKS5) {
++    return proxy_info;
++  }
++  ProxyInfo direct = proxy_info;
++  direct.UseDirect();
++  return direct;
++}
++
+ // Experiment to preconnect only one connection if HttpServerProperties is
+ // not supported or initialized.
+ BASE_FEATURE(kLimitEarlyPreconnectsExperiment,
+@@ -123,7 +141,7 @@ HttpStreamFactory::Job::Job(
+     NetLog* net_log)
+     : request_info_(request_info),
+       priority_(priority),
+-      proxy_info_(proxy_info),
++      proxy_info_(ProteusQuicProxyInfo(proxy_info, alternative_protocol)),
+       allowed_bad_certs_(allowed_bad_certs),
+       net_log_(
+           NetLogWithSource::Make(net_log, NetLogSourceType::HTTP_STREAM_JOB)),
+diff --git a/net/quic/quic_chromium_packet_reader.cc b/net/quic/quic_chromium_packet_reader.cc
+index 433e178316..93f7bfba62 100644
+--- a/net/quic/quic_chromium_packet_reader.cc
++++ b/net/quic/quic_chromium_packet_reader.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "net/quic/quic_chromium_packet_reader.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+ #include "base/metrics/histogram_macros.h"
+@@ -41,8 +43,11 @@ QuicChromiumPacketReader::QuicChromiumPacketReader(
+     const NetLogWithSource& net_log)
+     : socket_(std::move(socket)),
+       visitor_(visitor),
++      // Proteus: see patch 0073. Not through the relay, whose header each
++      // datagram has.
+       use_read_multiple_(
+-          base::FeatureList::IsEnabled(features::kQuicUseReadMultiple)),
++          base::FeatureList::IsEnabled(features::kQuicUseReadMultiple) &&
++          base::proteus::GetConfig().quic_udp_relay_port == 0),
+       clock_(clock),
+       yield_after_packets_(yield_after_packets),
+       yield_after_duration_(yield_after_duration),
+diff --git a/net/quic/quic_session_pool.cc b/net/quic/quic_session_pool.cc
+index d956c233b0..cb6449f5a1 100644
+--- a/net/quic/quic_session_pool.cc
++++ b/net/quic/quic_session_pool.cc
+@@ -4,6 +4,10 @@
+ 
+ #include "net/quic/quic_session_pool.h"
+ 
++#include "base/proteus/proteus_config.h"
++#include "base/proteus/proteus_stand_in_address.h"
++#include "base/task/sequenced_task_runner.h"
++
+ #include <algorithm>
+ #include <memory>
+ #include <optional>
+@@ -110,6 +114,21 @@ namespace net {
+ 
+ namespace {
+ 
++// Proteus: see patch 0073. Whether QUIC may not send to `address`: with the
++// relay, anywhere but a stand-in would be directly, around the proxy.
++bool ProteusQuicRefused(const IPEndPoint& address) {
++  if (base::proteus::GetConfig().quic_udp_relay_port == 0) {
++    return false;
++  }
++  if (!address.address().IsIPv4()) {
++    return true;
++  }
++  const auto& bytes = address.address().bytes();
++  const uint32_t value = (uint32_t{bytes[0]} << 24) | (uint32_t{bytes[1]} << 16) |
++                        (uint32_t{bytes[2]} << 8) | uint32_t{bytes[3]};
++  return !base::proteus::NameForStandInAddress(value).has_value();
++}
++
+ enum InitialRttEstimateSource {
+   INITIAL_RTT_DEFAULT,
+   INITIAL_RTT_CACHED,
+@@ -1255,6 +1274,16 @@ void QuicSessionPool::ConnectAndConfigureSocket(
+     const SocketTag& socket_tag) {
+   socket->UseNonBlockingIO();
+ 
++  if (ProteusQuicRefused(addr)) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE,
++        base::BindOnce(&QuicSessionPool::OnFinishConnectAndConfigureSocketError,
++                       weak_factory_.GetWeakPtr(), std::move(callback),
++                       QuicSocketConfigStep::kConnect,
++                       ERR_ADDRESS_UNREACHABLE));
++    return;
++  }
++
+   int rv;
+   auto split_callback = base::SplitOnceCallback(std::move(callback));
+   CompletionOnceCallback connect_callback =
+@@ -1412,6 +1441,10 @@ int QuicSessionPool::ConfigureSocket(DatagramClientSocket* socket,
+                                      IPEndPoint addr,
+                                      handles::NetworkHandle network,
+                                      const SocketTag& socket_tag) {
++  if (ProteusQuicRefused(addr)) {
++    HistogramCreateSessionFailure(CREATION_ERROR_CONNECTING_SOCKET);
++    return ERR_ADDRESS_UNREACHABLE;
++  }
+   socket->UseNonBlockingIO();
+ 
+   int rv;
+diff --git a/net/quic/quic_session_pool_direct_job.cc b/net/quic/quic_session_pool_direct_job.cc
+index 4cb8b92f8c..d7f579450a 100644
+--- a/net/quic/quic_session_pool_direct_job.cc
++++ b/net/quic/quic_session_pool_direct_job.cc
+@@ -4,6 +4,11 @@
+ 
+ #include "net/quic/quic_session_pool_direct_job.h"
+ 
++#include "base/proteus/proteus_config.h"
++#include "base/proteus/proteus_stand_in_address.h"
++#include "net/base/host_port_pair.h"
++#include "net/base/ip_address.h"
++
+ #include <algorithm>
+ 
+ #include "base/containers/flat_set.h"
+@@ -219,9 +224,24 @@ int QuicSessionPool::DirectJob::DoResolveHost() {
+   HostResolver::ResolveHostParameters parameters;
+   parameters.initial_priority = priority_;
+   parameters.secure_dns_policy = key_.session_key().secure_dns_policy();
+-  resolve_host_request_ = host_resolver_->CreateRequest(
+-      key_.destination(), key_.session_key().network_anonymization_key(),
+-      key_.session_key().target_network(), net_log_, parameters);
++  if (base::proteus::GetConfig().quic_udp_relay_port != 0) {
++    // Proteus: see patch 0073. Through the relay the proxy finds the site by its
++    // name; QUIC is given the name's stand-in address, which needs no lookup.
++    const uint32_t stand_in =
++        base::proteus::StandInAddressFor(key_.destination().host());
++    const IPAddress address(static_cast<uint8_t>(stand_in >> 24),
++                            static_cast<uint8_t>(stand_in >> 16),
++                            static_cast<uint8_t>(stand_in >> 8),
++                            static_cast<uint8_t>(stand_in));
++    resolve_host_request_ = host_resolver_->CreateRequest(
++        HostPortPair(address.ToString(), key_.destination().port()),
++        key_.session_key().network_anonymization_key(),
++        key_.session_key().target_network(), net_log_, parameters);
++  } else {
++    resolve_host_request_ = host_resolver_->CreateRequest(
++        key_.destination(), key_.session_key().network_anonymization_key(),
++        key_.session_key().target_network(), net_log_, parameters);
++  }
+   // Unretained is safe because |this| owns the request, ensuring cancellation
+   // on destruction.
+   return resolve_host_request_->Start(
+diff --git a/net/socket/udp_client_socket.cc b/net/socket/udp_client_socket.cc
+index ed7a174c9d..13f1367a94 100644
+--- a/net/socket/udp_client_socket.cc
++++ b/net/socket/udp_client_socket.cc
+@@ -4,6 +4,15 @@
+ 
+ #include "net/socket/udp_client_socket.h"
+ 
++#include <algorithm>
++
++#include "base/containers/span.h"
++#include "base/functional/bind.h"
++#include "base/proteus/proteus_config.h"
++#include "base/proteus/proteus_stand_in_address.h"
++#include "net/base/io_buffer.h"
++#include "net/base/ip_address.h"
++
+ #include "base/task/single_thread_task_runner.h"
+ #include "build/build_config.h"
+ #include "net/base/net_errors.h"
+@@ -66,8 +75,83 @@ UDPClientSocket::~UDPClientSocket() {
+   net_log_.EndEvent(NetLogEventType::SOCKET_ALIVE);
+ }
+ 
+-int UDPClientSocket::Connect(const IPEndPoint& address) {
++IPEndPoint UDPClientSocket::ProteusRelayed(const IPEndPoint& address) {
++  const int relay = base::proteus::GetConfig().quic_udp_relay_port;
++  if (relay == 0 || !address.address().IsIPv4()) {
++    return address;
++  }
++  const auto& bytes = address.address().bytes();
++  const uint32_t value = (uint32_t{bytes[0]} << 24) | (uint32_t{bytes[1]} << 16) |
++                        (uint32_t{bytes[2]} << 8) | uint32_t{bytes[3]};
++  std::optional<std::string> name = base::proteus::NameForStandInAddress(value);
++  if (!name) {
++    return address;
++  }
++  // RSV, FRAG 0, then the site: its address when the name is one, else the name.
++  std::string header(3, '\0');
++  IPAddress literal;
++  if (ParseURLHostnameToAddress(*name, &literal)) {
++    header.push_back(literal.IsIPv4() ? 1 : 4);
++    for (uint8_t byte : literal.bytes()) {
++      header.push_back(static_cast<char>(byte));
++    }
++  } else if (!name->empty() && name->size() <= 255) {
++    header.push_back(3);
++    header.push_back(static_cast<char>(name->size()));
++    header.append(*name);
++  } else {
++    return IPEndPoint();
++  }
++  header.push_back(static_cast<char>(address.port() >> 8));
++  header.push_back(static_cast<char>(address.port() & 0xff));
++  proteus_header_ = std::move(header);
++  proteus_peer_ = address;
++  return IPEndPoint(IPAddress::IPv4Localhost(), static_cast<uint16_t>(relay));
++}
++
++int UDPClientSocket::ProteusUnwrap(IOBuffer* buf, int result) {
++  if (result <= 0) {
++    return result;
++  }
++  base::span<uint8_t> data = buf->first(static_cast<size_t>(result));
++  // RSV and FRAG 0 (a fragment is not put together: it is dropped).
++  if (data.size() < 4 || data[0] != 0 || data[1] != 0 || data[2] != 0) {
++    return 0;
++  }
++  size_t length;
++  if (data[3] == 1) {
++    length = 4;
++  } else if (data[3] == 4) {
++    length = 16;
++  } else if (data[3] == 3 && data.size() > 4) {
++    length = 1u + data[4];
++  } else {
++    return 0;
++  }
++  const size_t header = 4 + length + 2;
++  if (data.size() < header) {
++    return 0;
++  }
++  // A packet QUIC reads is 0 long when it is none of its own.
++  std::ranges::copy(data.subspan(header), data.begin());
++  return static_cast<int>(data.size() - header);
++}
++
++void UDPClientSocket::ProteusOnRead(scoped_refptr<IOBuffer> buf,
++                                    CompletionOnceCallback callback,
++                                    int result) {
++  std::move(callback).Run(ProteusUnwrap(buf.get(), result));
++}
++
++void UDPClientSocket::ProteusOnWrite(int header,
++                                     CompletionOnceCallback callback,
++                                     int result) {
++  std::move(callback).Run(result > 0 ? std::max(result - header, 0) : result);
++}
++
++int UDPClientSocket::Connect(const IPEndPoint& given_address) {
+   CHECK(!connect_called_);
++  const IPEndPoint address = ProteusRelayed(given_address);
+   if (!IsPortAllowedForIpEndpoint(address)) {
+     return ERR_UNSAFE_PORT;
+   }
+@@ -90,8 +174,9 @@ int UDPClientSocket::Connect(const IPEndPoint& address) {
+ }
+ 
+ int UDPClientSocket::ConnectUsingNetwork(handles::NetworkHandle network,
+-                                         const IPEndPoint& address) {
++                                         const IPEndPoint& given_address) {
+   CHECK(!connect_called_);
++  const IPEndPoint address = ProteusRelayed(given_address);
+   if (!IsPortAllowedForIpEndpoint(address)) {
+     return ERR_UNSAFE_PORT;
+   }
+@@ -119,8 +204,10 @@ int UDPClientSocket::ConnectUsingNetwork(handles::NetworkHandle network,
+   return rv;
+ }
+ 
+-int UDPClientSocket::ConnectUsingDefaultNetwork(const IPEndPoint& address) {
++int UDPClientSocket::ConnectUsingDefaultNetwork(
++    const IPEndPoint& given_address) {
+   CHECK(!connect_called_);
++  const IPEndPoint address = ProteusRelayed(given_address);
+   if (!IsPortAllowedForIpEndpoint(address)) {
+     return ERR_UNSAFE_PORT;
+   }
+@@ -196,6 +283,13 @@ void UDPClientSocket::ApplySocketTag(const SocketTag& tag) {
+ int UDPClientSocket::Read(IOBuffer* buf,
+                           int buf_len,
+                           CompletionOnceCallback callback) {
++  if (proteus_peer_) {
++    const int result = socket_.Read(
++        buf, buf_len,
++        base::BindOnce(&UDPClientSocket::ProteusOnRead, base::Unretained(this),
++                       base::WrapRefCounted(buf), std::move(callback)));
++    return result == ERR_IO_PENDING ? result : ProteusUnwrap(buf, result);
++  }
+   return socket_.Read(buf, buf_len, std::move(callback));
+ }
+ 
+@@ -205,6 +299,9 @@ base::expected<DatagramsMetadata, Error> UDPClientSocket::ReadMultiple(
+     size_t maximum_packet_size,
+     base::OnceCallback<void(base::expected<DatagramsMetadata, Error>)>
+         callback) {
++  if (proteus_peer_) {
++    return base::unexpected(ERR_NOT_IMPLEMENTED);
++  }
+   return socket_.ReadMultiple(buf, buf_len, maximum_packet_size,
+                               std::move(callback));
+ }
+@@ -214,6 +311,20 @@ int UDPClientSocket::Write(
+     int buf_len,
+     CompletionOnceCallback callback,
+     const NetworkTrafficAnnotationTag& traffic_annotation) {
++  if (proteus_peer_ && buf_len >= 0) {
++    const int header = static_cast<int>(proteus_header_.size());
++    auto wrapped = base::MakeRefCounted<IOBufferWithSize>(
++        static_cast<size_t>(header + buf_len));
++    wrapped->span().copy_prefix_from(base::as_byte_span(proteus_header_));
++    wrapped->span().subspan(static_cast<size_t>(header)).copy_from(
++        buf->first(static_cast<size_t>(buf_len)));
++    const int result = socket_.Write(
++        wrapped.get(), header + buf_len,
++        base::BindOnce(&UDPClientSocket::ProteusOnWrite, base::Unretained(this),
++                       header, std::move(callback)),
++        traffic_annotation);
++    return result > 0 ? std::max(result - header, 0) : result;
++  }
+   return socket_.Write(buf, buf_len, std::move(callback), traffic_annotation);
+ }
+ 
+@@ -223,6 +334,10 @@ void UDPClientSocket::Close() {
+ }
+ 
+ int UDPClientSocket::GetPeerAddress(IPEndPoint* address) const {
++  if (proteus_peer_) {
++    *address = *proteus_peer_;
++    return OK;
++  }
+   return socket_.GetPeerAddress(address);
+ }
+ 
+diff --git a/net/socket/udp_client_socket.h b/net/socket/udp_client_socket.h
+index 3b6bb197b0..7669a39aa8 100644
+--- a/net/socket/udp_client_socket.h
++++ b/net/socket/udp_client_socket.h
+@@ -7,6 +7,9 @@
+ 
+ #include <stdint.h>
+ 
++#include <optional>
++#include <string>
++
+ #include "net/base/net_export.h"
+ #include "net/socket/datagram_client_socket.h"
+ #include "net/socket/socket_descriptor.h"
+@@ -114,6 +117,19 @@ class NET_EXPORT_PRIVATE UDPClientSocket final : public DatagramClientSocket {
+  private:
+   NetLogWithSource net_log_;
+   UDPSocket socket_;
++  // Proteus: see patch 0073. For an address that stands in for a site's name:
++  // the relay's address, with the header each datagram is sent with and the
++  // stand-in kept, which is what the socket says it is connected to. Any other
++  // address as it is.
++  IPEndPoint ProteusRelayed(const IPEndPoint& address);
++  int ProteusUnwrap(IOBuffer* buf, int result);
++  void ProteusOnRead(scoped_refptr<IOBuffer> buf,
++                     CompletionOnceCallback callback,
++                     int result);
++  void ProteusOnWrite(int header, CompletionOnceCallback callback, int result);
++  std::string proteus_header_;
++  std::optional<IPEndPoint> proteus_peer_;
++
+   bool adopted_opened_socket_ = false;
+   bool connect_called_ = false;
+   // The network the socket is currently bound to.
+-- 
+2.43.0
+

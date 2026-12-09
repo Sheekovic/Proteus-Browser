@@ -1,0 +1,89 @@
+From 9870fd6b84571a3fbd8c642179ea8115b1b081f7 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 56/74] proteus: A Windows profile on Linux has Windows' system
+ font
+
+---
+ .../layout_theme_font_provider_default.cc     | 23 +++++++++++++++++--
+ .../platform/fonts/linux/font_cache_linux.cc  |  9 ++++++++
+ 2 files changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_font_provider_default.cc b/third_party/blink/renderer/core/layout/layout_theme_font_provider_default.cc
+index 383ae4ec2d..532fae96dd 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_font_provider_default.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme_font_provider_default.cc
+@@ -25,6 +25,7 @@
+ 
+ #include "third_party/blink/renderer/core/layout/layout_theme_font_provider.h"
+ 
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+@@ -33,15 +34,33 @@
+ 
+ namespace blink {
+ 
+-// static
++// Proteus: see patch 0061. Whether this is one of the three fonts Windows has
++// of its own, asked for by a profile of a Windows computer.
++static bool ProteusWindowsSystemFont(CSSValueID system_font_id) {
++  if (system_font_id != CSSValueID::kSmallCaption &&
++      system_font_id != CSSValueID::kMenu &&
++      system_font_id != CSSValueID::kStatusBar) {
++    return false;
++  }
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && !proteus.mobile &&
++         proteus.ua_data && proteus.ua_data->platform == "Windows";
++}
++
+ const AtomicString& LayoutThemeFontProvider::SystemFontFamily(
+     CSSValueID system_font_id) {
++  if (ProteusWindowsSystemFont(system_font_id)) {
++    DEFINE_STATIC_LOCAL(AtomicString, windows_system_font, ("Segoe UI"));
++    return windows_system_font;
++  }
+   return DefaultGUIFont();
+ }
+ 
+-// static
+ float LayoutThemeFontProvider::SystemFontSize(CSSValueID system_font_id,
+                                               const Document* document) {
++  if (ProteusWindowsSystemFont(system_font_id)) {
++    return 12;
++  }
+   switch (system_font_id) {
+     case CSSValueID::kWebkitMiniControl:
+     case CSSValueID::kWebkitSmallControl:
+diff --git a/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc b/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
+index 3913c7391f..b00caac0f1 100644
+--- a/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
++++ b/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
+@@ -24,6 +24,7 @@
+ 
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ 
++#include "base/proteus/proteus_config.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/platform/linux/web_sandbox_support.h"
+ #include "third_party/blink/public/platform/platform.h"
+@@ -43,6 +44,14 @@ static AtomicString& MutableSystemFontFamily() {
+ 
+ // static
+ const AtomicString& FontCache::SystemFontFamily() {
++  // Proteus: see patch 0061.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.active && !proteus.mobile &&
++      proteus.ua_data && proteus.ua_data->platform == "Windows") {
++    DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, windows_system_font,
++                                    ("Segoe UI"));
++    return windows_system_font;
++  }
+   return MutableSystemFontFamily();
+ }
+ 
+-- 
+2.43.0
+

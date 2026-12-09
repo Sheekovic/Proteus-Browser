@@ -1,0 +1,173 @@
+From 9202ec4e3d82af5283c72185aa88d62cc7064d1a Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 71/74] proteus: A Mac profile's text fields are as wide on
+ Windows and Linux as they are on a Mac
+
+---
+ .../core/layout/forms/layout_text_control.cc  | 146 ++++++++++++++++++
+ 1 file changed, 146 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index 0750b572cf..c29715ceea 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -220,9 +220,155 @@ bool ProteusLinuxCharWidths(const ComputedStyle& style,
+ }  // namespace
+ #endif
+ 
++#if !BUILDFLAG(IS_MAC)
++namespace {
++
++// Proteus: see patch 0076. What Chrome on a Mac makes a text field's width
++// from: units per em, the advance of x, the ascent and (for the faces a Mac
++// adds 15% of the line to the ascent of) the descent, regular and bold.
++struct ProteusMacFieldWidths {
++  const char* family;
++  int units;
++  int x_advance;
++  int ascent;
++  int descent;
++  int bold_units;
++  int bold_x_advance;
++  int bold_ascent;
++  int bold_descent;
++};
++
++constexpr ProteusMacFieldWidths kProteusMacFieldWidths[] = {
++    {"(sans-serif)", 2048, 1024, 1577, 471, 2048, 1139, 1577, 471},
++    {"(serif)", 2048, 1024, 1536, 512, 2048, 1024, 1536, 512},
++    {"andale mono", 1000000, 600075, 906990, 0, 1000000, 600075, 906990, 0},
++    {"arial", 2048, 1024, 1854, 0, 2048, 1139, 1854, 0},
++    {"avenir", 1000000, 481884, 1000000, 0, 1000000, 555750, 1000000, 0},
++    {"avenir next", 1000000, 483970, 1000000, 0, 1000000, 593993, 999500, 0},
++    {"baskerville", 1000000, 479025, 897990, 0, 1000000, 531250, 896160, 0},
++    {"comic sans ms", 2048, 1209, 2257, 0, 2048, 1209, 2257, 0},
++    {"courier new", 2048, 1229, 1705, 0, 2048, 1229, 1705, 0},
++    {"didot", 1000000, 480750, 941000, 0, 1000000, 499750, 969120, 0},
++    {"futura", 1000000, 558126, 1038990, 0, 1000000, 741750, 1038990, 0},
++    {"georgia", 2048, 1034, 1878, 0, 2048, 1204, 1878, 0},
++    {"helvetica neue", 1000000, 517929, 951990, 0, 1000000, 536750, 975000, 0},
++    {"impact", 2048, 888, 2066, 0, 2048, 888, 2066, 0},
++    {"menlo", 1000000, 602067, 927000, 0, 1000000, 602067, 927000, 0},
++    {"optima", 1000000, 499750, 919000, 0, 1000000, 499750, 921000, 0},
++    {"palatino", 1000000, 516126, 823000, 0, 1000000, 499750, 823000, 0},
++    {"tahoma", 2048, 1014, 2049, 0, 2048, 1238, 2049, 0},
++    {"times new roman", 2048, 1024, 1825, 0, 2048, 1024, 1825, 0},
++    {"trebuchet ms", 2048, 1026, 1923, 0, 2048, 1131, 1923, 0},
++    {"verdana", 2048, 1212, 2059, 0, 2048, 1370, 2059, 0},
++};
++
++// The Mac's system font by size, in millionths of the em: the advance of x and
++// the ascent, regular and bold. Sizes between take the line between rows.
++struct ProteusMacSystemFontWidths {
++  int size;
++  int x_advance;
++  int ascent;
++  int bold_x_advance;
++  int bold_ascent;
++};
++
++constexpr ProteusMacSystemFontWidths kProteusMacSystemFontWidths[] = {
++    {0, 523500, 966000, 580000, 967000},
++    {16, 523500, 966000, 580000, 967000},
++    {20, 511250, 966000, 568000, 967000},
++    {24, 478600, 966000, 530000, 967000},
++    {1000, 468280, 966000, 528000, 967000},
++};
++
++// The two numbers Chrome on a Mac sizes a field from, for a Mac profile on
++// another system; false when they are the machine's. The largest is the
++// ascent there, or the average where that is wider.
++bool ProteusMacCharWidths(const ComputedStyle& style,
++                          float* average,
++                          float* largest) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.ua_data || proteus.ua_data->platform != "macOS") {
++    return false;
++  }
++  const FontDescription& description = style.GetFontDescription();
++  const AtomicString& first = description.Family().FamilyName();
++  if (first.empty()) {
++    return false;
++  }
++  const bool bold = description.Weight() >= FontSelectionValue(600);
++  // A Mac takes the size in 64ths of a pixel.
++  const float size = floorf(description.ComputedSize() * 64) / 64;
++  std::string family = base::ToLowerASCII(first.Utf8());
++  if (family == "system-ui") {
++    const ProteusMacSystemFontWidths* below = &kProteusMacSystemFontWidths[0];
++    const ProteusMacSystemFontWidths* above = below;
++    for (const ProteusMacSystemFontWidths& row : kProteusMacSystemFontWidths) {
++      above = &row;
++      if (row.size >= size) {
++        break;
++      }
++      below = &row;
++    }
++    float part = 0;
++    if (above->size > below->size) {
++      part = std::clamp((size - below->size) / (above->size - below->size),
++                        0.0f, 1.0f);
++    }
++    const float x =
++        bold ? below->bold_x_advance +
++                   part * (above->bold_x_advance - below->bold_x_advance)
++             : below->x_advance + part * (above->x_advance - below->x_advance);
++    const float ascent =
++        bold ? below->bold_ascent +
++                   part * (above->bold_ascent - below->bold_ascent)
++             : below->ascent + part * (above->ascent - below->ascent);
++    *average = size * x / 1000000;
++    *largest = std::max(*average, roundf(size * ascent / 1000000));
++    return true;
++  }
++  // What a Mac draws the generic families with.
++  if (family == "sans-serif" || family == "-webkit-sans-serif") {
++    family = "(sans-serif)";
++  } else if (family == "serif" || family == "-webkit-serif") {
++    family = "(serif)";
++  } else if (family == "monospace" || family == "-webkit-monospace") {
++    family = "menlo";
++  } else if (ProteusIsFontFamilyHidden(first)) {
++    return false;
++  }
++  for (const ProteusMacFieldWidths& widths : kProteusMacFieldWidths) {
++    if (family != widths.family) {
++      continue;
++    }
++    const float units = bold ? widths.bold_units : widths.units;
++    *average = size * (bold ? widths.bold_x_advance : widths.x_advance) / units;
++    float ascent =
++        roundf(size * (bold ? widths.bold_ascent : widths.ascent) / units);
++    const int descent_units = bold ? widths.bold_descent : widths.descent;
++    if (descent_units) {
++      // As Safari does for Times and Helvetica.
++      const float descent = roundf(size * descent_units / units);
++      ascent += floorf((ascent + descent) * 0.15f + 0.5f);
++    }
++    *largest = std::max(*average, ascent);
++    return true;
++  }
++  return false;
++}
++
++}  // namespace
++#endif
++
+ bool ProteusWindowsCharWidths(const ComputedStyle& style,
+                               float* average,
+                               float* largest) {
++#if !BUILDFLAG(IS_MAC)
++  // Proteus: see patch 0076.
++  if (ProteusMacCharWidths(style, average, largest)) {
++    return true;
++  }
++#endif
+ #if BUILDFLAG(IS_WIN)
+   // Proteus: see patch 0075.
+   return ProteusLinuxCharWidths(style, average, largest);
+-- 
+2.43.0
+

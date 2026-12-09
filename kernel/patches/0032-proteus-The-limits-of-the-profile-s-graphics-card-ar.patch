@@ -1,0 +1,59 @@
+From 3154609bcf09b36e9ccb670f35e0f5d46b266a94 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 32/74] proteus: The limits of the profile's graphics card are
+ the limits WebGL works within, shaders included
+
+---
+ content/gpu/gpu_main.cc | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/content/gpu/gpu_main.cc b/content/gpu/gpu_main.cc
+index 3448a2c75b..04a757c239 100644
+--- a/content/gpu/gpu_main.cc
++++ b/content/gpu/gpu_main.cc
+@@ -14,6 +14,10 @@
+ #include "base/byte_size.h"
+ #include "base/check.h"
+ #include "base/command_line.h"
++#include "base/environment.h"
++#include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/feature_list.h"
+ #include "base/files/scoped_file.h"
+ #include "base/functional/bind.h"
+@@ -264,6 +268,30 @@ int GpuMain(MainFunctionParams parameters) {
+ 
+   const base::CommandLine& command_line = *parameters.command_line;
+ 
++  // Proteus: see patch 0037.
++  {
++    std::string limits;
++    for (int version = 0; version < 2; ++version) {
++      limits += base::NumberToString(version + 1) + ":";
++      for (const auto& [name, numbers] :
++           base::proteus::GetConfig().webgl_caps[version].params) {
++        if (numbers.empty() || numbers.size() > 2) {
++          continue;
++        }
++        limits += base::NumberToString(name) + "=" +
++                  base::NumberToString(
++                      base::saturated_cast<int>(numbers.front()));
++        if (numbers.size() == 2) {
++          limits += "x" + base::NumberToString(
++                              base::saturated_cast<int>(numbers.back()));
++        }
++        limits += ",";
++      }
++      limits += ";";
++    }
++    base::Environment::Create()->SetVar("PROTEUS_GL_LIMITS", limits);
++  }
++
+   gpu::GpuPreferences gpu_preferences;
+   if (command_line.HasSwitch(switches::kGpuPreferences)) {
+     std::string value =
+-- 
+2.43.0
+

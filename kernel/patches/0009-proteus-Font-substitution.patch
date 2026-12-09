@@ -1,0 +1,104 @@
+From 4dd259650efb6703eec31613ca583040ef55be53 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 09/74] proteus: Font substitution
+
+---
+ .../renderer/platform/fonts/font_cache.cc     | 60 ++++++++++++++++---
+ 1 file changed, 51 insertions(+), 9 deletions(-)
+
+diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
+index be0554b4b7..0e558bd808 100644
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -179,8 +179,14 @@ const SimpleFontData* FontCache::GetFontData(
+     const FontDescription& font_description,
+     const AtomicString& family,
+     AlternateFontName altername_font_name) {
+-  if (altername_font_name != AlternateFontName::kLastResort &&
+-      ProteusIsFontFamilyHidden(family)) {
++  const bool proteus_by_unique_name =
++      altername_font_name == AlternateFontName::kLocalUniqueFace;
++  if (proteus_by_unique_name) {
++    if (ProteusIsUniqueFontNameHidden(family)) {
++      return nullptr;
++    }
++  } else if (altername_font_name != AlternateFontName::kLastResort &&
++             ProteusIsFontFamilyHidden(family)) {
+     return nullptr;
+   }
+   if (const FontPlatformData* platform_data = GetFontPlatformData(
+@@ -192,6 +198,20 @@ const SimpleFontData* FontCache::GetFontData(
+         platform_data, font_description.SubpixelAscentDescent());
+   }
+ 
++  if (altername_font_name != AlternateFontName::kLastResort) {
++    for (const AtomicString& substitute :
++         proteus_by_unique_name
++             ? ProteusUniqueFontNameSubstitutes(family)
++             : ProteusFontFamilySubstitutes(family)) {
++      if (const FontPlatformData* platform_data = GetFontPlatformData(
++              font_description, FontFaceCreationParams(substitute),
++              altername_font_name)) {
++        return FontDataFromFontPlatformData(
++            platform_data, font_description.SubpixelAscentDescent());
++      }
++    }
++  }
++
+   return nullptr;
+ }
+ 
+@@ -207,10 +227,21 @@ bool FontCache::IsPlatformFamilyMatchAvailable(
+   if (ProteusIsFontFamilyHidden(family)) {
+     return false;
+   }
+-  return GetFontPlatformData(
+-      font_description,
+-      FontFaceCreationParams(AdjustFamilyNameToAvoidUnsupportedFonts(family)),
+-      AlternateFontName::kNoAlternate);
++  if (GetFontPlatformData(
++          font_description,
++          FontFaceCreationParams(
++              AdjustFamilyNameToAvoidUnsupportedFonts(family)),
++          AlternateFontName::kNoAlternate)) {
++    return true;
++  }
++  for (const AtomicString& substitute : ProteusFontFamilySubstitutes(family)) {
++    if (GetFontPlatformData(font_description,
++                            FontFaceCreationParams(substitute),
++                            AlternateFontName::kNoAlternate)) {
++      return true;
++    }
++  }
++  return false;
+ }
+ 
+ bool FontCache::IsPlatformFontUniqueNameMatchAvailable(
+@@ -224,9 +255,20 @@ bool FontCache::IsPlatformFontUniqueNameMatchAvailable(
+     return false;
+   }
+ 
+-  return GetFontPlatformData(font_description,
+-                             FontFaceCreationParams(unique_font_name),
+-                             AlternateFontName::kLocalUniqueFace);
++  if (GetFontPlatformData(font_description,
++                          FontFaceCreationParams(unique_font_name),
++                          AlternateFontName::kLocalUniqueFace)) {
++    return true;
++  }
++  for (const AtomicString& substitute :
++       ProteusUniqueFontNameSubstitutes(unique_font_name)) {
++    if (GetFontPlatformData(font_description,
++                            FontFaceCreationParams(substitute),
++                            AlternateFontName::kLocalUniqueFace)) {
++      return true;
++    }
++  }
++  return false;
+ }
+ 
+ String FontCache::FirstAvailableOrFirst(const String& families) {
+-- 
+2.43.0
+

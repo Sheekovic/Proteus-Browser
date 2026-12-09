@@ -1,0 +1,282 @@
+From 1357a642135e8589bb15972d49de12fb643bf9cd Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 45/74] proteus: Chrome's built-in AI is answered for as Google
+ Chrome answers for it
+
+---
+ chrome/browser/ai/ai_manager.cc               | 67 ++++++++++++++++++-
+ .../core/model_execution/on_device_prefs.cc   |  2 +
+ .../blink/renderer/modules/ai/availability.cc | 48 +++++++++++++
+ .../blink/renderer/modules/ai/availability.h  |  9 +++
+ .../language_detector.cc                      | 10 ++-
+ 5 files changed, 133 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/ai/ai_manager.cc b/chrome/browser/ai/ai_manager.cc
+index 430bcabd67..e04e456feb 100644
+--- a/chrome/browser/ai/ai_manager.cc
++++ b/chrome/browser/ai/ai_manager.cc
+@@ -15,6 +15,8 @@
+ #include "base/containers/fixed_flat_set.h"
+ #include "base/containers/flat_set.h"
+ #include "base/feature_list.h"
++#include "base/no_destructor.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/memory/weak_ptr.h"
+@@ -826,7 +828,42 @@ void AIManager::AddReceiver(
+   receivers_.Add(this, std::move(receiver));
+ }
+ 
++// Proteus: see patch 0050.
++static bool ProteusAnswersAsChrome() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && !proteus.mobile && proteus.chrome_object;
++}
++
++// A fetch that a page started: its request is kept, unanswered, and the profile
++// remembers that there was one.
++template <typename Client>
++static void ProteusStartFetch(mojo::PendingRemote<Client> client) {
++  g_browser_process->local_state()->SetBoolean("proteus.ai_fetch_started",
++                                               true);
++  static base::NoDestructor<std::vector<mojo::ScopedMessagePipeHandle>>
++      waiting;
++  if (waiting->size() < 512) {
++    waiting->push_back(client.PassPipe());
++  }
++}
++
++// What is said of a model this build cannot offer, once its fetch was started.
++static blink::mojom::ModelAvailabilityCheckResult ProteusWhileFetching(
++    blink::mojom::ModelAvailabilityCheckResult result) {
++  using Result = blink::mojom::ModelAvailabilityCheckResult;
++  if (result == Result::kAvailable || result == Result::kDownloadable ||
++      result == Result::kDownloading || !ProteusAnswersAsChrome() ||
++      !g_browser_process->local_state()->GetBoolean(
++          "proteus.ai_fetch_started")) {
++    return result;
++  }
++  return Result::kDownloading;
++}
++
+ bool AIManager::IsPromptApiEnabled() const {
++  if (ProteusAnswersAsChrome()) {
++    return true;
++  }
+   if (base::FeatureList::IsEnabled(blink::features::kAIPromptAPI)) {
+     return true;
+   }
+@@ -895,6 +932,13 @@ void AIManager::CanCreateLanguageModel(
+     return;
+   }
+ 
++  // Proteus: see patch 0050.
++  callback = base::BindOnce(
++      [](decltype(callback) answer,
++         blink::mojom::ModelAvailabilityCheckResult result) {
++        std::move(answer).Run(ProteusWhileFetching(result));
++      },
++      std::move(callback));
+   if (base::FeatureList::IsEnabled(
+           optimization_guide::kOptimizationGuideManifestBroker)) {
+     CanCreateSessionWithConfig<
+@@ -913,6 +957,11 @@ void AIManager::CreateLanguageModel(
+     blink::mojom::AILanguageModelCreateOptionsPtr options,
+     mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor) {
+   CHECK(options);
++  // Proteus: see patch 0050.
++  if (ProteusAnswersAsChrome()) {
++    ProteusStartFetch(std::move(client));
++    return;
++  }
+   if (!IsPromptApiEnabled()) {
+     receivers_.ReportBadMessage("Feature not enabled");
+     return;
+@@ -1124,7 +1173,8 @@ void AIManager::CreateLanguageModelInternal(
+ void AIManager::CanCreateSummarizer(
+     blink::mojom::AISummarizerCreateOptionsPtr options,
+     CanCreateSummarizerCallback callback) {
+-  if (!base::FeatureList::IsEnabled(blink::features::kAISummarizationAPI)) {
++  if (!ProteusAnswersAsChrome() &&
++      !base::FeatureList::IsEnabled(blink::features::kAISummarizationAPI)) {
+     std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
+                                 kUnavailableFeatureNotEnabled);
+     return;
+@@ -1165,6 +1215,13 @@ void AIManager::CanCreateSummarizer(
+     }
+   }
+ 
++  // Proteus: see patch 0050.
++  callback = base::BindOnce(
++      [](decltype(callback) answer,
++         blink::mojom::ModelAvailabilityCheckResult result) {
++        std::move(answer).Run(ProteusWhileFetching(result));
++      },
++      std::move(callback));
+   if (base::FeatureList::IsEnabled(
+           optimization_guide::kOptimizationGuideManifestBroker)) {
+     CanCreateSessionWithConfig<
+@@ -1182,6 +1239,11 @@ void AIManager::CreateSummarizer(
+     mojo::PendingRemote<blink::mojom::AIManagerCreateSummarizerClient> client,
+     blink::mojom::AISummarizerCreateOptionsPtr options,
+     mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor) {
++  // Proteus: see patch 0050.
++  if (ProteusAnswersAsChrome()) {
++    ProteusStartFetch(std::move(client));
++    return;
++  }
+   if (!base::FeatureList::IsEnabled(blink::features::kAISummarizationAPI)) {
+     receivers_.ReportBadMessage("Feature not enabled");
+     return;
+@@ -1901,7 +1963,8 @@ AIManager::GetPrefBlockedResult() {
+   }
+ 
+   // chrome://settings/ai "On-device AI" user toggle.
+-  if (!local_state->GetBoolean(
++  if (!ProteusAnswersAsChrome() &&
++      !local_state->GetBoolean(
+           optimization_guide::model_execution::prefs::localstate::
+               kOnDeviceAiUserSettingsEnabled)) {
+     MaybeLogOnDeviceAiSettingsDisabledWarning();
+diff --git a/components/optimization_guide/core/model_execution/on_device_prefs.cc b/components/optimization_guide/core/model_execution/on_device_prefs.cc
+index 5a0bdb7d30..890eacf65a 100644
+--- a/components/optimization_guide/core/model_execution/on_device_prefs.cc
++++ b/components/optimization_guide/core/model_execution/on_device_prefs.cc
+@@ -75,6 +75,8 @@ const char kManifestAssetLedger[] =
+ }  // namespace localstate
+ 
+ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
++  // Proteus (patch 0050): a page started the fetch of the built-in model.
++  registry->RegisterBooleanPref("proteus.ai_fetch_started", false);
+   registry->RegisterStringPref(localstate::kOnDeviceModelChromeVersion,
+                                std::string());
+   registry->RegisterIntegerPref(localstate::kOnDeviceModelCrashCount, 0);
+diff --git a/third_party/blink/renderer/modules/ai/availability.cc b/third_party/blink/renderer/modules/ai/availability.cc
+index a327f7fb13..edd756f849 100644
+--- a/third_party/blink/renderer/modules/ai/availability.cc
++++ b/third_party/blink/renderer/modules/ai/availability.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/modules/ai/availability.h"
+ 
+ #include "base/metrics/histogram_functions.h"
++#include "base/proteus/proteus_config.h"
+ #include "components/language_detection/content/common/language_detection.mojom-shared.h"
+ #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-forward.h"
+ #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink.h"
+@@ -17,8 +18,49 @@ namespace blink {
+ 
+ using mojom::blink::ModelAvailabilityCheckResult;
+ 
++// Proteus: see patch 0050.
++bool ProteusDetectorIsDownloadable() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && !proteus.mobile && proteus.chrome_object;
++}
++
++bool ProteusModelIsDownloadable(ModelAvailabilityCheckResult result) {
++  if (!ProteusDetectorIsDownloadable()) {
++    return false;
++  }
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.device_memory && *proteus.device_memory < 8) {
++    return false;
++  }
++  switch (result) {
++    // What this build or this machine lacks, and Chrome on the profile's
++    // computer does not.
++    case ModelAvailabilityCheckResult::kUnavailableServiceNotRunning:
++    case ModelAvailabilityCheckResult::kUnavailableUnknown:
++    case ModelAvailabilityCheckResult::kUnavailableConfigNotAvailableForFeature:
++    case ModelAvailabilityCheckResult::kUnavailableGpuBlocked:
++    case ModelAvailabilityCheckResult::kUnavailableSafetyModelNotAvailable:
++    case ModelAvailabilityCheckResult::
++        kUnavailableSafetyConfigNotAvailableForFeature:
++    case ModelAvailabilityCheckResult::kUnavailableFeatureExecutionNotEnabled:
++    case ModelAvailabilityCheckResult::kUnavailableValidationPending:
++    case ModelAvailabilityCheckResult::kUnavailableValidationFailed:
++    case ModelAvailabilityCheckResult::kUnavailableModelNotEligible:
++    case ModelAvailabilityCheckResult::kUnavailableInsufficientDiskSpace:
++    case ModelAvailabilityCheckResult::
++        kUnavailableInsufficientDiskSpaceForCaches:
++      return true;
++    // What the page asked for and Chrome has in no case, and the rest.
++    default:
++      return false;
++  }
++}
++
+ Availability ConvertModelAvailabilityCheckResult(
+     ModelAvailabilityCheckResult result) {
++  if (ProteusModelIsDownloadable(result)) {
++    return Availability::kDownloadable;
++  }
+   switch (result) {
+     case ModelAvailabilityCheckResult::kAvailable:
+       return Availability::kAvailable;
+@@ -122,6 +164,12 @@ Availability HandleLanguageDetectionModelCheckResult(
+           mojom::blink::ModelAvailabilityCheckResult::kDownloadable);
+     case language_detection::mojom::blink::LanguageDetectionModelStatus::
+         kNotAvailable:
++      // Proteus: see patch 0050.
++      if (ProteusDetectorIsDownloadable()) {
++        return HandleModelAvailabilityCheckResult(
++            execution_context, AIMetrics::AISessionType::kLanguageDetector,
++            mojom::blink::ModelAvailabilityCheckResult::kDownloadable);
++      }
+       return HandleModelAvailabilityCheckResult(
+           execution_context, AIMetrics::AISessionType::kLanguageDetector,
+           mojom::blink::ModelAvailabilityCheckResult::
+diff --git a/third_party/blink/renderer/modules/ai/availability.h b/third_party/blink/renderer/modules/ai/availability.h
+index 6503a64855..e140d072b8 100644
+--- a/third_party/blink/renderer/modules/ai/availability.h
++++ b/third_party/blink/renderer/modules/ai/availability.h
+@@ -30,6 +30,15 @@ enum class Availability {
+ 
+ MODULES_EXPORT V8Availability AvailabilityToV8(Availability availability);
+ 
++// Proteus (patch 0050): whether `result`, a model this build cannot offer, is
++// answered for as Google Chrome answers on the profile's computer: a model that
++// can be fetched.
++MODULES_EXPORT bool ProteusModelIsDownloadable(
++    mojom::blink::ModelAvailabilityCheckResult result);
++// The same for the language detector's model, which every computer's Chrome
++// offers.
++MODULES_EXPORT bool ProteusDetectorIsDownloadable();
++
+ MODULES_EXPORT Availability ConvertModelAvailabilityCheckResult(
+     mojom::blink::ModelAvailabilityCheckResult result);
+ 
+diff --git a/third_party/blink/renderer/modules/ai/on_device_translation/language_detector.cc b/third_party/blink/renderer/modules/ai/on_device_translation/language_detector.cc
+index fd5fe7a8d6..f0c4572162 100644
+--- a/third_party/blink/renderer/modules/ai/on_device_translation/language_detector.cc
++++ b/third_party/blink/renderer/modules/ai/on_device_translation/language_detector.cc
+@@ -107,8 +107,13 @@ class LanguageDetectorCreateTask
+     // they lack the ability to do so.
+     CHECK(window != nullptr || context->IsServiceWorkerGlobalScope());
+ 
++    // Proteus: see patch 0050.
++    const bool proteus_fetches =
++        result == language_detection::mojom::blink::
++                      LanguageDetectionModelStatus::kNotAvailable &&
++        ProteusDetectorIsDownloadable();
+     if (!context->IsServiceWorkerGlobalScope() &&
+-        RequiresUserActivation(result) &&
++        (RequiresUserActivation(result) || proteus_fetches) &&
+         !MeetsUserActivationRequirements(window)) {
+       GetResolver()->RejectWithDOMException(
+           DOMExceptionCode::kNotAllowedError,
+@@ -116,6 +121,9 @@ class LanguageDetectorCreateTask
+       Cleanup();
+       return;
+     }
++    if (proteus_fetches) {
++      return;
++    }
+ 
+     AIInterfaceProxy::GetLanguageDetectionModel(
+         GetExecutionContext(),
+-- 
+2.43.0
+

@@ -1,0 +1,112 @@
+From a075c3a3fcfe28298e5d2a7e03ddbf1aa3bf07de Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 46/74] proteus: What a machine without a sound card, and a
+ Linux machine's keyboard, tell a page
+
+---
+ .../media/renderer_webaudiodevice_impl.cc     | 11 ++++++++++
+ .../renderer/renderer_blink_platform_impl.cc  | 20 +++++++++++++++----
+ .../dom/dom_keyboard_layout_map_ozone.cc      | 12 +++++++++++
+ 3 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/content/renderer/media/renderer_webaudiodevice_impl.cc b/content/renderer/media/renderer_webaudiodevice_impl.cc
+index 78284a8946..019e11cfa2 100644
+--- a/content/renderer/media/renderer_webaudiodevice_impl.cc
++++ b/content/renderer/media/renderer_webaudiodevice_impl.cc
+@@ -13,6 +13,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/ptr_util.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/notreached.h"
+ #include "base/sequence_checker.h"
+@@ -284,6 +285,16 @@ void RendererWebAudioDeviceImpl::HandleDeviceStatus(
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+   media::OutputDeviceStatus status = device_info.device_status();
+   original_sink_params_ = device_info.output_params();
++  // Patch 0051: the parameters of a device that is not there are not what a
++  // profile's speakers give.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.has_media_devices && !config.media_devices[2].empty() &&
++      original_sink_params_.IsValid() &&
++      (status != media::OUTPUT_DEVICE_STATUS_OK ||
++       original_sink_params_.format() ==
++           media::AudioParameters::AUDIO_FAKE)) {
++    original_sink_params_ = GetFallbackAudioParameters();
++  }
+ 
+   // On systems without audio hardware the returned parameters may be invalid.
+   // In which case just choose whatever we want for the fake device.
+diff --git a/content/renderer/renderer_blink_platform_impl.cc b/content/renderer/renderer_blink_platform_impl.cc
+index a5041175f1..e99f518730 100644
+--- a/content/renderer/renderer_blink_platform_impl.cc
++++ b/content/renderer/renderer_blink_platform_impl.cc
+@@ -22,6 +22,7 @@
+ #include "base/logging.h"
+ #include "base/metrics/field_trial.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/pattern.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/sys_string_conversions.h"
+@@ -164,10 +165,21 @@ media::AudioParameters GetAudioHardwareParams() {
+     return media::AudioParameters::UnavailableDeviceParams();
+   }
+ 
+-  return blink::AudioDeviceFactory::GetInstance()
+-      ->GetOutputDeviceInfo(render_frame->GetWebFrame()->GetLocalFrameToken(),
+-                            std::string())
+-      .output_params();
++  const media::OutputDeviceInfo info =
++      blink::AudioDeviceFactory::GetInstance()->GetOutputDeviceInfo(
++          render_frame->GetWebFrame()->GetLocalFrameToken(), std::string());
++  // Patch 0051: a machine without sound output answers with the parameters of
++  // a device that is not there (44,100 samples a second). A profile that names
++  // speakers answers as speakers do.
++  if (const base::proteus::Config& config = base::proteus::GetConfig();
++      config.has_media_devices && !config.media_devices[2].empty() &&
++      (info.device_status() != media::OUTPUT_DEVICE_STATUS_OK ||
++       info.output_params().format() == media::AudioParameters::AUDIO_FAKE)) {
++    return media::AudioParameters(
++        media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
++        media::ChannelLayoutConfig::Stereo(), 48000, 480);
++  }
++  return info.output_params();
+ }
+ 
+ viz::WebGLContextType ToGpuContextType(blink::Platform::WebGLContextType type) {
+diff --git a/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc b/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
+index f77742ee26..4f341f1c7c 100644
+--- a/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
++++ b/ui/events/keycodes/dom/dom_keyboard_layout_map_ozone.cc
+@@ -7,6 +7,7 @@
+ 
+ #include "base/check_op.h"
+ #include "base/containers/flat_map.h"
++#include "base/proteus/proteus_config.h"
+ #include "ui/events/keycodes/dom/dom_code.h"
+ #include "ui/events/keycodes/dom/dom_key.h"
+ #include "ui/events/keycodes/dom/dom_keyboard_layout_map_base.h"
+@@ -50,6 +51,17 @@ ui::DomKey DomKeyboardLayoutMapOzone::GetDomKeyFromDomCodeForLayout(
+   CHECK_NE(dom_code, ui::DomCode::NONE, base::NotFatalUntil::M163);
+   CHECK_EQ(keyboard_layout_index, 0U, base::NotFatalUntil::M163);
+ 
++  // Patch 0051: Windows gives a US keyboard no yen key, and a backslash for
++  // the key beside the left Shift.
++  if (base::proteus::GetConfig().navigator_platform == "Win32") {
++    if (dom_code == ui::DomCode::INTL_YEN) {
++      return ui::DomKey::NONE;
++    }
++    if (dom_code == ui::DomCode::INTL_BACKSLASH) {
++      return ui::DomKey::FromCharacter('\\');
++    }
++  }
++
+   ui::KeyboardLayoutEngine* const keyboard_layout_engine =
+       ui::KeyboardLayoutEngineManager::GetKeyboardLayoutEngine();
+ 
+-- 
+2.43.0
+

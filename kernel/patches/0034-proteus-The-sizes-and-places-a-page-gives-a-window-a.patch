@@ -1,0 +1,146 @@
+From f234e94a0119e4f5dbbd3880109ce4506560ed7c Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 34/74] proteus: The sizes and places a page gives a window are
+ in the page's own pixels
+
+---
+ .../renderer/core/frame/local_dom_window.cc   | 44 ++++++++++++++++---
+ .../renderer/core/frame/local_dom_window.h    |  5 +++
+ .../blink/renderer/core/page/create_window.cc | 19 ++++++++
+ 3 files changed, 63 insertions(+), 5 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
+index 4b3c01d342..fee99e7ab9 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.cc
++++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
+@@ -1920,6 +1920,39 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
+           AdjustForAbsoluteZoom::AdjustInt(area.height(), ratio));
+ }
+ 
++int LocalDOMWindow::ProteusMachineLength(int length) const {
++  return static_cast<int>(lroundf(length / ProteusScreenScale()));
++}
++
++gfx::Point LocalDOMWindow::ProteusMachinePoint(int x, int y) const {
++  LocalFrame* frame = GetFrame();
++  if (!base::proteus::GetConfig().screen || !frame || !frame->GetPage()) {
++    return gfx::Point(x, y);
++  }
++  // A page's screen starts at 0,0; the machine's screen it is on may not.
++  const gfx::Rect screen =
++      frame->GetPage()->GetChromeClient().GetScreenInfo(*frame).rect;
++  return gfx::Point(screen.x() + ProteusMachineLength(x),
++                    screen.y() + ProteusMachineLength(y));
++}
++
++gfx::Size LocalDOMWindow::ProteusMachineOuterSize(int width, int height) const {
++  LocalFrame* frame = GetFrame();
++  const float scale = ProteusScreenScale();
++  if (scale == 1 || !frame || !frame->GetPage()) {
++    return gfx::Size(width, height);
++  }
++  // The window's bars are as thick as they are; the rest is the page's.
++  const gfx::Rect window =
++      frame->GetPage()->GetChromeClient().RootWindowRect(*frame);
++  const gfx::Rect view = ProteusViewOnScreen(frame);
++  const int bars_wide = view.IsEmpty() ? 0 : window.width() - view.width();
++  const int bars_high = view.IsEmpty() ? 0 : window.height() - view.height();
++  return gfx::Size(
++      bars_wide + static_cast<int>(lroundf((width - bars_wide) / scale)),
++      bars_high + static_cast<int>(lroundf((height - bars_high) / scale)));
++}
++
+ int LocalDOMWindow::screenX() const {
+   LocalFrame* frame = GetFrame();
+   if (!frame) {
+@@ -2246,7 +2279,7 @@ void LocalDOMWindow::moveBy(int x, int y) const {
+   LocalFrame* frame = GetFrame();
+   ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
+   gfx::Rect window_rect = chrome_client.RootWindowRect(*frame);
+-  window_rect.Offset(x, y);
++  window_rect.Offset(ProteusMachineLength(x), ProteusMachineLength(y));
+   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
+     chrome_client.MoveWindowTo(window_rect.origin(), *frame);
+   } else {
+@@ -2262,10 +2295,10 @@ void LocalDOMWindow::moveTo(int x, int y) const {
+   LocalFrame* frame = GetFrame();
+   ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
+   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
+-    chrome_client.MoveWindowTo(gfx::Point(x, y), *frame);
++    chrome_client.MoveWindowTo(ProteusMachinePoint(x, y), *frame);
+   } else {
+     gfx::Rect window_rect = chrome_client.RootWindowRect(*frame);
+-    window_rect.set_origin(gfx::Point(x, y));
++    window_rect.set_origin(ProteusMachinePoint(x, y));
+     chrome_client.SetWindowRect(window_rect, *frame);
+   }
+ }
+@@ -2280,7 +2313,8 @@ void LocalDOMWindow::resizeBy(int x,
+   LocalFrame* frame = GetFrame();
+   ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
+   gfx::Rect fr = chrome_client.RootWindowRect(*frame);
+-  gfx::Size dest(fr.width() + x, fr.height() + y);
++  gfx::Size dest(fr.width() + ProteusMachineLength(x),
++                 fr.height() + ProteusMachineLength(y));
+   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
+     chrome_client.ResizeWindowTo(dest, *frame);
+   } else {
+@@ -2297,7 +2331,7 @@ void LocalDOMWindow::resizeTo(int width,
+ 
+   LocalFrame* frame = GetFrame();
+   ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
+-  const gfx::Size dest(width, height);
++  const gfx::Size dest = ProteusMachineOuterSize(width, height);
+   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
+     chrome_client.ResizeWindowTo(dest, *frame);
+   } else {
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
+index d4498af9d5..c6c89ff37d 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.h
++++ b/third_party/blink/renderer/core/frame/local_dom_window.h
+@@ -310,6 +310,11 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+   float ProteusScreenScale() const;
+   gfx::PointF ProteusScreenPoint(const gfx::PointF& real) const;
+   gfx::SizeF ProteusOuterSize() const;
++  // Proteus: the other way: a length, a place on the screen and a window's
++  // size that a page gives in its own pixels, in the machine's units.
++  int ProteusMachineLength(int length) const;
++  gfx::Point ProteusMachinePoint(int x, int y) const;
++  gfx::Size ProteusMachineOuterSize(int width, int height) const;
+   int screenLeft() const { return screenX(); }
+   int screenTop() const { return screenY(); }
+   double scrollX() const;
+diff --git a/third_party/blink/renderer/core/page/create_window.cc b/third_party/blink/renderer/core/page/create_window.cc
+index 3c665e1c69..76293575a3 100644
+--- a/third_party/blink/renderer/core/page/create_window.cc
++++ b/third_party/blink/renderer/core/page/create_window.cc
+@@ -431,6 +431,25 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
+   if (features.height) {
+     features.height = std::max(features.height, min_size);
+   }
++  // Proteus: in the page's own pixels (patch 0039).
++  if (opener_window.ProteusScreenScale() != 1) {
++    if (features.width) {
++      features.width = opener_window.ProteusMachineLength(features.width);
++    }
++    if (features.height) {
++      features.height = opener_window.ProteusMachineLength(features.height);
++    }
++    if (features.x_set || features.y_set) {
++      const gfx::Point place =
++          opener_window.ProteusMachinePoint(features.x, features.y);
++      if (features.x_set) {
++        features.x = place.x();
++      }
++      if (features.y_set) {
++        features.y = place.y();
++      }
++    }
++  }
+ 
+   // Sandboxed frames cannot open new auxiliary browsing contexts.
+   if (opener_window.IsSandboxed(
+-- 
+2.43.0
+

@@ -1,0 +1,41 @@
+From 73102558c764bd581d723f23cdf2e09bb67c7d0b Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 61/74] proteus: `system-ui` is drawn with the stand-in of the
+ system font a profile claims, when the machine lacks that font
+
+---
+ .../blink/renderer/platform/fonts/font_cache.cc | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
+index f70194955c..a258082de6 100644
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -151,8 +151,21 @@ const FontPlatformData* FontCache::SystemFontPlatformData(
+ #else
+   DCHECK(!family.empty() && family != font_family_names::kSystemUi);
+ #endif
+-  return GetFontPlatformData(font_description, FontFaceCreationParams(family),
+-                             AlternateFontName::kNoAlternate);
++  if (const FontPlatformData* data = GetFontPlatformData(
++          font_description, FontFaceCreationParams(family),
++          AlternateFontName::kNoAlternate)) {
++    return data;
++  }
++  // Proteus: see patch 0066. The claimed system font may be one the machine
++  // lacks; then its stand-ins are tried, as GetFontData does.
++  for (const AtomicString& substitute : ProteusFontFamilySubstitutes(family)) {
++    if (const FontPlatformData* data = GetFontPlatformData(
++            font_description, FontFaceCreationParams(substitute),
++            AlternateFontName::kNoAlternate)) {
++      return data;
++    }
++  }
++  return nullptr;
+ }
+ #endif
+ 
+-- 
+2.43.0
+

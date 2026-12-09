@@ -1,0 +1,79 @@
+From f9bb9327d69a885370784f76ffd69aef61399513 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 67/74] proteus: Two fixes to patches 0070 and 0071, found by
+ their tests on Windows
+
+---
+ .../browser/page_load_tracker.cc              |  5 +++--
+ services/network/p2p/socket_udp.cc            | 21 +++++++++++++++----
+ 2 files changed, 20 insertions(+), 6 deletions(-)
+
+diff --git a/components/page_load_metrics/browser/page_load_tracker.cc b/components/page_load_metrics/browser/page_load_tracker.cc
+index 68385fb18a..031a34e118 100644
+--- a/components/page_load_metrics/browser/page_load_tracker.cc
++++ b/components/page_load_metrics/browser/page_load_tracker.cc
+@@ -1252,8 +1252,9 @@ void ProteusKeepReads(content::RenderFrameHost* rfh,
+   json->push_back('\n');
+   static base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>> writer(
+       base::ThreadPool::CreateSequencedTaskRunner(
+-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+-           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN}));
++          // Proteus: see patch 0072. Not best effort, which waits for startup.
++          {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
++           base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
+   (*writer)->PostTask(
+       FROM_HERE,
+       base::BindOnce(&ProteusAppendReads,
+diff --git a/services/network/p2p/socket_udp.cc b/services/network/p2p/socket_udp.cc
+index 27cbca0f6d..415d28d192 100644
+--- a/services/network/p2p/socket_udp.cc
++++ b/services/network/p2p/socket_udp.cc
+@@ -298,19 +298,28 @@ void P2PSocketUdp::Init(
+ 
+   socket_ = socket_factory_.Run(net_log());
+ 
++  // Proteus: see patch 0072. With a relay the socket sends only to the relay, on
++  // 127.0.0.1, which Windows lets a socket do only when it is bound there too.
++  const bool proteus_relay =
++      ProteusRelayPort() != 0 && local_address.address().IsIPv4();
++  const net::IPEndPoint bind_address =
++      proteus_relay
++          ? net::IPEndPoint(net::IPAddress::IPv4Localhost(), local_address.port())
++          : local_address;
++
+   int result = -1;
+   if (min_port == 0) {
+-    result = socket_->Listen(local_address);
++    result = socket_->Listen(bind_address);
+   } else if (local_address.port() == 0) {
+     for (unsigned port = min_port; port <= max_port && result < 0; ++port) {
+-      result = socket_->Listen(net::IPEndPoint(local_address.address(), port));
++      result = socket_->Listen(net::IPEndPoint(bind_address.address(), port));
+       if (result < 0 && port != max_port) {
+         socket_ = socket_factory_.Run(net_log());
+       }
+     }
+   } else if (local_address.port() >= min_port &&
+              local_address.port() <= max_port) {
+-    result = socket_->Listen(local_address);
++    result = socket_->Listen(bind_address);
+   }
+   if (result < 0) {
+     LOG(ERROR) << "bind() to " << local_address.address().ToString()
+@@ -344,7 +353,11 @@ void P2PSocketUdp::Init(
+     return;
+   }
+   VLOG(1) << "Local address: " << address.ToString();
+-  proteus_relay_reachable_ = ProteusRelayPort() != 0 && address.address().IsIPv4();
++  proteus_relay_reachable_ = proteus_relay;
++  if (proteus_relay) {
++    // WebRTC is told of the address it asked for, with the port bound here.
++    address = net::IPEndPoint(local_address.address(), address.port());
++  }
+ 
+   // NOTE: Remote address will be same as what renderer provided.
+   client_->SocketCreated(address, remote_address.ip_address);
+-- 
+2.43.0
+

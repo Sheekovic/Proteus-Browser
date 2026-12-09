@@ -1,0 +1,175 @@
+From 38ca222ab4089e03eb2bf0c41e63e51997e6be53 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 31/74] proteus: A camera whose picture comes from a file
+ offers the sizes a camera offers
+
+---
+ .../video/file_video_capture_device.cc        | 53 ++++++++++++++++++-
+ .../capture/video/file_video_capture_device.h |  2 +
+ .../file_video_capture_device_factory.cc      | 29 ++++++++--
+ 3 files changed, 80 insertions(+), 4 deletions(-)
+
+diff --git a/media/capture/video/file_video_capture_device.cc b/media/capture/video/file_video_capture_device.cc
+index 41d974d529..cb0771c92d 100644
+--- a/media/capture/video/file_video_capture_device.cc
++++ b/media/capture/video/file_video_capture_device.cc
+@@ -20,6 +20,7 @@
+ #include "base/location.h"
+ #include "base/logging.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -630,6 +631,14 @@ void FileVideoCaptureDevice::OnAllocateAndStart(
+     return;
+   }
+ 
++  proteus_size_ = gfx::Size();
++  if (base::proteus::GetConfig().has_media_devices &&
++      capture_format_.pixel_format == PIXEL_FORMAT_I420 &&
++      !params.requested_format.frame_size.IsEmpty() &&
++      params.requested_format.frame_size != capture_format_.frame_size) {
++    proteus_size_ = params.requested_format.frame_size;
++  }
++
+   zoom_max_levels_ = gcd(capture_format_.frame_size.width(),
+                          capture_format_.frame_size.height());
+   aspect_ratio_numerator_ =
+@@ -656,6 +665,43 @@ void FileVideoCaptureDevice::OnStopAndDeAllocate() {
+   next_frame_time_ = base::TimeTicks();
+ }
+ 
++// Proteus: a frame of |size| as one of |to|.
++static std::vector<uint8_t> ProteusScaleFrame(const std::vector<uint8_t>& from,
++                                              const gfx::Size& size,
++                                              const gfx::Size& to) {
++  int width = size.width();
++  int height = size.height();
++  if (width * to.height() > height * to.width()) {
++    width = (height * to.width() / to.height()) & ~1;
++  } else {
++    height = (width * to.height() / to.width()) & ~1;
++  }
++  const int left = ((size.width() - width) / 2) & ~1;
++  const int top = ((size.height() - height) / 2) & ~1;
++  const int stride = size.width();
++  const int half = (size.width() + 1) / 2;
++  const size_t luma = static_cast<size_t>(stride) * size.height();
++  const size_t chroma =
++      static_cast<size_t>(half) * ((size.height() + 1) / 2);
++  if (width <= 0 || height <= 0 || from.size() < luma + 2 * chroma) {
++    return from;
++  }
++  const int to_half = (to.width() + 1) / 2;
++  const size_t to_luma = static_cast<size_t>(to.width()) * to.height();
++  const size_t to_chroma =
++      static_cast<size_t>(to_half) * ((to.height() + 1) / 2);
++  std::vector<uint8_t> scaled(to_luma + 2 * to_chroma);
++  const size_t first = static_cast<size_t>(top) * stride + left;
++  const size_t first_chroma = static_cast<size_t>(top / 2) * half + left / 2;
++  UNSAFE_TODO(libyuv::I420Scale(
++      from.data() + first, stride, from.data() + luma + first_chroma, half,
++      from.data() + luma + chroma + first_chroma, half, width, height,
++      scaled.data(), to.width(), scaled.data() + to_luma, to_half,
++      scaled.data() + to_luma + to_chroma, to_half, to.width(), to.height(),
++      libyuv::kFilterBilinear));
++  return scaled;
++}
++
+ void FileVideoCaptureDevice::OnCaptureTask() {
+   DCHECK(capture_thread_.task_runner()->BelongsToCurrentThread());
+   if (!client_) {
+@@ -673,6 +719,11 @@ void FileVideoCaptureDevice::OnCaptureTask() {
+ 
+   VideoCaptureFormat ptz_format = capture_format_;
+   ptz_format.pixel_format = ptz_pixel_format;
++  if (!proteus_size_.IsEmpty() && ptz_pixel_format == PIXEL_FORMAT_I420) {
++    ptz_frame = ProteusScaleFrame(ptz_frame, capture_format_.frame_size,
++                                  proteus_size_);
++    ptz_format.frame_size = proteus_size_;
++  }
+ 
+   CHECK(!ptz_frame.empty());
+ 
+@@ -682,7 +733,7 @@ void FileVideoCaptureDevice::OnCaptureTask() {
+   }
+ 
+   if (video_capture_use_mappable_buffer_) {
+-    const gfx::Size& buffer_size = capture_format_.frame_size;
++    const gfx::Size& buffer_size = ptz_format.frame_size;
+     scoped_refptr<gpu::ClientSharedImage> shared_image;
+     VideoCaptureDevice::Client::Buffer capture_buffer;
+     auto reserve_result = AllocateNV12SharedImage(
+diff --git a/media/capture/video/file_video_capture_device.h b/media/capture/video/file_video_capture_device.h
+index 8e8a9f6fdc..122b6fa888 100644
+--- a/media/capture/video/file_video_capture_device.h
++++ b/media/capture/video/file_video_capture_device.h
+@@ -95,6 +95,8 @@ class CAPTURE_EXPORT FileVideoCaptureDevice : public VideoCaptureDevice {
+   const base::FilePath file_path_;
+   std::unique_ptr<VideoFileParser> file_parser_;
+   VideoCaptureFormat capture_format_;
++  // Proteus: the size frames are delivered at when it is not the file's.
++  gfx::Size proteus_size_;
+ 
+   // The max zoom-able integer level that can be zoomed-in with respect to
+   // aspect ratio of original file.
+diff --git a/media/capture/video/file_video_capture_device_factory.cc b/media/capture/video/file_video_capture_device_factory.cc
+index 8a83245946..0915c9d358 100644
+--- a/media/capture/video/file_video_capture_device_factory.cc
++++ b/media/capture/video/file_video_capture_device_factory.cc
+@@ -5,7 +5,10 @@
+ #include "media/capture/video/file_video_capture_device_factory.h"
+ 
+ #include "base/command_line.h"
++#include <array>
++
+ #include "base/files/file_path.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/sys_string_conversions.h"
+ #include "base/threading/scoped_blocking_call.h"
+ #include "base/threading/thread_restrictions.h"
+@@ -59,9 +62,11 @@ void FileVideoCaptureDeviceFactory::GetDevicesInfo(
+ #endif
+ 
+   VideoCaptureControlSupport control_support;
+-  control_support.pan = true;
+-  control_support.tilt = true;
+-  control_support.zoom = true;
++  // Proteus: the camera of a profile's device cannot be turned or zoomed.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  control_support.pan = !proteus.has_media_devices;
++  control_support.tilt = !proteus.has_media_devices;
++  control_support.zoom = !proteus.has_media_devices;
+ 
+   devices_info.emplace_back(VideoCaptureDeviceDescriptor(
+       GetFilePathFromCommandLine().AsUTF8Unsafe(), kFileVideoCaptureDeviceName,
+@@ -74,6 +79,24 @@ void FileVideoCaptureDeviceFactory::GetDevicesInfo(
+     return;
+   }
+   devices_info.back().supported_formats.push_back(capture_format);
++  // Proteus: and the other sizes a camera has, which the device makes from
++  // the file's frames (see FileVideoCaptureDevice::OnCaptureTask).
++  if (proteus.has_media_devices &&
++      capture_format.pixel_format == PIXEL_FORMAT_I420) {
++    static constexpr std::array<std::array<int, 2>, 10> kSizes = {{
++        {1920, 1080}, {1280, 720}, {960, 540}, {848, 480}, {640, 480},
++        {640, 360},   {424, 240},  {320, 240}, {320, 180}, {160, 120}}};
++    const int widest = proteus.mobile ? 1920 : 1280;
++    for (const auto& size : kSizes) {
++      const gfx::Size offered(size[0], size[1]);
++      if (size[0] > widest || offered == capture_format.frame_size) {
++        continue;
++      }
++      VideoCaptureFormat other = capture_format;
++      other.frame_size = offered;
++      devices_info.back().supported_formats.push_back(other);
++    }
++  }
+ 
+   std::move(callback).Run(std::move(devices_info));
+ }
+-- 
+2.43.0
+

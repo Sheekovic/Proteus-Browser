@@ -1,0 +1,58 @@
+From e9e9afe4159cfe47f62070049a43e9f39edea7ee Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 14/74] proteus: CSS generic font families keep resolving to
+ the system's font for them under a font list
+
+---
+ third_party/blink/renderer/core/css/css_font_selector.cc      | 4 ++++
+ .../blink/renderer/core/css/offscreen_font_selector.cc        | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/css/css_font_selector.cc b/third_party/blink/renderer/core/css/css_font_selector.cc
+index d185bb02fe..9f0c25a370 100644
+--- a/third_party/blink/renderer/core/css/css_font_selector.cc
++++ b/third_party/blink/renderer/core/css/css_font_selector.cc
+@@ -26,6 +26,8 @@
+ 
+ #include "third_party/blink/renderer/core/css/css_font_selector.h"
+ 
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
++
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/core/animation/interpolable_color.h"
+ #include "third_party/blink/renderer/core/css/css_segmented_font_face.h"
+@@ -252,6 +254,8 @@ const FontData* CSSFontSelector::GetFontData(
+     return nullptr;
+   }
+ 
++  ProteusGenericFontLookupScope proteus_generic_lookup(
++      font_family.FamilyIsGeneric());
+   const SimpleFontData* font_data =
+       FontCache::Get().GetFontData(request_description, settings_family_name);
+   if (font_data && request_description.HasSizeAdjust()) {
+diff --git a/third_party/blink/renderer/core/css/offscreen_font_selector.cc b/third_party/blink/renderer/core/css/offscreen_font_selector.cc
+index d47f7ddafd..497f316af7 100644
+--- a/third_party/blink/renderer/core/css/offscreen_font_selector.cc
++++ b/third_party/blink/renderer/core/css/offscreen_font_selector.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/core/css/offscreen_font_selector.h"
+ 
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
++
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+@@ -52,6 +54,8 @@ const FontData* OffscreenFontSelector::GetFontData(
+     return nullptr;
+   }
+ 
++  ProteusGenericFontLookupScope proteus_generic_lookup(
++      font_family.FamilyIsGeneric());
+   return FontCache::Get().GetFontData(font_description, settings_family_name);
+ }
+ 
+-- 
+2.43.0
+

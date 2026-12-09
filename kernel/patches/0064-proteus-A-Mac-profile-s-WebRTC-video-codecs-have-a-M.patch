@@ -1,0 +1,79 @@
+From 73f8e04281ca96aee3585bbe0470447ce77fa0df Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 64/74] proteus: A Mac profile's WebRTC video codecs have a
+ Mac's shape
+
+---
+ .../rtc_video_encoder_factory.cc              | 41 +++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+
+diff --git a/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc b/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
+index ed4501686d..bee802389a 100644
+--- a/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
++++ b/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
+@@ -16,6 +16,7 @@
+ #include "base/check_op.h"
+ #include "base/feature_list.h"
+ #include "base/location.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/logging.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/strings/string_util.h"
+@@ -335,6 +336,44 @@ std::string ProfileToString(
+ }
+ #endif
+ 
++// Proteus: see patch 0069. A Mac profile's codecs have a Mac's levels, and no
++// H.265 Main 10, as Google Chrome on an Apple-silicon Mac lists them.
++void ProteusMacFormats(SupportedFormats& formats) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.navigator_platform.starts_with("Mac")) {
++    return;
++  }
++  for (size_t i = formats.sdp_formats.size(); i-- > 0;) {
++    webrtc::SdpVideoFormat& format = formats.sdp_formats[i];
++    if (format.name == webrtc::kH264CodecName) {
++      const std::optional<webrtc::H264ProfileLevelId> id =
++          webrtc::ParseSdpForH264ProfileLevelId(format.parameters);
++      if (id && id->profile == webrtc::H264Profile::kProfileHigh) {
++        const std::optional<std::string> mac_id =
++            webrtc::H264ProfileLevelIdToString(webrtc::H264ProfileLevelId(
++                id->profile, webrtc::H264Level::kLevel5_2));
++        if (mac_id) {
++          format.parameters[webrtc::kH264FmtpProfileLevelId] = *mac_id;
++        }
++      }
++    }
++#if BUILDFLAG(RTC_USE_H265)
++    if (format.name == webrtc::kH265CodecName) {
++      if (formats.profiles[i] == media::HEVCPROFILE_MAIN10) {
++        formats.profiles.erase(formats.profiles.begin() + i);
++        formats.sdp_formats.erase(formats.sdp_formats.begin() + i);
++        formats.min_resolutions.erase(formats.min_resolutions.begin() + i);
++        formats.max_resolutions.erase(formats.max_resolutions.begin() + i);
++        continue;
++      }
++      format.parameters[webrtc::kH265FmtpLevelId] =
++          webrtc::H265LevelToString(webrtc::H265Level::kLevel6_2);
++    }
++#endif  // BUILDFLAG(RTC_USE_H265)
++  }
++}
++
+ SupportedFormats GetSupportedFormatsInternal(
+     media::GpuVideoAcceleratorFactories* gpu_factories,
+     const std::vector<media::VideoCodecProfile>& disabled_profiles) {
+@@ -465,6 +504,8 @@ SupportedFormats GetSupportedFormatsInternal(
+       low_priority_formats.max_resolutions.begin(),
+       low_priority_formats.max_resolutions.end());
+ 
++  ProteusMacFormats(supported_formats);  // Proteus: see patch 0069.
++
+   DCHECK_EQ(supported_formats.profiles.size(),
+             supported_formats.sdp_formats.size());
+   DCHECK_EQ(supported_formats.profiles.size(),
+-- 
+2.43.0
+

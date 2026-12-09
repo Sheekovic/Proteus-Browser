@@ -1,0 +1,62 @@
+From 795dbbb7e8d0e317a04e2470e458358b94cf50ed Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 10/74] proteus: Kernel-generated client hint brands
+
+---
+ .../embedder_support/user_agent_utils.cc      | 33 ++++++++++++++++---
+ 1 file changed, 28 insertions(+), 5 deletions(-)
+
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index 437d74622c..c18990a3ad 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -492,17 +492,40 @@ static std::optional<blink::UserAgentMetadata> ProteusUserAgentMetadata(
+     return std::nullopt;
+   }
+   blink::UserAgentMetadata metadata;
+-  for (const base::proteus::UaBrand& brand : data->brands) {
+-    metadata.brand_version_list.emplace_back(brand.brand, brand.version);
++  const bool generate_brands =
++      !data->brand.empty() && !data->full_version.empty();
++  int brand_seed = 0;
++  if (generate_brands) {
++    // The generator takes the version text to print as-is, so the major
++    // list needs just the major number ("158"), not the full version.
++    const std::string major_version =
++        data->full_version.substr(0, data->full_version.find('.'));
++    base::StringToInt(major_version, &brand_seed);
++    if (brand_seed < 0) {
++      brand_seed = 0;
++    }
++    metadata.brand_version_list = GenerateBrandVersionList(
++        brand_seed, data->brand, major_version,
++        blink::UserAgentBrandVersionType::kMajorVersion);
++  } else {
++    for (const base::proteus::UaBrand& brand : data->brands) {
++      metadata.brand_version_list.emplace_back(brand.brand, brand.version);
++    }
+   }
+   metadata.mobile = data->mobile;
+   metadata.platform = data->platform;
+   if (only_low_entropy_ch) {
+     return metadata;
+   }
+-  for (const base::proteus::UaBrand& brand : data->full_version_list) {
+-    metadata.brand_full_version_list.emplace_back(brand.brand,
+-                                                  brand.version);
++  if (generate_brands) {
++    metadata.brand_full_version_list = GenerateBrandVersionList(
++        brand_seed, data->brand, data->full_version,
++        blink::UserAgentBrandVersionType::kFullVersion);
++  } else {
++    for (const base::proteus::UaBrand& brand : data->full_version_list) {
++      metadata.brand_full_version_list.emplace_back(brand.brand,
++                                                    brand.version);
++    }
+   }
+   metadata.full_version = data->full_version;
+   metadata.platform_version = data->platform_version;
+-- 
+2.43.0
+

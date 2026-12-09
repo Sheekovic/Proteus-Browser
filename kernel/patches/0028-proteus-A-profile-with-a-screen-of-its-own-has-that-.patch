@@ -1,0 +1,218 @@
+From 28658da59b272ff90d95b2e0a9130393eb9659d3 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 28/74] proteus: A profile with a screen of its own has that
+ one screen wherever a page can look
+
+---
+ .../blink/renderer/core/events/mouse_event.cc |  5 ++++
+ .../renderer/core/frame/local_dom_window.cc   | 28 +++++++++++++++++--
+ .../renderer/core/frame/local_dom_window.h    |  4 +++
+ .../modules/screen_details/screen_detailed.cc | 17 +++++++++++
+ .../modules/screen_details/screen_details.cc  | 13 +++++++--
+ 5 files changed, 62 insertions(+), 5 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/events/mouse_event.cc b/third_party/blink/renderer/core/events/mouse_event.cc
+index 7f9b51bb4d..f1ab5544b7 100644
+--- a/third_party/blink/renderer/core/events/mouse_event.cc
++++ b/third_party/blink/renderer/core/events/mouse_event.cc
+@@ -23,6 +23,7 @@
+ #include "third_party/blink/renderer/core/events/mouse_event.h"
+ 
+ #include "third_party/blink/public/common/input/web_pointer_properties.h"
++#include "ui/gfx/geometry/vector2d_f.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_mouse_event_init.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+@@ -219,6 +220,10 @@ void MouseEvent::SetCoordinatesFromWebPointerProperties(
+     client_point = gfx::ScalePoint(frame_point, inverse_zoom_factor);
+   }
+ 
++  if (dom_window) {
++    // Proteus: see LocalDOMWindow::ProteusScreenShift().
++    screen_point -= gfx::Vector2dF(dom_window->ProteusScreenShift());
++  }
+   initializer->setScreenX(screen_point.x());
+   initializer->setScreenY(screen_point.y());
+   initializer->setClientX(client_point.x());
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
+index 02f36e5304..fa6f2886dd 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.cc
++++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
+@@ -26,11 +26,13 @@
+ 
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ 
++#include <algorithm>
+ #include <memory>
+ #include <optional>
+ #include <utility>
+ 
+ #include "base/command_line.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/trace_event/trace_id_helper.h"
+@@ -1806,6 +1808,26 @@ int LocalDOMWindow::innerWidth() const {
+                                           GetFrame()->LayoutZoomFactor());
+ }
+ 
++// Proteus: a profile's screen is one screen that starts at 0,0. The window is
++// told to be where it is on the machine's screen it is on, kept inside the
++// profile's screen as far as its size allows; this is the difference from
++// where it really is, which every position on the screen is moved by.
++gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
++  const auto& forced = base::proteus::GetConfig().screen;
++  LocalFrame* frame = GetFrame();
++  if (!forced || !frame || !frame->GetPage()) {
++    return gfx::Vector2d();
++  }
++  ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
++  const gfx::Rect window = chrome_client.RootWindowRect(*frame);
++  const gfx::Rect screen = chrome_client.GetScreenInfo(*frame).rect;
++  const int x = std::clamp(window.x() - screen.x(), 0,
++                           std::max(0, forced->width - window.width()));
++  const int y = std::clamp(window.y() - screen.y(), 0,
++                           std::max(0, forced->height - window.height()));
++  return gfx::Vector2d(window.x() - x, window.y() - y);
++}
++
+ int LocalDOMWindow::screenX() const {
+   LocalFrame* frame = GetFrame();
+   if (!frame) {
+@@ -1823,7 +1845,8 @@ int LocalDOMWindow::screenX() const {
+         lroundf(chrome_client.RootWindowRect(*frame).x() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int screenX = chrome_client.RootWindowRect(*frame).x();
++  int screenX =
++      chrome_client.RootWindowRect(*frame).x() - ProteusScreenShift().x();
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     screenX = static_cast<int>(lroundf(
+         screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+@@ -1848,7 +1871,8 @@ int LocalDOMWindow::screenY() const {
+         lroundf(chrome_client.RootWindowRect(*frame).y() *
+                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
+   }
+-  int screenY = chrome_client.RootWindowRect(*frame).y();
++  int screenY =
++      chrome_client.RootWindowRect(*frame).y() - ProteusScreenShift().y();
+   if (document() && document()->TextScaleMetaTagPresent()) {
+     screenY = static_cast<int>(lroundf(
+         screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
+diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
+index 1540c489fa..e45cf023a7 100644
+--- a/third_party/blink/renderer/core/frame/local_dom_window.h
++++ b/third_party/blink/renderer/core/frame/local_dom_window.h
+@@ -40,6 +40,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_result.h"
+ #include "third_party/blink/renderer/core/core_export.h"
++#include "ui/gfx/geometry/vector2d.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/events/event_target.h"
+ #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
+@@ -298,6 +299,9 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+   int innerWidth() const;
+   int screenX() const;
+   int screenY() const;
++  // Proteus: how far the place a page is told lies from the real one, for a
++  // profile with a screen of its own (see local_dom_window.cc).
++  gfx::Vector2d ProteusScreenShift() const;
+   int screenLeft() const { return screenX(); }
+   int screenTop() const { return screenY(); }
+   double scrollX() const;
+diff --git a/third_party/blink/renderer/modules/screen_details/screen_detailed.cc b/third_party/blink/renderer/modules/screen_details/screen_detailed.cc
+index 490cda3600..484459acec 100644
+--- a/third_party/blink/renderer/modules/screen_details/screen_detailed.cc
++++ b/third_party/blink/renderer/modules/screen_details/screen_detailed.cc
+@@ -7,6 +7,7 @@
+ #include <cmath>
+ 
+ #include "base/numerics/safe_conversions.h"
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+@@ -104,24 +105,36 @@ bool ScreenDetailed::AreHdrHeadroomEqual(const display::ScreenInfo& prev,
+ int ScreenDetailed::left() const {
+   if (!DomWindow())
+     return 0;
++  if (base::proteus::GetConfig().screen) {
++    return 0;
++  }
+   return GetRect(/*available=*/false).x();
+ }
+ 
+ int ScreenDetailed::top() const {
+   if (!DomWindow())
+     return 0;
++  if (base::proteus::GetConfig().screen) {
++    return 0;
++  }
+   return GetRect(/*available=*/false).y();
+ }
+ 
+ bool ScreenDetailed::isPrimary() const {
+   if (!DomWindow())
+     return false;
++  if (base::proteus::GetConfig().screen) {
++    return true;
++  }
+   return GetScreenInfo().is_primary;
+ }
+ 
+ bool ScreenDetailed::isInternal() const {
+   if (!DomWindow())
+     return false;
++  if (base::proteus::GetConfig().screen) {
++    return base::proteus::GetConfig().screen->internal;
++  }
+   return GetScreenInfo().is_internal;
+ }
+ 
+@@ -134,6 +147,10 @@ float ScreenDetailed::devicePixelRatio() const {
+ String ScreenDetailed::label() const {
+   if (!DomWindow())
+     return String();
++  // Proteus: the machine's is its monitor's model, the same in every profile.
++  if (const auto& forced = base::proteus::GetConfig().screen) {
++    return String::FromUtf8(forced->label);
++  }
+   return String::FromUtf8(GetScreenInfo().label);
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/screen_details/screen_details.cc b/third_party/blink/renderer/modules/screen_details/screen_details.cc
+index cce3fa3395..dcaedb643e 100644
+--- a/third_party/blink/renderer/modules/screen_details/screen_details.cc
++++ b/third_party/blink/renderer/modules/screen_details/screen_details.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ 
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/renderer/core/dom/events/event.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+@@ -64,9 +65,15 @@ void ScreenDetails::UpdateScreenInfos(LocalDOMWindow* window,
+   UpdateScreenInfosImpl(window, new_infos, /*dispatch_events=*/true);
+ }
+ 
+-void ScreenDetails::UpdateScreenInfosImpl(LocalDOMWindow* window,
+-                                          const display::ScreenInfos& new_infos,
+-                                          bool dispatch_events) {
++void ScreenDetails::UpdateScreenInfosImpl(
++    LocalDOMWindow* window,
++    const display::ScreenInfos& real_infos,
++    bool dispatch_events) {
++  // Proteus: a profile with a screen of its own has that one screen.
++  const display::ScreenInfos new_infos =
++      base::proteus::GetConfig().screen && !real_infos.screen_infos.empty()
++          ? display::ScreenInfos(real_infos.current())
++          : real_infos;
+   // Expect that all updates contain a non-zero set of screens.
+   DCHECK(!new_infos.screen_infos.empty());
+ 
+-- 
+2.43.0
+

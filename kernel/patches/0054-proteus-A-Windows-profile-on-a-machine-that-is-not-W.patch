@@ -1,0 +1,110 @@
+From 838ecd04a876c8a20f71466756d599bcc8555487 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 54/74] proteus: A Windows profile on a machine that is not
+ Windows has the CSS system colours of Windows
+
+---
+ .../renderer/core/layout/layout_theme.cc      | 50 +++++++++++++++++++
+ .../core/layout/layout_theme_linux.cc         |  8 +++
+ 2 files changed, 58 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index eba830ed03..cee81f7134 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -72,6 +72,8 @@
+ #include "third_party/blink/renderer/platform/web_test_support.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider.h"
++#include "base/proteus/proteus_config.h"
++#include "build/build_config.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/native_theme/native_theme.h"
+ 
+@@ -631,8 +633,56 @@ base::TimeDelta LayoutTheme::CaretBlinkInterval() const {
+                                             : caret_blink_interval_;
+ }
+ 
++#if !BUILDFLAG(IS_WIN)
++// Proteus: see patch 0059. The colours Chrome on Windows 11 gives these names,
++// where they are not what this system gives them. False when the name is not
++// one of them or the profile is not a Windows computer's.
++static bool ProteusWindowsSystemColor(CSSValueID css_value_id,
++                                      mojom::blink::ColorScheme color_scheme,
++                                      Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.ua_data || proteus.ua_data->platform != "Windows") {
++    return false;
++  }
++  const bool dark = color_scheme == mojom::blink::ColorScheme::kDark;
++  if (css_value_id == CSSValueID::kHighlight) {
++    *color = Color::FromRGBA32(dark ? 0xFF1967D2 : 0xFF0078D7);
++    return true;
++  }
++  if (dark) {
++    return false;
++  }
++  switch (css_value_id) {
++    case CSSValueID::kActivetext:
++    case CSSValueID::kLinktext:
++    case CSSValueID::kVisitedtext:
++      *color = Color::FromRGBA32(0xFF0066CC);
++      return true;
++    case CSSValueID::kButtonface:
++    case CSSValueID::kButtonhighlight:
++    case CSSValueID::kButtonshadow:
++    case CSSValueID::kThreedface:
++      *color = Color::FromRGBA32(0xFFF0F0F0);
++      return true;
++    case CSSValueID::kGraytext:
++      *color = Color::FromRGBA32(0xFF6D6D6D);
++      return true;
++    default:
++      return false;
++  }
++}
++#endif
++
+ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+                                const ColorThemeInfo& theme_info) const {
++#if !BUILDFLAG(IS_WIN)
++  Color proteus_color;
++  if (ProteusWindowsSystemColor(css_value_id, theme_info.color_scheme,
++                                &proteus_color)) {
++    return proteus_color;
++  }
++#endif
+   if (theme_info.color_provider && !WebTestSupport::IsRunningWebTest()) {
+     return SystemColorFromColorProvider(css_value_id, theme_info);
+   }
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_linux.cc b/third_party/blink/renderer/core/layout/layout_theme_linux.cc
+index 9614ac95a7..bdf36f5342 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_linux.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme_linux.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/core/layout/layout_theme_linux.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "base/no_destructor.h"
+ #include "third_party/blink/public/resources/grit/blink_resources.h"
+ #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+@@ -22,6 +24,12 @@ LayoutTheme& LayoutTheme::NativeTheme() {
+ }
+ 
+ String LayoutThemeLinux::ExtraDefaultStyleSheet() {
++  // Proteus: see patch 0059.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.active && proteus.ua_data && !proteus.ua_data->platform.empty() &&
++      proteus.ua_data->platform != "Linux") {
++    return LayoutThemeDefault::ExtraDefaultStyleSheet();
++  }
+   String stylesheet = StrCat(
+       {LayoutThemeDefault::ExtraDefaultStyleSheet(),
+        UncompressResourceAsASCIIString(IDR_UASTYLE_THEME_CHROMIUM_LINUX_CSS)});
+-- 
+2.43.0
+

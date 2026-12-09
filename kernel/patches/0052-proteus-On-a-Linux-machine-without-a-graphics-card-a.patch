@@ -1,0 +1,87 @@
+From fc5411236426c4f9d73368e4195960e11611cc12 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 52/74] proteus: On a Linux machine without a graphics card, a
+ profile that names a card has a WebGPU adapter
+
+---
+ gpu/command_buffer/service/service_utils.cc   |  8 +++++++
+ .../service/webgpu_decoder_impl.cc            | 22 ++++++++++++++++---
+ 2 files changed, 27 insertions(+), 3 deletions(-)
+
+diff --git a/gpu/command_buffer/service/service_utils.cc b/gpu/command_buffer/service/service_utils.cc
+index 4b8fa27cbb..51185dafd7 100644
+--- a/gpu/command_buffer/service/service_utils.cc
++++ b/gpu/command_buffer/service/service_utils.cc
+@@ -12,6 +12,7 @@
+ #include "base/logging.h"
+ #include "base/memory_coordinator/memory_consumer.h"
+ #include "base/memory_coordinator/utils.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+@@ -270,6 +271,13 @@ GpuPreferences ParseGpuPreferences(const base::CommandLine* command_line) {
+   gpu_preferences.enable_webgpu =
+       command_line->HasSwitch(switches::kEnableUnsafeWebGPU) ||
+       base::FeatureList::IsEnabled(features::kWebGPUService);
++#if BUILDFLAG(IS_LINUX)
++  // Proteus: see patch 0057.
++  if (base::proteus::GetConfig().active &&
++      !base::proteus::GetConfig().webgpu_vendor.empty()) {
++    gpu_preferences.enable_webgpu = true;
++  }
++#endif
+   gpu_preferences.enable_unsafe_webgpu =
+       command_line->HasSwitch(switches::kEnableUnsafeWebGPU);
+   gpu_preferences.enable_webgpu_developer_features =
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index 4334a48204..9f29bff75b 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -1280,6 +1280,19 @@ ContextResult WebGPUDecoderImpl::Initialize(
+       !proteus_software_adapter_) {
+     force_fallback_adapter_ = true;
+   }
++#if BUILDFLAG(IS_LINUX)
++  // Proteus: see patch 0057.
++  proteus_software_adapter_ =
++      use_webgpu_adapter_ == WebGPUAdapterName::kDefault &&
++      base::proteus::GetConfig().active &&
++      !base::proteus::GetConfig().webgpu_vendor.empty() &&
++      !shared_context_state_->GrContextIsVulkan() &&
++      !webgpu_on_vk_gl_interop_ &&
++      !shared_context_state_->IsGraphiteDawnVulkan();
++  if (proteus_software_adapter_) {
++    force_fallback_adapter_ = true;
++  }
++#endif
+ 
+   // Create a Chrome-side EGL context. Dawn actually creates its own
+   // EGL contexts per-device, but since Chrome is unaware of those
+@@ -1699,8 +1712,11 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     bool webgpu_on_vk_gl_interop) const {
+   // The fallback adapter is SwiftShader, which is only allowed with
+   // --enable-unsafe-webgpu. Don't make Dawn load it otherwise.
+-  const bool allow_fallback_adapter =
+-      safety_level() == webgpu::SafetyLevel::kUnsafe;
++  bool allow_fallback_adapter = safety_level() == webgpu::SafetyLevel::kUnsafe;
++#if BUILDFLAG(IS_LINUX)
++  // Proteus: see patch 0057.
++  allow_fallback_adapter |= proteus_software_adapter_;
++#endif
+   if (force_fallback && !allow_fallback_adapter) {
+     return nullptr;
+   }
+@@ -1811,7 +1827,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+       backend_types = {wgpu::BackendType::Metal};
+ #elif BUILDFLAG(IS_LINUX)
+       if (shared_context_state_->GrContextIsVulkan() ||
+-          webgpu_on_vk_gl_interop_ ||
++          proteus_software_adapter_ || webgpu_on_vk_gl_interop_ ||
+           shared_context_state_->IsGraphiteDawnVulkan()) {
+         backend_types = {wgpu::BackendType::Vulkan};
+       } else {
+-- 
+2.43.0
+

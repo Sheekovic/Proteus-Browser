@@ -1,0 +1,67 @@
+From a21a73fca715f6f5ab002046db49c499fcef936e Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 59/74] proteus: On Windows, a profile of a system whose emoji
+ are Noto Color Emoji draws emoji with that font
+
+---
+ .../platform/fonts/win/font_cache_skia_win.cc | 31 +++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+index ee965a9c2e..2d0661c7e0 100644
+--- a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
++++ b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+@@ -38,6 +38,7 @@
+ #include <utility>
+ 
+ #include "base/debug/alias.h"
++#include "base/strings/string_util.h"
+ #include "base/proteus/proteus_config.h"
+ #include "base/feature_list.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -270,11 +271,41 @@ const SimpleFontData* FontCache::GetDWriteFallbackFamily(
+ 
+ // Given the desired base font, this will create a SimpleFontData for a specific
+ // font that can be used to render the given range of characters.
++// Proteus: see patch 0064. Whether the profile's emoji are Noto Color Emoji: it
++// claims that font and is not a Windows computer's.
++static bool ProteusEmojiAreNoto() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.fonts.empty()) {
++    return false;
++  }
++  if (!proteus.mobile && proteus.ua_data &&
++      proteus.ua_data->platform == "Windows") {
++    return false;
++  }
++  for (const std::string& font : proteus.fonts) {
++    if (base::EqualsCaseInsensitiveASCII(font, "Noto Color Emoji")) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ const SimpleFontData* FontCache::PlatformFallbackFontForCharacter(
+     const FontDescription& font_description,
+     UChar32 character,
+     const SimpleFontData* original_font_data,
+     FontFallbackPriority fallback_priority) {
++  if ((IsEmojiPresentationEmoji(fallback_priority) ||
++       unicode::IsEmojiEmojiDefault(character)) &&
++      ProteusEmojiAreNoto()) {
++    DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, noto_emoji,
++                                    ("Noto Color Emoji"));
++    const FontPlatformData* data = GetFontPlatformData(
++        font_description, FontFaceCreationParams(noto_emoji));
++    if (data && data->FontContainsCharacter(character)) {
++      return FontDataFromFontPlatformData(data);
++    }
++  }
+   TRACE_EVENT0("ui", "FontCache::PlatformFallbackFontForCharacter");
+ 
+   // First try the specified font with standard style & weight.
+-- 
+2.43.0
+

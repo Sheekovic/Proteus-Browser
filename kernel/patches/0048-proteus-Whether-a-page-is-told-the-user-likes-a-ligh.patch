@@ -1,0 +1,33 @@
+From 6414c64fb25ec045714804001b45701caa5b9812 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 48/74] proteus: Whether a page is told the user likes a light
+ or a dark look comes from the profile
+
+---
+ chrome/browser/chrome_content_browser_client.cc | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index 7c3465b33c..8cbc93179b 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -4192,6 +4192,15 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
+   }
+ #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
+ 
++  // Patch 0053: the profile's choice, for pages and not for the browser's own.
++  if (const std::string& scheme = base::proteus::GetConfig().color_scheme;
++      !scheme.empty() && !security_principal.IsWebUI()) {
++    preferred_color_scheme = scheme == "dark"
++                                 ? blink::mojom::PreferredColorScheme::kDark
++                                 : blink::mojom::PreferredColorScheme::kLight;
++    preferred_root_scrollbar_color_scheme = preferred_color_scheme;
++  }
++
+   // To prevent a UI flicker when the CS param is enforcing dark mode, force set
+   // the blink renderer so the initial load respects the prefers-color-scheme
+   // media query.
+-- 
+2.43.0
+

@@ -1,0 +1,108 @@
+From a4747a78eec44f0f0b48f55a520142010447c7e7 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 25/74] proteus: Two things about a profile's speech voices
+ that a real browser was read to do otherwise
+
+---
+ .../modules/speech/speech_synthesis.cc        | 39 ++++++++++++++++---
+ .../modules/speech/speech_synthesis.h         |  3 ++
+ 2 files changed, 36 insertions(+), 6 deletions(-)
+
+diff --git a/third_party/blink/renderer/modules/speech/speech_synthesis.cc b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
+index 9b0d60a858..0db5e2bf84 100644
+--- a/third_party/blink/renderer/modules/speech/speech_synthesis.cc
++++ b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
+@@ -29,7 +29,12 @@
+ #include <string>
+ 
+ #include "base/containers/span.h"
++#include "base/location.h"
+ #include "base/proteus/proteus_config.h"
++#include "base/time/time.h"
++#include "third_party/blink/public/platform/task_type.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/wtf/functional.h"
+ 
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
+@@ -96,9 +101,12 @@ static bool ProteusFillVoiceList(
+   }
+   for (const base::proteus::Voice& voice : voices) {
+     const String name = String::FromUtf8(base::as_byte_span(voice.name));
++    const String uri = voice.uri.empty()
++                           ? name
++                           : String::FromUtf8(base::as_byte_span(voice.uri));
+     list.push_back(MakeGarbageCollected<SpeechSynthesisVoice>(
+         mojom::blink::SpeechSynthesisVoice::New(
+-            /*voice_uri=*/name, name,
++            uri, name,
+             String::FromUtf8(base::as_byte_span(voice.lang)), voice.local,
+             voice.is_default)));
+   }
+@@ -107,11 +115,12 @@ static bool ProteusFillVoiceList(
+ 
+ void SpeechSynthesis::OnSetVoiceList(
+     Vector<mojom::blink::SpeechSynthesisVoicePtr> mojom_voices) {
+-  voice_list_.clear();
+-  if (ProteusFillVoiceList(voice_list_)) {
+-    VoicesDidChange();
++  if (!base::proteus::GetConfig().voices.empty()) {
++    // The machine's list is not the profile's, and its arrival is not the
++    // moment the profile's voices arrive: ProteusDeliverVoices() is.
+     return;
+   }
++  voice_list_.clear();
+   for (auto& mojom_voice : mojom_voices) {
+     voice_list_.push_back(
+         MakeGarbageCollected<SpeechSynthesisVoice>(std::move(mojom_voice)));
+@@ -122,12 +131,30 @@ void SpeechSynthesis::OnSetVoiceList(
+ const HeapVector<Member<SpeechSynthesisVoice>>& SpeechSynthesis::getVoices() {
+   // Kick off initialization here to ensure voice list gets populated.
+   std::ignore = TryEnsureMojomSynthesis();
+-  if (voice_list_.empty()) {
+-    ProteusFillVoiceList(voice_list_);
++  if (!proteus_voices_asked_for_ &&
++      !base::proteus::GetConfig().voices.empty() && GetSupplementable()) {
++    proteus_voices_asked_for_ = true;
++    GetSupplementable()
++        ->GetTaskRunner(TaskType::kMiscPlatformAPI)
++        ->PostDelayedTask(FROM_HERE,
++                          BindOnce(&SpeechSynthesis::ProteusDeliverVoices,
++                                   WrapWeakPersistent(this)),
++                          base::Milliseconds(12));
+   }
+   return voice_list_;
+ }
+ 
++// Proteus: the profile's voices arrive, as a browser's do: after the page asked,
++// with one voiceschanged event.
++void SpeechSynthesis::ProteusDeliverVoices() {
++  if (!voice_list_.empty() || !GetSupplementable()) {
++    return;
++  }
++  if (ProteusFillVoiceList(voice_list_)) {
++    VoicesDidChange();
++  }
++}
++
+ bool SpeechSynthesis::speaking() const {
+   // If we have a current speech utterance, then that means we're assumed to be
+   // in a speaking state. This state is independent of whether the utterance
+diff --git a/third_party/blink/renderer/modules/speech/speech_synthesis.h b/third_party/blink/renderer/modules/speech/speech_synthesis.h
+index 0199d00326..e7d0173c92 100644
+--- a/third_party/blink/renderer/modules/speech/speech_synthesis.h
++++ b/third_party/blink/renderer/modules/speech/speech_synthesis.h
+@@ -101,6 +101,9 @@ class MODULES_EXPORT SpeechSynthesis final
+ 
+  private:
+   void VoicesDidChange();
++  // Proteus: see speech_synthesis.cc.
++  void ProteusDeliverVoices();
++  bool proteus_voices_asked_for_ = false;
+   void StartSpeakingImmediately();
+   void HandleSpeakingCompleted(
+       SpeechSynthesisUtterance*,
+-- 
+2.43.0
+

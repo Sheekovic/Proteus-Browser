@@ -1,0 +1,421 @@
+From 9410f34c0f3be2561181863bf682905b07738e96 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 08/74] proteus: Installed-font allow-list
+
+---
+ third_party/blink/renderer/platform/BUILD.gn  |   2 +
+ .../renderer/platform/fonts/font_cache.cc     |  11 +
+ .../platform/fonts/proteus_font_filter.cc     | 264 ++++++++++++++++++
+ .../platform/fonts/proteus_font_filter.h      |  72 +++++
+ 4 files changed, 349 insertions(+)
+ create mode 100644 third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+ create mode 100644 third_party/blink/renderer/platform/fonts/proteus_font_filter.h
+
+diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
+index cf22001eed..564a272e05 100644
+--- a/third_party/blink/renderer/platform/BUILD.gn
++++ b/third_party/blink/renderer/platform/BUILD.gn
+@@ -714,6 +714,8 @@ component("platform") {
+     "fonts/font.h",
+     "fonts/font_baseline.h",
+     "fonts/font_cache.cc",
++    "fonts/proteus_font_filter.cc",
++    "fonts/proteus_font_filter.h",
+     "fonts/font_cache.h",
+     "fonts/font_cache_client.h",
+     "fonts/font_cache_key.h",
+diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
+index 36cc5f5ab5..be0554b4b7 100644
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -28,6 +28,7 @@
+  */
+ 
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
+ 
+ #include <unicode/uscript.h>
+ 
+@@ -178,6 +179,10 @@ const SimpleFontData* FontCache::GetFontData(
+     const FontDescription& font_description,
+     const AtomicString& family,
+     AlternateFontName altername_font_name) {
++  if (altername_font_name != AlternateFontName::kLastResort &&
++      ProteusIsFontFamilyHidden(family)) {
++    return nullptr;
++  }
+   if (const FontPlatformData* platform_data = GetFontPlatformData(
+           font_description,
+           FontFaceCreationParams(
+@@ -199,6 +204,9 @@ const SimpleFontData* FontCache::FontDataFromFontPlatformData(
+ bool FontCache::IsPlatformFamilyMatchAvailable(
+     const FontDescription& font_description,
+     const AtomicString& family) {
++  if (ProteusIsFontFamilyHidden(family)) {
++    return false;
++  }
+   return GetFontPlatformData(
+       font_description,
+       FontFaceCreationParams(AdjustFamilyNameToAvoidUnsupportedFonts(family)),
+@@ -212,6 +220,9 @@ bool FontCache::IsPlatformFontUniqueNameMatchAvailable(
+   if (unique_font_name.empty()) {
+     return false;
+   }
++  if (ProteusIsUniqueFontNameHidden(unique_font_name)) {
++    return false;
++  }
+ 
+   return GetFontPlatformData(font_description,
+                              FontFaceCreationParams(unique_font_name),
+diff --git a/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+new file mode 100644
+index 0000000000..62ab6b92d7
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+@@ -0,0 +1,264 @@
++// Copyright 2026 The Proteus Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
++
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include "base/containers/flat_map.h"
++#include "base/containers/flat_set.h"
++#include "base/containers/span.h"
++#include "base/no_destructor.h"
++#include "base/proteus/proteus_config.h"
++#include "base/strings/string_util.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++
++namespace blink {
++
++namespace {
++
++// Families the browser resolves the CSS generic keywords and its own UI to.
++// Always allowed, so ordinary pages render as they would without a font list.
++constexpr std::string_view kAlwaysAllowed[] = {
++    "serif",      "sans-serif", "sans",        "monospace",
++    "cursive",    "fantasy",    "system-ui",   "math",
++    "arial",      "times new roman",           "courier new",
++    "helvetica",  "times",      "courier",     "ui-sans-serif",
++    "ui-serif",   "ui-monospace",              "ui-rounded",
++    "emoji",      "fangsong",
++};
++
++// The profile's font list in lower case; empty when no list is configured.
++const std::vector<std::string>& AllowedFamilies() {
++  static const base::NoDestructor<std::vector<std::string>> families([] {
++    std::vector<std::string> result;
++    for (const std::string& font : base::proteus::GetConfig().fonts) {
++      result.push_back(base::ToLowerASCII(font));
++    }
++    return result;
++  }());
++  return *families;
++}
++
++// Lower-cased family -> its substitutes, as configured by the profile.
++using AliasMap = base::flat_map<std::string, std::vector<std::string>>;
++
++const AliasMap& Aliases() {
++  static const base::NoDestructor<AliasMap> aliases([] {
++    std::vector<AliasMap::value_type> entries;
++    for (const base::proteus::FontAlias& alias :
++         base::proteus::GetConfig().font_aliases) {
++      entries.emplace_back(base::ToLowerASCII(alias.family), alias.substitutes);
++    }
++    return AliasMap(std::move(entries));
++  }());
++  return *aliases;
++}
++
++const base::flat_set<std::string>& AllowedFamilySet() {
++  static const base::NoDestructor<base::flat_set<std::string>> set([] {
++    std::vector<std::string> names = AllowedFamilies();
++    for (std::string_view name : kAlwaysAllowed) {
++      names.emplace_back(name);
++    }
++    // A family with substitutes is one the profile claims, so it is allowed.
++    for (const auto& [family, substitutes] : Aliases()) {
++      names.push_back(family);
++    }
++    return base::flat_set<std::string>(std::move(names));
++  }());
++  return *set;
++}
++
++AtomicString ToAtomic(const std::string& utf8) {
++  return AtomicString(String::FromUtf8(base::as_byte_span(utf8)));
++}
++
++// Words that name a style of a family rather than a different family. Longer
++// words come before their prefixes so the greedy match below takes them whole.
++constexpr std::string_view kStyleWords[] = {
++    "extralight", "ultralight", "extrabold", "ultrabold", "semibold",
++    "demibold",   "hairline",   "regular",   "oblique",   "italic",
++    "medium",     "normal",     "light",     "black",     "heavy",
++    "roman",      "bold",       "book",      "thin",      "demi",
++    "psmt",       "mt",         "ps",
++};
++
++// Weight and width words the browser strips from the end of a family name on
++// Windows before looking the family up (longer words before their suffixes).
++constexpr std::string_view kFamilySuffixWords[] = {
++    "ultracondensed", "extracondensed", "semicondensed", "condensed",
++    "semiexpanded",   "extraexpanded",  "ultraexpanded", "expanded",
++    "extralight",     "ultralight",     "semilight",     "light",
++    "extrabold",      "ultrabold",      "demibold",      "semibold",
++    "bold",           "thin",           "regular",       "medium",
++    "heavy",          "black",
++};
++
++// True when |rest|, the part of a font name after its family, consists only of
++// style words: "" or " bold italic" or "-boldoblique", but not " mono", which
++// would make it the separate family "DejaVu Sans Mono".
++bool IsStyleSuffix(std::string_view rest) {
++  while (!rest.empty()) {
++    if (rest.front() == ' ' || rest.front() == '-') {
++      rest.remove_prefix(1);
++      continue;
++    }
++    bool matched = false;
++    for (std::string_view word : kStyleWords) {
++      if (rest.starts_with(word)) {
++        rest.remove_prefix(word.size());
++        matched = true;
++        break;
++      }
++    }
++    if (!matched) {
++      return false;
++    }
++  }
++  return true;
++}
++
++// Drops one weight or width word from the end of |name| ("corbel light" becomes
++// "corbel"). False when it ends in none.
++bool DropFamilySuffixWord(std::string& name) {
++  for (std::string_view word : kFamilySuffixWords) {
++    if (name.size() > word.size() + 1 && name.ends_with(word) &&
++        name[name.size() - word.size() - 1] == ' ') {
++      name.resize(name.size() - word.size() - 1);
++      return true;
++    }
++  }
++  return false;
++}
++
++// Number of live generic-family lookups on this thread.
++constinit thread_local int g_generic_lookup_depth = 0;
++
++}  // namespace
++
++ProteusGenericFontLookupScope::ProteusGenericFontLookupScope(bool generic)
++    : generic_(generic) {
++  if (generic_) {
++    ++g_generic_lookup_depth;
++  }
++}
++
++ProteusGenericFontLookupScope::~ProteusGenericFontLookupScope() {
++  if (generic_) {
++    --g_generic_lookup_depth;
++  }
++}
++
++bool ProteusIsFontFamilyHidden(const AtomicString& family) {
++  if (AllowedFamilies().empty() || family.empty() ||
++      g_generic_lookup_depth > 0) {
++    return false;
++  }
++  std::string name = base::ToLowerASCII(family.Utf8());
++  if (AllowedFamilySet().contains(name)) {
++    return false;
++  }
++  // The browser itself accepts a family name with a weight or width word on
++  // the end ("Corbel Light", "Bahnschrift SemiBold Condensed") by dropping the
++  // word and asking for that style of the family. Such a name must be as
++  // visible as its family, or measuring text would disagree with local().
++  for (int dropped = 0; dropped < 2 && DropFamilySuffixWord(name); ++dropped) {
++    if (AllowedFamilySet().contains(name)) {
++      return false;
++    }
++  }
++  return true;
++}
++
++bool ProteusIsUniqueFontNameHidden(const AtomicString& name) {
++  if (AllowedFamilies().empty() || name.empty()) {
++    return false;
++  }
++  // A full font name starts with its family ("Arial Bold"); a PostScript name
++  // does so with the spaces removed ("Arial-BoldMT", "DejaVuSans-Bold").
++  const std::string full = base::ToLowerASCII(name.Utf8());
++  std::string compact_full;
++  base::RemoveChars(full, " ", &compact_full);
++  for (const std::string& family : AllowedFamilySet()) {
++    std::string compact_family;
++    base::RemoveChars(family, " ", &compact_family);
++    if (full.starts_with(family) &&
++        IsStyleSuffix(std::string_view(full).substr(family.size()))) {
++      return false;
++    }
++    if (compact_full.starts_with(compact_family) &&
++        IsStyleSuffix(
++            std::string_view(compact_full).substr(compact_family.size()))) {
++      return false;
++    }
++  }
++  return true;
++}
++
++Vector<AtomicString> ProteusFontFamilySubstitutes(const AtomicString& family) {
++  Vector<AtomicString> result;
++  if (Aliases().empty() || family.empty()) {
++    return result;
++  }
++  // "Segoe UI Light" is a face of Segoe UI that Windows answers to as a family.
++  // Where the family is a stand-in there is no such face, and the name got
++  // nothing: a page measuring text did not find a font that local() found. The
++  // name is drawn with what its family is drawn with.
++  std::string name = base::ToLowerASCII(family.Utf8());
++  auto it = Aliases().find(name);
++  for (int dropped = 0;
++       it == Aliases().end() && dropped < 2 && DropFamilySuffixWord(name);
++       ++dropped) {
++    it = Aliases().find(name);
++  }
++  if (it != Aliases().end()) {
++    for (const std::string& substitute : it->second) {
++      result.push_back(ToAtomic(substitute));
++    }
++  }
++  return result;
++}
++
++Vector<AtomicString> ProteusUniqueFontNameSubstitutes(const AtomicString& name) {
++  Vector<AtomicString> result;
++  if (Aliases().empty() || name.empty()) {
++    return result;
++  }
++  const std::string original = name.Utf8();
++  const std::string full = base::ToLowerASCII(original);
++  // The plain face of each stand-in, tried after the styled ones.
++  Vector<AtomicString> plain;
++  for (const auto& [family, substitutes] : Aliases()) {
++    if (!full.starts_with(family)) {
++      continue;
++    }
++    // Keep the style part ("" or " Bold Italic") and put it on the substitute.
++    const std::string_view style =
++        std::string_view(original).substr(family.size());
++    if (!IsStyleSuffix(std::string_view(full).substr(family.size()))) {
++      continue;
++    }
++    for (const std::string& substitute : substitutes) {
++      result.push_back(ToAtomic(substitute + std::string(style)));
++      // A font's full name is often its family and "Regular" ("Arimo Regular"),
++      // so the family alone names no face, and a stand-in need not have the
++      // face asked for ("Arimo Light"). A font the profile has must still be
++      // found by local(), as it is found by measuring.
++      plain.push_back(ToAtomic(substitute + " Regular"));
++      if (!style.empty()) {
++        plain.push_back(ToAtomic(substitute));
++      }
++    }
++  }
++  for (const AtomicString& face : plain) {
++    result.push_back(face);
++  }
++  return result;
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/platform/fonts/proteus_font_filter.h b/third_party/blink/renderer/platform/fonts/proteus_font_filter.h
+new file mode 100644
+index 0000000000..493725b256
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/proteus_font_filter.h
+@@ -0,0 +1,72 @@
++// Copyright 2026 The Proteus Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_PROTEUS_FONT_FILTER_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_PROTEUS_FONT_FILTER_H_
++
++#include "third_party/blink/renderer/platform/platform_export.h"
++#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
++
++namespace blink {
++
++// Installed-font allow-list.
++//
++// Pages detect installed fonts by asking for a family by name and observing
++// whether text changes size, or through @font-face local() sources. When the
++// active Proteus profile lists its fonts, a family outside that list is reported
++// as not installed, so the detectable font set belongs to the profile instead of
++// to the machine.
++//
++// The families the browser itself substitutes for the CSS generic keywords
++// (serif, sans-serif, monospace, ...) are always allowed; hiding them would
++// change how ordinary pages render. Character fallback for scripts the chosen
++// font lacks is not affected either.
++
++// True when a lookup of font family |family| must fail.
++PLATFORM_EXPORT bool ProteusIsFontFamilyHidden(const AtomicString& family);
++
++// True when a lookup by full or PostScript font name (an @font-face local()
++// source, e.g. "Arial Bold") must fail.
++PLATFORM_EXPORT bool ProteusIsUniqueFontNameHidden(const AtomicString& name);
++
++// Font substitution.
++//
++// A profile can claim fonts the machine does not have (a macOS profile on a
++// Windows machine claims Helvetica Neue). For such a family the profile names
++// substitutes; when the real family is missing, callers look up each substitute
++// in turn so the claimed family is found and renders with the stand-in. A family
++// that is really installed is never substituted.
++
++// Families that may stand in for |family|, in order of preference. Empty when
++// the profile defines none.
++PLATFORM_EXPORT Vector<AtomicString> ProteusFontFamilySubstitutes(
++    const AtomicString& family);
++
++// The same for a full or PostScript font name: "Helvetica Neue Bold" yields
++// "<substitute> Bold" for each substitute of Helvetica Neue.
++PLATFORM_EXPORT Vector<AtomicString> ProteusUniqueFontNameSubstitutes(
++    const AtomicString& name);
++
++// While one of these with |generic| true is alive on a thread, family lookups
++// are not filtered. Used while the browser resolves a CSS generic family
++// (serif, monospace, system-ui, ...) to the font the system uses for it: that
++// font is not on a profile's list when the list describes another system, yet
++// "monospace" must still be a monospace font. Asking for the same font by its
++// own name stays filtered.
++class PLATFORM_EXPORT ProteusGenericFontLookupScope {
++ public:
++  explicit ProteusGenericFontLookupScope(bool generic);
++  ProteusGenericFontLookupScope(const ProteusGenericFontLookupScope&) = delete;
++  ProteusGenericFontLookupScope& operator=(
++      const ProteusGenericFontLookupScope&) = delete;
++  ~ProteusGenericFontLookupScope();
++
++ private:
++  const bool generic_;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_PROTEUS_FONT_FILTER_H_
+-- 
+2.43.0
+

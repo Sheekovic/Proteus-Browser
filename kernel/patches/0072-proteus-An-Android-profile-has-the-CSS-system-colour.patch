@@ -1,0 +1,74 @@
+From 0718679d725cb2868926e27db527ad2401bb2186 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 72/74] proteus: An Android profile has the CSS system colours
+ of Chrome on an Android phone
+
+---
+ .../renderer/core/layout/layout_theme.cc      | 48 +++++++++++++++++++
+ 1 file changed, 48 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index 33a3ea3451..906ff1173f 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -772,8 +772,56 @@ static bool ProteusMacSystemColor(CSSValueID css_value_id,
+   }
+ }
+ 
++// Proteus: see patch 0077. The colours Chrome on an Android phone gives these
++// names in the light scheme, where a computer's Chrome gives others. False when
++// the name is not one of them, the scheme is dark or the profile is not an
++// Android phone's.
++static bool ProteusAndroidSystemColor(CSSValueID css_value_id,
++                                      mojom::blink::ColorScheme color_scheme,
++                                      Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "Android" ||
++      color_scheme == mojom::blink::ColorScheme::kDark) {
++    return false;
++  }
++  switch (css_value_id) {
++    case CSSValueID::kAccentcolor:
++    case CSSValueID::kAccentcolortext:
++      *color = Color::FromRGBA32(0xFFEEEEEE);
++      return true;
++    case CSSValueID::kButtonborder:
++    case CSSValueID::kActiveborder:
++    case CSSValueID::kInactiveborder:
++    case CSSValueID::kWindowframe:
++    case CSSValueID::kThreeddarkshadow:
++    case CSSValueID::kThreedhighlight:
++    case CSSValueID::kThreedlightshadow:
++    case CSSValueID::kThreedshadow:
++      *color = Color::FromRGBA32(0xFF767676);
++      return true;
++    case CSSValueID::kHighlight:
++    case CSSValueID::kSelecteditem:
++      *color = Color::FromRGBA32(0x6633B5E5);
++      return true;
++    case CSSValueID::kHighlighttext:
++    case CSSValueID::kSelecteditemtext:
++      *color = Color::FromRGBA32(0xFF000000);
++      return true;
++    default:
++      return false;
++  }
++}
++
+ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+                                const ColorThemeInfo& theme_info) const {
++  {
++    Color android_color;
++    if (ProteusAndroidSystemColor(css_value_id, theme_info.color_scheme,
++                                  &android_color)) {
++      return android_color;
++    }
++  }
+   {
+     Color mac_color;
+     if (ProteusMacSystemColor(css_value_id, theme_info.color_scheme,
+-- 
+2.43.0
+

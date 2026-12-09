@@ -1,0 +1,79 @@
+From 15501935def51c2c3bda529aa3da02d606f76d63 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 62/74] proteus: A Mac profile has the CSS system colours of
+ Chrome on a Mac
+
+---
+ .../renderer/core/layout/layout_theme.cc      | 53 +++++++++++++++++++
+ 1 file changed, 53 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index a11fe9f3d2..33a3ea3451 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -726,8 +726,61 @@ static bool ProteusWindowsSystemColor(CSSValueID css_value_id,
+ }
+ #endif
+ 
++// Proteus: see patch 0067. The colours Chrome on a Mac gives these names in the
++// light scheme, where Windows or Linux give others. False when the name is not
++// one of them, the scheme is dark or the profile is not a Mac's.
++static bool ProteusMacSystemColor(CSSValueID css_value_id,
++                                  mojom::blink::ColorScheme color_scheme,
++                                  Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "macOS" ||
++      color_scheme == mojom::blink::ColorScheme::kDark) {
++    return false;
++  }
++  switch (css_value_id) {
++    case CSSValueID::kActivetext:
++      *color = Color::FromRGBA32(0xFFFF0000);
++      return true;
++    case CSSValueID::kLinktext:
++      *color = Color::FromRGBA32(0xFF0000EE);
++      return true;
++    case CSSValueID::kVisitedtext:
++      *color = Color::FromRGBA32(0xFF551A8B);
++      return true;
++    case CSSValueID::kButtonface:
++    case CSSValueID::kButtonhighlight:
++    case CSSValueID::kButtonshadow:
++    case CSSValueID::kThreedface:
++      *color = Color::FromRGBA32(0xFFEFEFEF);
++      return true;
++    case CSSValueID::kGraytext:
++      *color = Color::FromRGBA32(0xFF808080);
++      return true;
++    case CSSValueID::kHighlight:
++      *color = Color::FromRGBA32(0x9980BCFE);
++      return true;
++    case CSSValueID::kHighlighttext:
++    case CSSValueID::kSelecteditemtext:
++      *color = Color::FromRGBA32(0xFF000000);
++      return true;
++    case CSSValueID::kSelecteditem:
++      *color = Color::FromRGBA32(0xFFB3D7FF);
++      return true;
++    default:
++      return false;
++  }
++}
++
+ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+                                const ColorThemeInfo& theme_info) const {
++  {
++    Color mac_color;
++    if (ProteusMacSystemColor(css_value_id, theme_info.color_scheme,
++                              &mac_color)) {
++      return mac_color;
++    }
++  }
+ #if !BUILDFLAG(IS_WIN)
+   Color proteus_color;
+   if (ProteusWindowsSystemColor(css_value_id, theme_info.color_scheme,
+-- 
+2.43.0
+

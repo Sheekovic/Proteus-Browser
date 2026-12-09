@@ -1,0 +1,386 @@
+From e3b7f2849d7b9f3806303cc73ae5a1ad83ee9deb Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 13/74] proteus: Canvas and audio noise only where the content
+ depends on the device, and no automation marker
+
+---
+ .../blink/renderer/core/frame/navigator.cc    |  5 ++++
+ .../html/canvas/canvas_async_blob_creator.cc  |  2 +-
+ .../core/html/canvas/canvas_image_source.h    |  2 ++
+ .../html/canvas/canvas_rendering_context.h    |  3 ++
+ .../core/html/canvas/html_canvas_element.cc   |  8 +++--
+ .../core/html/canvas/image_element_base.h     |  1 +
+ .../core/offscreencanvas/offscreen_canvas.cc  |  4 ++-
+ .../canvas2d/base_rendering_context_2d.cc     | 30 +++++++++++++++++--
+ .../canvas2d/base_rendering_context_2d.h      | 19 ++++++++++++
+ .../canvas2d/canvas_2d_recorder_context.cc    | 14 +++++++++
+ .../canvas2d/canvas_2d_recorder_context.h     |  4 +++
+ .../canvas2d/canvas_rendering_context_2d.cc   |  1 +
+ .../offscreen_canvas_rendering_context_2d.cc  |  1 +
+ .../modules/webaudio/audio_handler.cc         | 14 +++++++++
+ .../modules/webaudio/base_audio_context.h     |  6 ++++
+ .../modules/webaudio/offline_audio_context.cc |  4 ++-
+ 16 files changed, 111 insertions(+), 7 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/frame/navigator.cc b/third_party/blink/renderer/core/frame/navigator.cc
+index 72964f48db..c71442f6af 100644
+--- a/third_party/blink/renderer/core/frame/navigator.cc
++++ b/third_party/blink/renderer/core/frame/navigator.cc
+@@ -23,6 +23,8 @@
+ 
+ #include "third_party/blink/renderer/core/frame/navigator.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/execution_context/navigator_base.h"
+@@ -79,6 +81,9 @@ bool Navigator::cookieEnabled() const {
+ }
+ 
+ bool Navigator::webdriver() const {
++  if (base::proteus::GetConfig().active) {
++    return false;
++  }
+   if (RuntimeEnabledFeatures::AutomationControlledEnabled())
+     return true;
+ 
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+index 5ac3e4bfa1..42a4a9482a 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
++++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+@@ -177,7 +177,7 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
+   // We use pixmap to access the image pixels. Make the image unaccelerated if
+   // necessary. May return nullptr if GPU context lost or readback buffer
+   // allocation failed.
+-  image_ = ProteusNoisedCanvasImage(image->MakeUnaccelerated());
++  image_ = image->MakeUnaccelerated();  // Proteus: noised by the caller.
+ 
+   if (image_) {
+     skia_image_ = image_->PaintImageForCurrentFrame().GetSwSkImage();
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_image_source.h b/third_party/blink/renderer/core/html/canvas/canvas_image_source.h
+index 6bb6248a6c..a998dc45dc 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_image_source.h
++++ b/third_party/blink/renderer/core/html/canvas/canvas_image_source.h
+@@ -65,6 +65,8 @@ class CORE_EXPORT CanvasImageSource {
+   virtual bool IsImageBitmap() const { return false; }
+   virtual bool IsOffscreenCanvas() const { return false; }
+   virtual bool IsVideoFrame() const { return false; }
++  // Proteus: an <img> or SVG <image> element.
++  virtual bool ProteusIsImageElement() const { return false; }
+ 
+   // TODO(crbug.com/dawn/1197369): Implement check
+   // the usability of the image argument.
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h
+index ef273796db..0e2daafad7 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h
++++ b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h
+@@ -174,6 +174,9 @@ class CORE_EXPORT CanvasRenderingContext
+ 
+   virtual bool IsOpaque() const = 0;
+ 
++  // Proteus: whether the canvas holds pixels that differ between devices.
++  virtual bool ProteusHasDeviceDependentContent() const { return true; }
++
+   virtual scoped_refptr<StaticBitmapImage> GetImage() = 0;
+   virtual bool IsComposited() const = 0;
+ 
+diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+index 477e394268..b67352ba54 100644
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -1481,7 +1481,9 @@ String HTMLCanvasElement::ToDataURLInternal(
+   scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
+   if (image_bitmap) {
+     std::unique_ptr<ImageDataBuffer> data_buffer =
+-        ImageDataBuffer::Create(ProteusNoisedCanvasImage(image_bitmap));
++        ImageDataBuffer::Create(ProteusNoisedCanvasImage(
++            image_bitmap,
++            !context_ || context_->ProteusHasDeviceDependentContent()));
+     if (!data_buffer)
+       return String("data:,");
+ 
+@@ -1582,7 +1584,9 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+       ImageEncoderUtils::ToEncodingMimeType(mime_type);
+ 
+   CanvasAsyncBlobCreator* async_creator = nullptr;
+-  scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(kBackBuffer);
++  scoped_refptr<StaticBitmapImage> image_bitmap = ProteusNoisedCanvasImage(
++      Snapshot(kBackBuffer),
++      !context_ || context_->ProteusHasDeviceDependentContent());
+   if (image_bitmap) {
+     auto* options = ImageEncodeOptions::Create();
+     options->setType(ImageEncoderUtils::MimeTypeName(encoding_mime_type));
+diff --git a/third_party/blink/renderer/core/html/canvas/image_element_base.h b/third_party/blink/renderer/core/html/canvas/image_element_base.h
+index ef9ae3156f..255f712e66 100644
+--- a/third_party/blink/renderer/core/html/canvas/image_element_base.h
++++ b/third_party/blink/renderer/core/html/canvas/image_element_base.h
+@@ -45,6 +45,7 @@ class CORE_EXPORT ImageElementBase : public CanvasImageSource,
+       const RespectImageOrientationEnum) const override;
+ 
+   bool IsAccelerated() const override;
++  bool ProteusIsImageElement() const override { return true; }
+ 
+ 
+   bool IsOpaque() const override;
+diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+index 5f1c6f5ed3..ab9e358891 100644
+--- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
++++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+@@ -55,6 +55,7 @@
+ #include "third_party/blink/renderer/platform/graphics/gpu/canvas_utils.h"
+ #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
+ #include "third_party/blink/renderer/platform/graphics/image.h"
++#include "third_party/blink/renderer/platform/graphics/proteus_canvas_noise.h"
+ #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
+ #include "third_party/blink/renderer/platform/graphics/static_bitmap_image_transform.h"
+ #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
+@@ -603,7 +604,8 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+   }
+ 
+   base::TimeTicks start_time = base::TimeTicks::Now();
+-  scoped_refptr<StaticBitmapImage> image_bitmap = context_->GetImage();
++  scoped_refptr<StaticBitmapImage> image_bitmap = ProteusNoisedCanvasImage(
++      context_->GetImage(), context_->ProteusHasDeviceDependentContent());
+   if (image_bitmap) {
+     auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
+         script_state, exception_state.GetContext());
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+index e8d91dcb14..c507524aa6 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -1154,6 +1154,7 @@ void BaseRenderingContext2D::UpdateRecordingLimits(bool is_graphite) {
+ void BaseRenderingContext2D::ResetInternal() {
+   Canvas2DRecorderContext::ResetInternal();
+   clear_frame_ = true;
++  proteus_device_dependent_ = false;
+   if (!OriginClean()) {
+     // Flush the clear canvas immediately if canvas is tainted to
+     // preventively block non-CORS data exfiltration.
+@@ -1161,6 +1162,30 @@ void BaseRenderingContext2D::ResetInternal() {
+   }
+ }
+ 
++void BaseRenderingContext2D::ProteusNoteImageSource(CanvasImageSource* source,
++                                                    bool is_svg) {
++  if (proteus_device_dependent_) {
++    return;
++  }
++  // A decoded bitmap image is the same everywhere.
++  if (source->ProteusIsImageElement() && !is_svg) {
++    return;
++  }
++  // Another canvas passes on what it holds.
++  CanvasRenderingContext* context = nullptr;
++  if (source->IsCanvasElement()) {
++    context = static_cast<HTMLCanvasElement*>(source)->RenderingContext();
++  } else if (source->IsOffscreenCanvas()) {
++    context = static_cast<OffscreenCanvas*>(source)->RenderingContext();
++  } else {
++    proteus_device_dependent_ = true;
++    return;
++  }
++  if (context && context->ProteusHasDeviceDependentContent()) {
++    proteus_device_dependent_ = true;
++  }
++}
++
+ CanvasRenderingContext2DSettings* BaseRenderingContext2D::getContextAttributes()
+     const {
+   return ToCanvasRenderingContext2DSettings(CreationAttributes());
+@@ -1510,8 +1535,9 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+ 
+     SkPixmap image_data_pixmap = image_data->GetSkPixmap();
+     const bool read_pixels_successful =
+-        ProteusReadNoisedCanvasPixels(snapshot->PaintImageForCurrentFrame(),
+-                                      image_data_pixmap, sx, sy) ||
++        (proteus_device_dependent_ &&
++         ProteusReadNoisedCanvasPixels(snapshot->PaintImageForCurrentFrame(),
++                                       image_data_pixmap, sx, sy)) ||
+         snapshot->PaintImageForCurrentFrame().readPixels(
+             image_data_pixmap.info(), image_data_pixmap.writable_addr(),
+             image_data_pixmap.rowBytes(), sx, sy);
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h
+index 850349c70e..6d42018015 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h
+@@ -404,7 +404,26 @@ class MODULES_EXPORT BaseRenderingContext2D
+ 
+   bool context_restorable_{true};
+ 
++  // Proteus: paths, text and DOM elements render differently per device.
++  void ProteusNoteDraw(CanvasPerformanceMonitor::DrawType type) {
++    if (type == CanvasPerformanceMonitor::DrawType::kPath ||
++        type == CanvasPerformanceMonitor::DrawType::kText ||
++        type == CanvasPerformanceMonitor::DrawType::kElement) {
++      proteus_device_dependent_ = true;
++    }
++  }
++  void ProteusMarkDeviceDependent() override {
++    proteus_device_dependent_ = true;
++  }
++  void ProteusNoteImageSource(CanvasImageSource*, bool is_svg) override;
++
++ public:
++  bool ProteusHasDeviceDependentContent() const override {
++    return proteus_device_dependent_;
++  }
++
+  private:
++  bool proteus_device_dependent_ = false;
+   scoped_refptr<ExportedCanvasResource> CreateExportedResource(
+       scoped_refptr<CanvasResourceSharedImage> resource);
+ 
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
+index 04f229e36d..a959e0551d 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
+@@ -1747,6 +1747,15 @@ void Canvas2DRecorderContext::fillRect(double x,
+   if (!CanvasRenderingContext::ValidateRectForCanvas(x, y, width, height)) {
+     return;
+   }
++  // A plain axis-aligned rectangle in a plain colour comes out the same
++  // everywhere; anything fancier does not.
++  if (const CanvasRenderingContext2DState& proteus_state = GetState();
++      proteus_state.FillStyle().GetCanvasGradient() ||
++      proteus_state.FillStyle().GetCanvasPattern() ||
++      proteus_state.ShouldDrawShadows() ||
++      !proteus_state.GetTransform().IsIdentityOrTranslation()) {
++    ProteusMarkDeviceDependent();
++  }
+ 
+   if (!GetOrCreatePaintCanvas()) {
+     return;
+@@ -1810,6 +1819,7 @@ void Canvas2DRecorderContext::strokeRect(double x,
+   if (!CanvasRenderingContext::ValidateRectForCanvas(x, y, width, height)) {
+     return;
+   }
++  ProteusMarkDeviceDependent();
+ 
+   if (!GetOrCreatePaintCanvas()) {
+     return;
+@@ -2367,6 +2377,9 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+ 
+   ValidateStateStack();
+ 
++  ProteusNoteImageSource(image_source,
++                         image && !image->IsBitmapImage() &&
++                             !image->IsStaticBitmapImage());
+   WillDrawImage(image_source, image && image->IsTextureBacked());
+ 
+   const bool is_opaque = image_source->IsOpaque();
+@@ -2664,6 +2677,7 @@ void Canvas2DRecorderContext::drawMesh(
+       index_buffer->GetBuffer();
+   CHECK_NE(index_data, nullptr);
+ 
++  ProteusMarkDeviceDependent();
+   WillDrawImage(image_source, image && image->IsTextureBacked());
+ 
+   const bool is_opaque = image_source->IsOpaque();
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
+index 7b6c76eb82..d7d78cd44e 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
+@@ -510,6 +510,10 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
+   virtual void WillDrawImage(CanvasImageSource*, bool image_is_texture_backed) {
+   }
+ 
++  // Proteus: called for drawing whose pixels depend on the device.
++  virtual void ProteusMarkDeviceDependent() {}
++  virtual void ProteusNoteImageSource(CanvasImageSource*, bool is_svg) {}
++
+   // TODO(crbug.com/383575391): Move context lost logic to
+   // BaseRenderingContext2D.
+   CanvasRenderingContext::LostContextMode context_lost_mode_{
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
+index 08ca839c3d..54ad5c951e 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
+@@ -494,6 +494,7 @@ MemoryManagedPaintCanvas* CanvasRenderingContext2D::GetOrCreatePaintCanvas() {
+ void CanvasRenderingContext2D::WillDraw(
+     const gfx::Rect& dirty_rect,
+     CanvasPerformanceMonitor::DrawType draw_type) {
++  ProteusNoteDraw(draw_type);
+   CHECK(HasBacking());
+   if (ShouldAntialias()) {
+     gfx::Rect inflated_dirty_rect = dirty_rect;
+diff --git a/third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.cc
+index 574e2864c8..6277475323 100644
+--- a/third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.cc
+@@ -380,6 +380,7 @@ OffscreenCanvasRenderingContext2D::GetOrCreatePaintCanvas() {
+ void OffscreenCanvasRenderingContext2D::WillDraw(
+     const gfx::Rect& dirty_rect,
+     CanvasPerformanceMonitor::DrawType draw_type) {
++  ProteusNoteDraw(draw_type);
+   CHECK(HasBacking());
+   gfx::Rect adjusted_dirty_rect = dirty_rect;
+   if (GetState().ShouldAntialias()) {
+diff --git a/third_party/blink/renderer/modules/webaudio/audio_handler.cc b/third_party/blink/renderer/modules/webaudio/audio_handler.cc
+index 2649266d9c..48c5e3040e 100644
+--- a/third_party/blink/renderer/modules/webaudio/audio_handler.cc
++++ b/third_party/blink/renderer/modules/webaudio/audio_handler.cc
+@@ -28,6 +28,20 @@ AudioHandler::AudioHandler(NodeType node_type,
+       context_(node.context()),
+       deferred_task_handler_(&context_->GetDeferredTaskHandler()) {
+   SetNodeType(node_type);
++  switch (node_type) {
++    case NodeType::kNodeTypeOscillator:
++    case NodeType::kNodeTypeBiquadFilter:
++    case NodeType::kNodeTypePanner:
++    case NodeType::kNodeTypeStereoPanner:
++    case NodeType::kNodeTypeConvolver:
++    case NodeType::kNodeTypeDynamicsCompressor:
++    case NodeType::kNodeTypeWaveShaper:
++    case NodeType::kNodeTypeIIRFilter:
++      context_->ProteusMarkDeviceDependent();
++      break;
++    default:
++      break;
++  }
+   SetInternalChannelCountMode(V8ChannelCountMode::Enum::kMax);
+   SetInternalChannelInterpretation(AudioBus::kSpeakers);
+ 
+diff --git a/third_party/blink/renderer/modules/webaudio/base_audio_context.h b/third_party/blink/renderer/modules/webaudio/base_audio_context.h
+index b77a86c4c9..9dc7181709 100644
+--- a/third_party/blink/renderer/modules/webaudio/base_audio_context.h
++++ b/third_party/blink/renderer/modules/webaudio/base_audio_context.h
+@@ -213,6 +213,11 @@ class MODULES_EXPORT BaseAudioContext
+   void SetAllocationFailed() { has_allocation_failed_ = true; }
+   bool HasAllocationFailed() const { return has_allocation_failed_; }
+ 
++  // Proteus: set once the graph has a node whose output differs between
++  // devices, as opposed to only replaying samples the page supplied.
++  void ProteusMarkDeviceDependent() { proteus_device_dependent_ = true; }
++  bool ProteusIsDeviceDependent() const { return proteus_device_dependent_; }
++
+   // Return true if the destination is pulling on the audio graph.  Otherwise
+   // return false.
+   virtual bool IsPullingAudioGraph() const = 0;
+@@ -399,6 +404,7 @@ class MODULES_EXPORT BaseAudioContext
+ 
+   // Set to `true` if initial memory allocation for the context fails.
+   bool has_allocation_failed_ = false;
++  bool proteus_device_dependent_ = false;
+ 
+   // Graph locking.
+   scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
+diff --git a/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc b/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
+index 541c999e68..f05f8942a9 100644
+--- a/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
++++ b/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
+@@ -578,7 +578,9 @@ void OfflineAudioContext::OnChunkRendered() {
+   Member<AudioBuffer> rendered_buffer = pending_render_targets_.front();
+ 
+   CHECK(rendered_buffer);
+-  ProteusApplyAudioNoise(rendered_buffer.Get());
++  if (ProteusIsDeviceDependent()) {
++    ProteusApplyAudioNoise(rendered_buffer.Get());
++  }
+   // Keep the target queued across `Resolve()` so synchronous thenable getters
+   // can enqueue more chunks without starting a duplicate render.
+   resolver->Resolve(rendered_buffer.Get());
+-- 
+2.43.0
+

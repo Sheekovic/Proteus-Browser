@@ -1,0 +1,142 @@
+From a752676d01ea6cb64fe466bd6ccf6a05be3bb90e Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 57/74] proteus: A Linux profile on Windows has Linux's system
+ colours and system fonts
+
+---
+ .../renderer/core/layout/layout_theme.cc      | 58 +++++++++++++++++++
+ .../layout/layout_theme_font_provider_win.cc  | 22 +++++++
+ 2 files changed, 80 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index cee81f7134..a11fe9f3d2 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -633,6 +633,58 @@ base::TimeDelta LayoutTheme::CaretBlinkInterval() const {
+                                             : caret_blink_interval_;
+ }
+ 
++#if BUILDFLAG(IS_WIN)
++// Proteus: see patch 0062. The colours Chrome on Linux gives these names, where
++// they are not what Windows gives them, and on Android, which has the same
++// ones. False when the name is not one of them or the profile is neither's.
++static bool ProteusLinuxSystemColor(CSSValueID css_value_id,
++                                    mojom::blink::ColorScheme color_scheme,
++                                    Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.ua_data) {
++    return false;
++  }
++  const bool linux_computer =
++      !proteus.mobile && proteus.ua_data->platform == "Linux";
++  if (!linux_computer && proteus.ua_data->platform != "Android") {
++    return false;
++  }
++  if (css_value_id == CSSValueID::kHighlight) {
++    // A phone has a highlight of its own.
++    if (!linux_computer) {
++      return false;
++    }
++    *color = Color::FromRGBA32(0xCC0041C6);
++    return true;
++  }
++  if (color_scheme == mojom::blink::ColorScheme::kDark) {
++    return false;
++  }
++  switch (css_value_id) {
++    case CSSValueID::kActivetext:
++      *color = Color::FromRGBA32(0xFFFF0000);
++      return true;
++    case CSSValueID::kLinktext:
++      *color = Color::FromRGBA32(0xFF0000EE);
++      return true;
++    case CSSValueID::kVisitedtext:
++      *color = Color::FromRGBA32(0xFF551A8B);
++      return true;
++    case CSSValueID::kButtonface:
++    case CSSValueID::kButtonhighlight:
++    case CSSValueID::kButtonshadow:
++    case CSSValueID::kThreedface:
++      *color = Color::FromRGBA32(0xFFEFEFEF);
++      return true;
++    case CSSValueID::kGraytext:
++      *color = Color::FromRGBA32(0xFF808080);
++      return true;
++    default:
++      return false;
++  }
++}
++#endif
++
+ #if !BUILDFLAG(IS_WIN)
+ // Proteus: see patch 0059. The colours Chrome on Windows 11 gives these names,
+ // where they are not what this system gives them. False when the name is not
+@@ -682,6 +734,12 @@ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+                                 &proteus_color)) {
+     return proteus_color;
+   }
++#else
++  Color proteus_color;
++  if (ProteusLinuxSystemColor(css_value_id, theme_info.color_scheme,
++                              &proteus_color)) {
++    return proteus_color;
++  }
+ #endif
+   if (theme_info.color_provider && !WebTestSupport::IsRunningWebTest()) {
+     return SystemColorFromColorProvider(css_value_id, theme_info);
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+index 89c4266c4b..272b972ea5 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+@@ -27,11 +27,24 @@
+ 
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+ 
+ namespace blink {
+ 
++// Proteus: see patch 0062. Whether the profile is a Linux computer's or an
++// Android phone's, which have no fonts of their own for menus, small captions
++// and the status bar.
++static bool ProteusLinuxProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.ua_data) {
++    return false;
++  }
++  return proteus.ua_data->platform == "Android" ||
++         (!proteus.mobile && proteus.ua_data->platform == "Linux");
++}
++
+ // Converts |points| to pixels. One point is 1/72 of an inch.
+ static float PointsToPixels(float points) {
+   const float kPixelsPerInch = 96.0f;
+@@ -42,6 +55,9 @@ static float PointsToPixels(float points) {
+ // static
+ const AtomicString& LayoutThemeFontProvider::SystemFontFamily(
+     CSSValueID system_font_id) {
++  if (ProteusLinuxProfile()) {
++    return DefaultGUIFont();
++  }
+   switch (system_font_id) {
+     case CSSValueID::kSmallCaption:
+       return FontCache::SmallCaptionFontFamily();
+@@ -57,6 +73,12 @@ const AtomicString& LayoutThemeFontProvider::SystemFontFamily(
+ // static
+ float LayoutThemeFontProvider::SystemFontSize(CSSValueID system_font_id,
+                                               const Document* document) {
++  if (ProteusLinuxProfile() &&
++      (system_font_id == CSSValueID::kSmallCaption ||
++       system_font_id == CSSValueID::kMenu ||
++       system_font_id == CSSValueID::kStatusBar)) {
++    return DefaultFontSize(document);
++  }
+   switch (system_font_id) {
+     case CSSValueID::kSmallCaption:
+       return FontCache::SmallCaptionFontHeight();
+-- 
+2.43.0
+

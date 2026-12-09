@@ -1,0 +1,213 @@
+From 08a8d012e0c4a2b33d5b47da928a85e78da9b814 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 55/74] proteus: A Windows profile's text fields are as wide as
+ they are on Windows
+
+---
+ .../core/layout/forms/layout_text_control.cc  | 140 ++++++++++++++++++
+ .../core/layout/forms/layout_text_control.h   |   6 +
+ .../blink/renderer/core/layout/layout_box.cc  |   7 +
+ 3 files changed, 153 insertions(+)
+
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index efcd3d3fe2..07e8da7106 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -32,11 +32,145 @@
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
++#include "base/proteus/proteus_config.h"
++#include "base/strings/string_util.h"
++#include "build/build_config.h"
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
+ 
+ namespace blink {
+ 
+ namespace layout_text_control {
+ 
++#if !BUILDFLAG(IS_WIN)
++namespace {
++
++// Proteus: see patch 0060. What Chrome on Windows makes a text field's width
++// from, read from Windows' own font files: unitsPerEm, the advance of x and
++// the glyph box's width, for the regular face and the bold one.
++struct ProteusFieldWidths {
++  const char* family;
++  int units;
++  int x_advance;
++  int box;
++  int bold_units;
++  int bold_x_advance;
++  int bold_box;
++};
++
++constexpr ProteusFieldWidths kProteusFieldWidths[] = {
++    {"arial", 2048, 1024, 5457, 2048, 1139, 5382},
++    {"bahnschrift", 2048, 1059, 4432, 2048, 1059, 4432},
++    {"calibri", 2048, 887, 3570, 2048, 941, 3648},
++    {"cambria", 2048, 990, 8893, 2048, 1076, 5084},
++    {"cambria math", 2048, 990, 8893, 2048, 990, 8893},
++    {"candara", 2048, 1032, 3243, 2048, 1055, 3392},
++    {"comic sans ms", 2048, 1209, 6564, 2048, 1209, 6562},
++    {"consolas", 2048, 1126, 2272, 2048, 1126, 2409},
++    {"constantia", 2048, 984, 3329, 2048, 1093, 3673},
++    {"corbel", 2048, 932, 3406, 2048, 1068, 3503},
++    {"courier new", 2048, 1229, 1524, 2048, 1229, 1830},
++    {"ebrima", 2048, 940, 4814, 2048, 1131, 5138},
++    {"franklin gothic medium", 2048, 904, 2680, 2048, 904, 2680},
++    {"gabriola", 4096, 1581, 18409, 4096, 1581, 18409},
++    {"gadugi", 2048, 940, 3079, 2048, 1131, 3229},
++    {"georgia", 2048, 1034, 2744, 2048, 1204, 3043},
++    {"impact", 2048, 888, 3159, 2048, 888, 3159},
++    {"ink free", 1000, 388, 1676, 1000, 388, 1676},
++    {"javanese text", 2048, 970, 8484, 2048, 970, 8484},
++    {"leelawadee ui", 2048, 940, 4785, 2048, 1131, 5317},
++    {"lucida console", 2048, 1234, 1291, 2048, 1234, 1291},
++    {"lucida sans unicode", 2048, 1256, 4094, 2048, 1256, 4094},
++    {"malgun gothic", 2048, 952, 4455, 2048, 1103, 4610},
++    {"microsoft himalaya", 2048, 686, 2925, 2048, 686, 2925},
++    {"microsoft jhenghei", 2048, 1002, 2929, 2048, 1087, 2811},
++    {"microsoft jhenghei ui", 2048, 1002, 2929, 2048, 1087, 2811},
++    {"microsoft new tai lue", 2048, 940, 2710, 2048, 1131, 2701},
++    {"microsoft phagspa", 2048, 940, 3898, 2048, 1131, 3979},
++    {"microsoft sans serif", 2048, 1024, 4205, 2048, 1024, 4205},
++    {"microsoft tai le", 2048, 940, 3269, 2048, 1131, 3485},
++    {"microsoft yahei", 2048, 1038, 2924, 2048, 1198, 2968},
++    {"microsoft yahei ui", 2048, 1038, 2924, 2048, 1198, 2968},
++    {"microsoft yi baiti", 2048, 764, 2120, 2048, 764, 2120},
++    {"mingliu-extb", 1024, 512, 1020, 1024, 512, 1020},
++    {"mingliu_hkscs-extb", 1024, 512, 1020, 1024, 512, 1020},
++    {"mongolian baiti", 2048, 1024, 2569, 2048, 1024, 2569},
++    {"ms gothic", 256, 128, 505, 256, 128, 505},
++    {"ms pgothic", 256, 118, 505, 256, 118, 505},
++    {"ms sans serif", 2048, 1024, 4205, 2048, 1024, 4205},
++    {"ms serif", 2048, 1024, 5354, 2048, 1024, 5239},
++    {"ms shell dlg", 2048, 1024, 4205, 2048, 1024, 4205},
++    {"ms shell dlg 2", 2048, 1014, 5021, 2048, 1238, 5927},
++    {"ms ui gothic", 256, 118, 505, 256, 118, 505},
++    {"mv boli", 2048, 996, 2940, 2048, 996, 2940},
++    {"myanmar text", 2048, 940, 6315, 2048, 1131, 6391},
++    {"nirmala ui", 2048, 940, 7533, 2048, 1131, 8140},
++    {"nsimsun", 256, 128, 258, 256, 128, 258},
++    {"palatino linotype", 2048, 1057, 3255, 2048, 1024, 3316},
++    {"pmingliu-extb", 1024, 481, 1020, 1024, 481, 1020},
++    {"sans serif collection", 1000, 529, 4979, 1000, 529, 4979},
++    {"segoe print", 2048, 1103, 3190, 2048, 1099, 3234},
++    {"segoe script", 2048, 1386, 3471, 2048, 1386, 3416},
++    {"segoe ui", 2048, 940, 5267, 2048, 1131, 5267},
++    {"segoe ui emoji", 2048, 940, 3291, 2048, 940, 3291},
++    {"segoe ui historic", 2048, 940, 11440, 2048, 940, 11440},
++    {"segoe ui symbol", 2048, 940, 5068, 2048, 940, 5068},
++    {"simsun", 256, 128, 258, 256, 128, 258},
++    {"simsun-extb", 256, 128, 274, 256, 128, 274},
++    {"sylfaen", 2048, 999, 3247, 2048, 999, 3247},
++    {"tahoma", 2048, 1014, 5021, 2048, 1238, 5927},
++    {"times new roman", 2048, 1024, 5354, 2048, 1024, 5239},
++    {"trebuchet ms", 2048, 1026, 3774, 2048, 1131, 4031},
++    {"verdana", 2048, 1212, 4265, 2048, 1370, 4622},
++    {"yu gothic", 2048, 1001, 4426, 2048, 1092, 4487},
++    {"yu gothic ui", 2048, 940, 4446, 2048, 1026, 4487},
++};
++
++}  // namespace
++#endif
++
++bool ProteusWindowsCharWidths(const ComputedStyle& style,
++                              float* average,
++                              float* largest) {
++#if BUILDFLAG(IS_WIN)
++  return false;
++#else
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.ua_data || proteus.ua_data->platform != "Windows") {
++    return false;
++  }
++  const FontDescription& description = style.GetFontDescription();
++  const AtomicString& first = description.Family().FamilyName();
++  if (first.empty()) {
++    return false;
++  }
++  std::string family = base::ToLowerASCII(first.Utf8());
++  // What Windows draws a generic family with.
++  if (family == "monospace" || family == "-webkit-monospace") {
++    family = "consolas";
++  } else if (family == "serif" || family == "-webkit-serif") {
++    family = "times new roman";
++  } else if (family == "sans-serif" || family == "-webkit-sans-serif") {
++    family = "arial";
++  } else if (ProteusIsFontFamilyHidden(first)) {
++    return false;
++  }
++  for (const ProteusFieldWidths& widths : kProteusFieldWidths) {
++    if (family != widths.family) {
++      continue;
++    }
++    const bool bold = description.Weight() >= FontSelectionValue(600);
++    const float size = description.ComputedSize();
++    *average = size * (bold ? widths.bold_x_advance : widths.x_advance) /
++               (bold ? widths.bold_units : widths.units);
++    *largest = roundf(size * (bold ? widths.bold_box : widths.box) /
++                      (bold ? widths.bold_units : widths.units));
++    return true;
++  }
++  return false;
++#endif
++}
++
+ void StyleDidChange(HTMLElement* inner_editor,
+                     const ComputedStyle* old_style,
+                     const ComputedStyle& new_style) {
+@@ -169,6 +303,12 @@ bool HasValidAvgCharWidth(const Font& font) {
+ }
+ 
+ float GetAvgCharWidth(const ComputedStyle& style) {
++  // Proteus: see patch 0060.
++  float proteus_average = 0;
++  float proteus_largest = 0;
++  if (ProteusWindowsCharWidths(style, &proteus_average, &proteus_largest)) {
++    return std::max(proteus_average, roundf(proteus_average));
++  }
+   const Font* font = style.GetFont();
+   const SimpleFontData* primary_font = font->PrimaryFont();
+   if (primary_font && HasValidAvgCharWidth(*font)) {
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.h b/third_party/blink/renderer/core/layout/forms/layout_text_control.h
+index d4b47753c8..518dba5658 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.h
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.h
+@@ -41,6 +41,12 @@ void StyleDidChange(HTMLElement* inner_editor,
+                     const ComputedStyle& new_style);
+ int ScrollbarThickness(const LayoutBox& box);
+ float GetAvgCharWidth(const ComputedStyle& style);
++// Proteus: see patch 0060. The two numbers Chrome on Windows sizes a text field
++// from, for a Windows profile's font on another system; false when they are
++// the machine's.
++bool ProteusWindowsCharWidths(const ComputedStyle& style,
++                              float* average,
++                              float* largest);
+ bool HasValidAvgCharWidth(const Font& font);
+ 
+ void HitInnerEditorElement(const LayoutBox& box,
+diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
+index 9c390f1596..9e6fceb5fb 100644
+--- a/third_party/blink/renderer/core/layout/layout_box.cc
++++ b/third_party/blink/renderer/core/layout/layout_box.cc
+@@ -197,6 +197,13 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
+   if (layout_text_control::HasValidAvgCharWidth(*font)) {
+     max_char_width = font->PrimaryFont()->MaxCharWidth();
+   }
++  // Proteus: see patch 0060.
++  float proteus_average = 0;
++  float proteus_largest = 0;
++  if (layout_text_control::ProteusWindowsCharWidths(
++          box.Style(), &proteus_average, &proteus_largest)) {
++    max_char_width = proteus_largest;
++  }
+ 
+   // For text inputs, IE adds some extra width.
+   if (max_char_width > char_width)
+-- 
+2.43.0
+

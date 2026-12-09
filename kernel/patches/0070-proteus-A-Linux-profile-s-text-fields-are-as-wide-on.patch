@@ -1,0 +1,123 @@
+From 84be9cf73e96601978a207d698f63918604ed000 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 70/74] proteus: A Linux profile's text fields are as wide on
+ Windows as they are on Linux
+
+---
+ .../core/layout/forms/layout_text_control.cc  | 95 ++++++++++++++++++-
+ 1 file changed, 94 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index 07e8da7106..0750b572cf 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -128,11 +128,104 @@ constexpr ProteusFieldWidths kProteusFieldWidths[] = {
+ }  // namespace
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++namespace {
++
++// Proteus: see patch 0075. What Chrome on Linux makes a text field's width
++// from, read from the font files of Ubuntu 24.04: unitsPerEm, the average
++// width the OS/2 table states and the glyph box's width, for the regular
++// face and the bold one.
++struct ProteusLinuxFieldWidths {
++  const char* family;
++  int units;
++  int average;
++  int box;
++  int bold_units;
++  int bold_average;
++  int bold_box;
++};
++
++constexpr ProteusLinuxFieldWidths kProteusLinuxFieldWidths[] = {
++    {"c059", 1000, 670, 1335, 1000, 708, 1396},
++    {"d050000l", 1000, 673, 982, 1000, 673, 982},
++    {"dejavu sans", 2048, 1038, 5763, 2048, 1173, 6235},
++    {"dejavu sans mono", 2048, 1233, 2614, 2048, 1233, 2414},
++    {"dejavu serif", 2048, 1050, 5888, 2048, 1159, 5509},
++    {"liberation mono", 2048, 1229, 2508, 2048, 1229, 2414},
++    {"liberation sans", 2048, 1187, 3780, 2048, 1248, 3658},
++    {"liberation sans narrow", 2048, 1033, 2390, 2048, 1070, 2358},
++    {"liberation serif", 2048, 1124, 3732, 2048, 1180, 3867},
++    {"nimbus mono ps", 1000, 600, 922, 1000, 600, 922},
++    {"nimbus roman", 1000, 629, 1168, 1000, 651, 1247},
++    {"nimbus sans", 1000, 639, 1242, 1000, 660, 1257},
++    {"noto mono", 2048, 1229, 1627, 2048, 1229, 1627},
++    {"noto sans", 1000, 577, 3421, 1000, 614, 3444},
++    {"noto sans mono", 1000, 645, 2416, 1000, 645, 2436},
++    {"noto serif", 1000, 595, 3490, 1000, 631, 3521},
++    {"p052", 1000, 653, 1246, 1000, 661, 1267},
++    {"ubuntu", 1000, 598, 1477, 1000, 598, 1477},
++    {"ubuntu mono", 1000, 560, 1084, 1000, 560, 1084},
++    {"ubuntu sans", 1000, 593, 1477, 1000, 593, 1477},
++    {"ubuntu sans mono", 1000, 560, 942, 1000, 560, 942},
++    {"urw bookman", 1000, 680, 1454, 1000, 707, 1540},
++    {"urw gothic", 1000, 642, 1295, 1000, 647, 1392},
++    {"z003", 1000, 593, 1293, 1000, 593, 1293},
++};
++
++// The two numbers Chrome on Linux sizes a field from, for a Linux profile on
++// Windows; false when they are the machine's.
++bool ProteusLinuxCharWidths(const ComputedStyle& style,
++                            float* average,
++                            float* largest) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.ua_data || proteus.ua_data->platform != "Linux") {
++    return false;
++  }
++  const FontDescription& description = style.GetFontDescription();
++  const AtomicString& first = description.Family().FamilyName();
++  if (first.empty()) {
++    return false;
++  }
++  std::string family = base::ToLowerASCII(first.Utf8());
++  // What Chrome on Linux asks for, and the font configuration answers with.
++  if (family == "sans-serif" || family == "-webkit-sans-serif" ||
++      family == "arial") {
++    family = "liberation sans";
++  } else if (family == "serif" || family == "-webkit-serif" ||
++             family == "times new roman") {
++    family = "liberation serif";
++  } else if (family == "courier new") {
++    family = "liberation mono";
++  } else if (family == "monospace" || family == "-webkit-monospace") {
++    family = "dejavu sans mono";
++  } else if (ProteusIsFontFamilyHidden(first)) {
++    return false;
++  }
++  for (const ProteusLinuxFieldWidths& widths : kProteusLinuxFieldWidths) {
++    if (family != widths.family) {
++      continue;
++    }
++    const bool bold = description.Weight() >= FontSelectionValue(600);
++    const float size = description.ComputedSize();
++    *average = size * (bold ? widths.bold_average : widths.average) /
++               (bold ? widths.bold_units : widths.units);
++    *largest = roundf(size * (bold ? widths.bold_box : widths.box) /
++                      (bold ? widths.bold_units : widths.units));
++    return true;
++  }
++  return false;
++}
++
++}  // namespace
++#endif
++
+ bool ProteusWindowsCharWidths(const ComputedStyle& style,
+                               float* average,
+                               float* largest) {
+ #if BUILDFLAG(IS_WIN)
+-  return false;
++  // Proteus: see patch 0075.
++  return ProteusLinuxCharWidths(style, average, largest);
+ #else
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+   if (!proteus.active || proteus.mobile ||
+-- 
+2.43.0
+

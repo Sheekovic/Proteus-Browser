@@ -1,0 +1,66 @@
+From b254c09cef6ebec5bb14d0b19c01c1c79795e2f3 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 58/74] proteus: An Android profile draws `system-ui` with
+ Roboto
+
+---
+ .../platform/fonts/linux/font_cache_linux.cc         | 11 +++++++++++
+ .../platform/fonts/win/font_cache_skia_win.cc        | 12 ++++++++++++
+ 2 files changed, 23 insertions(+)
+
+diff --git a/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc b/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
+index b00caac0f1..75366de887 100644
+--- a/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
++++ b/third_party/blink/renderer/platform/fonts/linux/font_cache_linux.cc
+@@ -44,6 +44,17 @@ static AtomicString& MutableSystemFontFamily() {
+ 
+ // static
+ const AtomicString& FontCache::SystemFontFamily() {
++  // Proteus: see patch 0063. An Android phone's system font is its default
++  // typeface, Roboto.
++  {
++    const base::proteus::Config& config = base::proteus::GetConfig();
++    if (config.active && config.mobile && config.ua_data &&
++        config.ua_data->platform == "Android") {
++      DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, android_system_font,
++                                      ("Roboto"));
++      return android_system_font;
++    }
++  }
+   // Proteus: see patch 0061.
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+   if (proteus.active && !proteus.mobile &&
+diff --git a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+index c1a11e47f3..ee965a9c2e 100644
+--- a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
++++ b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+@@ -38,6 +38,7 @@
+ #include <utility>
+ 
+ #include "base/debug/alias.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/feature_list.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/trace_event/trace_event.h"
+@@ -128,6 +129,17 @@ void FontCache::SetSystemFontFamily(const AtomicString&) {
+ 
+ // static
+ const AtomicString& FontCache::SystemFontFamily() {
++  // Proteus: see patch 0063. An Android phone's system font is its default
++  // typeface, Roboto.
++  {
++    const base::proteus::Config& config = base::proteus::GetConfig();
++    if (config.active && config.mobile && config.ua_data &&
++        config.ua_data->platform == "Android") {
++      DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, android_system_font,
++                                      ("Roboto"));
++      return android_system_font;
++    }
++  }
+   return MenuFontFamily();
+ }
+ 
+-- 
+2.43.0
+

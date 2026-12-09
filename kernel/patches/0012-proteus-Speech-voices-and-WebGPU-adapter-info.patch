@@ -1,0 +1,112 @@
+From 0e63126f39346d3166ba0f3a9e3bb538aaa0e875 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 12/74] proteus: Speech voices and WebGPU adapter info
+
+---
+ .../modules/speech/speech_synthesis.cc        | 30 +++++++++++++++++++
+ .../modules/webgpu/gpu_adapter_info.cc        | 18 +++++++++--
+ 2 files changed, 46 insertions(+), 2 deletions(-)
+
+diff --git a/third_party/blink/renderer/modules/speech/speech_synthesis.cc b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
+index 6c5b40a313..9b0d60a858 100644
+--- a/third_party/blink/renderer/modules/speech/speech_synthesis.cc
++++ b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
+@@ -26,6 +26,10 @@
+ #include "third_party/blink/renderer/modules/speech/speech_synthesis.h"
+ 
+ #include <tuple>
++#include <string>
++
++#include "base/containers/span.h"
++#include "base/proteus/proteus_config.h"
+ 
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
+@@ -82,9 +86,32 @@ SpeechSynthesis::SpeechSynthesis(LocalDOMWindow& window)
+       receiver_(this, &window),
+       mojom_synthesis_(&window) {}
+ 
++// Proteus: fills |list| with the profile's voices. Returns false, leaving
++// |list| alone, when the profile does not define any.
++static bool ProteusFillVoiceList(
++    HeapVector<Member<SpeechSynthesisVoice>>& list) {
++  const auto& voices = base::proteus::GetConfig().voices;
++  if (voices.empty()) {
++    return false;
++  }
++  for (const base::proteus::Voice& voice : voices) {
++    const String name = String::FromUtf8(base::as_byte_span(voice.name));
++    list.push_back(MakeGarbageCollected<SpeechSynthesisVoice>(
++        mojom::blink::SpeechSynthesisVoice::New(
++            /*voice_uri=*/name, name,
++            String::FromUtf8(base::as_byte_span(voice.lang)), voice.local,
++            voice.is_default)));
++  }
++  return true;
++}
++
+ void SpeechSynthesis::OnSetVoiceList(
+     Vector<mojom::blink::SpeechSynthesisVoicePtr> mojom_voices) {
+   voice_list_.clear();
++  if (ProteusFillVoiceList(voice_list_)) {
++    VoicesDidChange();
++    return;
++  }
+   for (auto& mojom_voice : mojom_voices) {
+     voice_list_.push_back(
+         MakeGarbageCollected<SpeechSynthesisVoice>(std::move(mojom_voice)));
+@@ -95,6 +122,9 @@ void SpeechSynthesis::OnSetVoiceList(
+ const HeapVector<Member<SpeechSynthesisVoice>>& SpeechSynthesis::getVoices() {
+   // Kick off initialization here to ensure voice list gets populated.
+   std::ignore = TryEnsureMojomSynthesis();
++  if (voice_list_.empty()) {
++    ProteusFillVoiceList(voice_list_);
++  }
+   return voice_list_;
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+index 9d155705c1..68f601f3ab 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -4,11 +4,23 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu_adapter_info.h"
+ 
++#include <string>
++
++#include "base/containers/span.h"
++#include "base/proteus/proteus_config.h"
++
+ #include "third_party/blink/renderer/modules/webgpu/gpu_memory_heap_info.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu_subgroup_matrix_config.h"
+ 
+ namespace blink {
+ 
++// Proteus: |real| unless the profile overrides this field.
++static String ProteusAdapterField(const String& real,
++                                  const std::string& forced) {
++  return forced.empty() ? real
++                        : String::FromUtf8(base::as_byte_span(forced));
++}
++
+ GPUAdapterInfo::GPUAdapterInfo(const String& vendor,
+                                const String& architecture,
+                                uint32_t subgroup_min_size,
+@@ -22,8 +34,10 @@ GPUAdapterInfo::GPUAdapterInfo(const String& vendor,
+                                const std::optional<uint32_t> d3d_shader_model,
+                                const std::optional<uint32_t> vk_driver_version,
+                                const String& power_preference)
+-    : vendor_(vendor),
+-      architecture_(architecture),
++    : vendor_(ProteusAdapterField(
++          vendor, base::proteus::GetConfig().webgpu_vendor)),
++      architecture_(ProteusAdapterField(
++          architecture, base::proteus::GetConfig().webgpu_architecture)),
+       subgroup_min_size_(subgroup_min_size),
+       subgroup_max_size_(subgroup_max_size),
+       is_fallback_adapter_(is_fallback_adapter),
+-- 
+2.43.0
+

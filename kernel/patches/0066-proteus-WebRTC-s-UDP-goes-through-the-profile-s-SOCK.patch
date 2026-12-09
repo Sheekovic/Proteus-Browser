@@ -1,0 +1,186 @@
+From f035c07a49512323607cb30771533fbc9313011c Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 20:00:00 +0000
+Subject: [PATCH 66/74] proteus: WebRTC's UDP goes through the profile's SOCKS5
+ proxy
+
+---
+ chrome/browser/renderer_preferences_util.cc |  6 +-
+ services/network/p2p/socket_udp.cc          | 92 ++++++++++++++++++++-
+ services/network/p2p/socket_udp.h           |  3 +
+ 3 files changed, 98 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/renderer_preferences_util.cc b/chrome/browser/renderer_preferences_util.cc
+index a34aec18fe..b8f2a2bad4 100644
+--- a/chrome/browser/renderer_preferences_util.cc
++++ b/chrome/browser/renderer_preferences_util.cc
+@@ -172,8 +172,12 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
+   prefs->webrtc_ip_handling_policy = blink::ToWebRTCIPHandlingPolicy(
+       pref_service->GetString(prefs::kWebRTCIPHandlingPolicy));
+   if (base::proteus::GetConfig().webrtc_proxy_only) {
++    // Proteus: see patch 0071. With the manager's relay, UDP goes through the
++    // proxy, and WebRTC may use the default interface's.
+     prefs->webrtc_ip_handling_policy = blink::ToWebRTCIPHandlingPolicy(
+-        blink::kWebRTCIPHandlingDisableNonProxiedUdp);
++        base::proteus::GetConfig().webrtc_udp_relay_port != 0
++            ? blink::kWebRTCIPHandlingDefaultPublicInterfaceOnly
++            : blink::kWebRTCIPHandlingDisableNonProxiedUdp);
+   }
+ 
+   for (const base::Value& entry :
+diff --git a/services/network/p2p/socket_udp.cc b/services/network/p2p/socket_udp.cc
+index cfd4e3d74c..27cbca0f6d 100644
+--- a/services/network/p2p/socket_udp.cc
++++ b/services/network/p2p/socket_udp.cc
+@@ -11,6 +11,8 @@
+ #include "base/memory/ptr_util.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/proteus/proteus_config.h"
++#include "net/base/ip_address.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+@@ -233,6 +235,57 @@ P2PSocketUdp::~P2PSocketUdp() {
+   }
+ }
+ 
++// Proteus: see patch 0071. Datagrams through the manager's relay, wrapped as
++// SOCKS5 wraps UDP: RSV (2 bytes, 0), FRAG (0), ATYP, the address, the port.
++namespace {
++
++uint16_t ProteusRelayPort() {
++  return static_cast<uint16_t>(
++      base::proteus::GetConfig().webrtc_udp_relay_port);
++}
++
++net::IPEndPoint ProteusRelay() {
++  return net::IPEndPoint(net::IPAddress::IPv4Localhost(), ProteusRelayPort());
++}
++
++// The header for |to| followed by |size| bytes of |data|.
++scoped_refptr<net::IOBufferWithSize> ProteusWrap(const net::IPEndPoint& to,
++                                                 const net::IOBuffer& data,
++                                                 size_t size) {
++  const net::IPAddressBytes& address = to.address().bytes();
++  const size_t header = 4 + address.size() + 2;
++  auto wrapped = base::MakeRefCounted<net::IOBufferWithSize>(header + size);
++  uint8_t* out = reinterpret_cast<uint8_t*>(wrapped->data());
++  out[0] = 0;
++  out[1] = 0;
++  out[2] = 0;
++  out[3] = to.address().IsIPv4() ? 1 : 4;
++  memcpy(out + 4, address.data(), address.size());
++  out[4 + address.size()] = static_cast<uint8_t>(to.port() >> 8);
++  out[5 + address.size()] = static_cast<uint8_t>(to.port() & 0xFF);
++  memcpy(out + header, data.data(), size);
++  return wrapped;
++}
++
++// The length of the header at the start of |data|, with the sender it names in
++// |from|; 0 for what is not a whole, unfragmented datagram from an address.
++size_t ProteusUnwrap(base::span<const uint8_t> data, net::IPEndPoint* from) {
++  if (data.size() < 4 || data[0] != 0 || data[1] != 0 || data[2] != 0) {
++    return 0;
++  }
++  const size_t length = data[3] == 1 ? 4 : data[3] == 4 ? 16 : 0;
++  if (length == 0 || data.size() < 4 + length + 2) {
++    return 0;
++  }
++  const net::IPAddress address(data.subspan(4u, length));
++  const uint16_t port =
++      static_cast<uint16_t>((data[4 + length] << 8) | data[5 + length]);
++  *from = net::IPEndPoint(address, port);
++  return 4 + length + 2;
++}
++
++}  // namespace
++
+ void P2PSocketUdp::Init(
+     const net::IPEndPoint& local_address,
+     uint16_t min_port,
+@@ -291,6 +344,7 @@ void P2PSocketUdp::Init(
+     return;
+   }
+   VLOG(1) << "Local address: " << address.ToString();
++  proteus_relay_reachable_ = ProteusRelayPort() != 0 && address.address().IsIPv4();
+ 
+   // NOTE: Remote address will be same as what renderer provided.
+   client_->SocketCreated(address, remote_address.ip_address);
+@@ -357,6 +411,23 @@ void P2PSocketUdp::MaybeDrainReceivedPackets(bool force) {
+ }
+ 
+ bool P2PSocketUdp::HandleReadResult(int result) {
++  if (result > 0 && ProteusRelayPort() != 0) {
++    // Proteus: see patch 0071. Only the relay is listened to; the header names
++    // the sender, and is taken off.
++    net::IPEndPoint from;
++    const size_t header =
++        recv_address_ == ProteusRelay()
++            ? ProteusUnwrap(recv_buffer_->first(static_cast<size_t>(result)),
++                            &from)
++            : 0;
++    if (header == 0 || header >= static_cast<size_t>(result)) {
++      return true;
++    }
++    memmove(recv_buffer_->data(), recv_buffer_->data() + header,
++            static_cast<size_t>(result) - header);
++    result -= static_cast<int>(header);
++    recv_address_ = from;
++  }
+   if (result > 0) {
+     auto data = recv_buffer_->first(static_cast<size_t>(result));
+ 
+@@ -482,16 +553,33 @@ bool P2PSocketUdp::DoSendToSocket(const P2PPendingPacket& packet,
+       &P2PSocketUdp::OnSend, base::Unretained(this), packet.id,
+       packet.packet_options.packet_id, send_time_ms);
+ 
++  // Proteus: see patch 0071. With a relay, a datagram goes to it, wrapped, or,
++  // where the relay cannot be reached, nowhere: never directly.
++  scoped_refptr<net::IOBuffer> buffer = packet.data;
++  size_t size = packet.size;
++  net::IPEndPoint to = packet.to;
++  if (ProteusRelayPort() != 0) {
++    if (!proteus_relay_reachable_ || !packet.to.address().IsValid()) {
++      return HandleSendResult(packet.id, packet.packet_options.packet_id,
++                              send_time_ms, static_cast<int>(packet.size));
++    }
++    scoped_refptr<net::IOBufferWithSize> wrapped =
++        ProteusWrap(packet.to, *packet.data, packet.size);
++    size = wrapped->size();
++    buffer = std::move(wrapped);
++    to = ProteusRelay();
++  }
++
+   // TODO(crbug.com/40489281): Pass traffic annotation after
+   // DatagramSocketServer is updated.
+-  int result = socket_->SendTo(packet.data.get(), packet.size, packet.to,
++  int result = socket_->SendTo(buffer.get(), size, to,
+                                base::BindOnce(callback_binding));
+ 
+   // sendto() may return an error, e.g. if we've received an ICMP Destination
+   // Unreachable message. When this happens try sending the same packet again,
+   // and just drop it if it fails again.
+   if (IsTransientError(result)) {
+-    result = socket_->SendTo(packet.data.get(), packet.size, packet.to,
++    result = socket_->SendTo(buffer.get(), size, to,
+                              std::move(callback_binding));
+   }
+ 
+diff --git a/services/network/p2p/socket_udp.h b/services/network/p2p/socket_udp.h
+index c72c9a7116..b12e8e876c 100644
+--- a/services/network/p2p/socket_udp.h
++++ b/services/network/p2p/socket_udp.h
+@@ -166,6 +166,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketUdp final : public P2PSocket {
+   std::unique_ptr<net::DatagramServerSocket> socket_;
+   scoped_refptr<net::IOBuffer> recv_buffer_;
+   net::IPEndPoint recv_address_;
++  // Proteus: see patch 0071. Whether this socket can reach the manager's relay
++  // (an IPv4 socket); set by Init when a relay is configured.
++  bool proteus_relay_reachable_ = false;
+ 
+   // Data of `pending_received_packets_` are raw pointers to buffers in
+   // `pending_receive_buffers_`.
+-- 
+2.43.0
+

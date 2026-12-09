@@ -55,7 +55,7 @@ edit(
     "      return status;\n"
     "  }\n",
     "    // Proteus: stock chromedriver keeps copies of Array, Object, Promise, Proxy,\n"
-    "    // ShadowRoot, Symbol, JSON and Window on the page here, under fixed names a page can\n"
+    "    // Symbol, JSON and Window on the page here, under fixed names a page can\n"
     '    // look for ("cdc_..."). They are not made: the scripts in js/ use the page\'s\n'
     "    // own when the copies are missing.\n"
     "  }\n",
