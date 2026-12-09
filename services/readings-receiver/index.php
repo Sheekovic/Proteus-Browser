@@ -4,7 +4,8 @@
 // https://proteus-browser.com/readings/ with .htaccess beside it.
 //
 // POST reading            the reading's JSON, at most MAX_BYTES. Kept as
-//                         readings/<day>/<random>.json in STORE, and nothing else is kept:
+//                         readings/<day>/<browser>_<system>_<device>_<random>.json in
+//                         STORE (the names from the reading itself), and nothing else is kept:
 //                         not the sender's address, not a header, not the time of day.
 // GET  list?after=<key>   the keys kept after <key>, oldest first, for the puller;
 // GET  get?key=<key>      one reading. Both want "Authorization: Bearer <token>", the token
@@ -31,6 +32,54 @@ function reply(int $status, array $body): void {
   exit;
 }
 
+// A part of a file name made from what the sender wrote: letters, digits and the
+// characters in $keep only, so nothing in it can reach another folder.
+function part($text, int $most = 24, string $keep = '.'): string {
+  $text = preg_replace('/[^A-Za-z0-9' . preg_quote($keep, '/') . ']+/', '', is_string($text) ? $text : '');
+  return substr(trim($text, '.-'), 0, $most);
+}
+
+// browser-version_system-version-arch_device: what the reading says it was read in,
+// so a folder of readings can be sorted by eye. It is the sender's word, like the rest.
+function name_of(array $reading): string {
+  $ua = is_array($reading['uaData'] ?? null) ? $reading['uaData'] : [];
+  $high = is_array($ua['high'] ?? null) ? $ua['high'] : [];
+  $nav = is_array($reading['navigator'] ?? null) ? $reading['navigator'] : [];
+  $agent = is_string($nav['userAgent'] ?? null) ? $nav['userAgent'] : '';
+  $browser = $version = '';
+  $list = $high['fullVersionList'] ?? $ua['brands'] ?? [];
+  foreach ((is_array($list) ? $list : []) as $b) {
+    $brand = is_array($b) && is_string($b['brand'] ?? null) ? $b['brand'] : '';
+    if ($brand === '' || stripos($brand, 'not') !== false) continue;
+    if ($brand === 'Chromium' && $browser !== '') continue;
+    $browser = $brand;
+    $version = is_string($b['version'] ?? null) ? $b['version'] : '';
+  }
+  if ($browser === '') {
+    foreach (['Edg' => 'Edge', 'OPR' => 'Opera', 'Firefox' => 'Firefox', 'Chrome' => 'Chrome', 'Version' => 'Safari'] as $token => $label) {
+      if (preg_match('#\b' . $token . '/([0-9.]+)#', $agent, $m)) { $browser = $label; $version = $m[1]; break; }
+    }
+  }
+  $browser = strtolower(str_replace(['Google ', 'Microsoft '], '', $browser));
+  $system = part($high['platform'] ?? $ua['platform'] ?? '', 12);
+  if ($system === '') {
+    foreach (['Windows', 'Android', 'iPhone', 'iPad', 'Mac', 'Linux', 'CrOS'] as $s) {
+      if (stripos($agent, $s) !== false) { $system = $s; break; }
+    }
+  }
+  $device = part($high['model'] ?? '', 24, '.-');
+  if ($device === '') {
+    $forms = is_array($high['formFactors'] ?? null) ? $high['formFactors'] : [];
+    $device = part($forms[0] ?? '', 24) ?: (($ua['mobile'] ?? false) === true ? 'Mobile' : 'Desktop');
+  }
+  $parts = [
+    part($browser, 16) . '-' . part($version, 20),
+    implode('-', array_filter([part(strtolower($system), 12), part($high['platformVersion'] ?? '', 12), part($high['architecture'] ?? '', 8)])),
+    $device,
+  ];
+  return implode('_', array_map(fn($p) => trim($p, '-') ?: 'unknown', $parts));
+}
+
 function keep(): void {
   if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_BYTES) reply(413, ['kept' => false, 'why' => 'too large']);
   $text = file_get_contents('php://input', false, null, 0, MAX_BYTES + 1);
@@ -44,10 +93,7 @@ function keep(): void {
   $folder = STORE . "/readings/$day";
   if (!is_dir($folder) && !mkdir($folder, 0700, true) && !is_dir($folder)) reply(500, ['kept' => false, 'why' => 'cannot keep it now']);
   if (count(glob("$folder/*.json")) >= DAILY_LIMIT) reply(429, ['kept' => false, 'why' => 'enough readings today; try tomorrow']);
-  $bytes = random_bytes(16);
-  $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
-  $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
-  $name = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4)) . '.json';
+  $name = name_of($reading) . '_' . bin2hex(random_bytes(4)) . '.json';
   if (file_put_contents("$folder/$name.part", $text, LOCK_EX) === false || !rename("$folder/$name.part", "$folder/$name")) {
     reply(500, ['kept' => false, 'why' => 'cannot keep it now']);
   }
@@ -69,7 +115,7 @@ function pull(string $op): void {
     reply(200, ['keys' => array_slice($keys, 0, 1000), 'more' => count($keys) > 1000]);
   }
   $key = (string) ($_GET['key'] ?? '');
-  if (!preg_match('#^readings/\d{4}-\d{2}-\d{2}/[0-9a-f-]{36}\.json$#', $key)) reply(400, ['why' => 'bad key']);
+  if (!preg_match('#^readings/\d{4}-\d{2}-\d{2}/[A-Za-z0-9._-]{1,140}\.json$#', $key)) reply(400, ['why' => 'bad key']);
   $path = STORE . '/' . $key;
   if (!is_file($path)) reply(404, ['why' => 'none']);
   header('Content-Type: application/json');
