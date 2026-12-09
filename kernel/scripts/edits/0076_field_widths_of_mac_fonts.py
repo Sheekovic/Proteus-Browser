@@ -6,28 +6,29 @@ wide plus the "largest", and a <textarea> its columns times the average (patches
 and 0075). A Mac computes both a third way: the average is the advance of the letter x
 (rounded up when its fraction is a half or more, as on Windows), and the largest is the
 font's ascent, rounded to a pixel, where Windows and Linux take the width of the glyph
-box. An Arial field of 16 pixels is then 166 wide on a Mac, and was 195 for a Mac profile
-on Windows, whose box is 43 pixels where the Mac's ascent is 14.
+box. For Times and Helvetica the Mac adds 15% of the line's height to that ascent, as
+Safari does. The font's size is taken in 64ths of a pixel (13.333 is 13.328). An Arial
+field of 16 pixels is then 166 wide on a Mac, and was 195 for a Mac profile on Windows,
+whose box is 43 pixels where the Mac's ascent is 14.
 
 So for a profile whose system is macOS, on Windows or Linux, the two numbers now come
-from a table of the Mac's fonts, read by the reading page (docs/reading.html) in Chrome
-158 on macOS on an Apple M3 Ultra, donated 2026-12-09: the advance of x, measured, and the
-ascent, from the field's own width. Where the font is one Windows has too (Arial,
-Georgia, Verdana, Tahoma, Trebuchet MS, Courier New, Times New Roman, Comic Sans MS,
-Impact), the Mac draws it with the same numbers as the file on Windows, the ascent being
-hhea's: all 18 faces agree with the reading, so the table holds the file's own units.
-Menlo is DejaVu Sans Mono's drawing, whose units are known too. For the rest
-(Helvetica Neue, Avenir, Avenir Next, Futura, Optima, Palatino, Baskerville, Didot,
-Andale Mono, system-ui, and the generic serif and sans-serif, which a Mac draws with
-Times and Helvetica) the table has the 16 pixel reading; other sizes take its
-proportion, which may round a pixel off at some sizes until a reading of more sizes
-(the page's fieldWidthsBySize) replaces it. Generic families as a Mac draws them:
-sans-serif with Helvetica, serif with Times, monospace with Menlo. A field without a
-font of its own is Arial at 13.33 pixels on this kernel and system-ui on a Mac; both are
-145 wide there.
+from a table of the Mac's fonts, made from two readings of the reading page
+(docs/reading.html) in Chrome 158 on macOS on an Apple M3 Ultra, donated 2026-12-09: the
+advance of x and the ascent were fitted to the widths of each font's input and textarea
+at 10, 12, 13.333, 14, 16, 20, 24 and 1000 pixels, regular and bold. Where the font is one
+Windows has too (Arial, Georgia, Verdana, Tahoma, Trebuchet MS, Courier New, Times New
+Roman, Comic Sans MS, Impact) the table holds the file's own units, which the Mac's widths
+agree with. The generic families are drawn as a Mac draws them: sans-serif with
+Helvetica, serif with Times (their ascents, with the 15%: 0.77 and 0.23 of the em,
+0.75 and 0.25), monospace with Menlo. system-ui, the Mac's own font, changes its
+proportions with its size (its optical sizes and tracking): it has a row for each size
+read, and the sizes between take the straight line between them. A field without a font
+of its own is Arial at 13.33 pixels on this kernel and system-ui on a Mac; both are 145
+wide there.
 
-The formula was checked against all 66 fields of the reading (33 families, regular and
-bold, at 16 pixels, input and textarea): every one as wide as it says.
+Checked against the readings: 368 fields of 23 families and the system font, all as wide
+as the table says but two of Helvetica Neue bold (at 10 and 13.333 pixels, a pixel
+narrower), whose ascent the Mac rounds in a way no single number fits.
 
 Left as they are: names Chrome measures by the digit zero everywhere (Helvetica, Times,
 Courier, Geneva, Gill Sans, Lucida Grande, Monaco, American Typewriter: the stand-ins
@@ -41,34 +42,43 @@ import sys
 SRC = pathlib.Path(sys.argv[1])
 CONTROL = "third_party/blink/renderer/core/layout/forms/layout_text_control.cc"
 
-# family: units per em, advance of x, ascent; the same three for the bold face. A font's
-# own units where they are known; 16000 where the numbers are the reading's, in
-# thousandths of a pixel at 16 pixels.
+# family: units per em, advance of x, ascent, descent; the same four for the bold face.
+# A font's own units where they are known, millionths of the em where they were fitted.
+# The descent is there only for the faces the Mac adds 15% of the line to the ascent
+# of (Times and Helvetica, drawing serif and sans-serif); 0 elsewhere.
 WIDTHS = {
-    "andale mono": (16000, 9602, 15000, 16000, 9602, 15000),
-    "arial": (2048, 1024, 1854, 2048, 1139, 1854),
-    "avenir": (16000, 7712, 16000, 16000, 8896, 16000),
-    "avenir next": (16000, 7744, 16000, 16000, 9504, 16000),
-    "baskerville": (16000, 7664, 14000, 16000, 8500, 14000),
-    "comic sans ms": (2048, 1209, 2257, 2048, 1209, 2257),
-    "courier new": (2048, 1229, 1705, 2048, 1229, 1705),
-    "didot": (16000, 7696, 15000, 16000, 8000, 16000),
-    "futura": (16000, 8930, 17000, 16000, 11872, 17000),
-    "georgia": (2048, 1034, 1878, 2048, 1204, 1878),
-    "helvetica neue": (16000, 8288, 15000, 16000, 8592, 16000),
-    "impact": (2048, 888, 2066, 2048, 888, 2066),
-    "menlo": (2048, 1233, 1901, 2048, 1233, 1901),
-    "optima": (16000, 8000, 15000, 16000, 8000, 15000),
-    "palatino": (16000, 8258, 13000, 16000, 8000, 13000),
-    "tahoma": (2048, 1014, 2049, 2048, 1238, 2049),
-    "times new roman": (2048, 1024, 1825, 2048, 1024, 1825),
-    "trebuchet ms": (2048, 1026, 1923, 2048, 1131, 1923),
-    "verdana": (2048, 1212, 2059, 2048, 1370, 2059),
-    # Generic families and the system font, as a Mac draws them.
-    "(sans-serif)": (16000, 8000, 14000, 16000, 8898, 14000),
-    "(serif)": (16000, 8000, 14000, 16000, 8000, 14000),
-    "(system-ui)": (16000, 8375, 15000, 16000, 9275, 15000),
+    "andale mono": (1000000, 600075, 906990, 0, 1000000, 600075, 906990, 0),
+    "arial": (2048, 1024, 1854, 0, 2048, 1139, 1854, 0),
+    "avenir": (1000000, 481884, 1000000, 0, 1000000, 555750, 1000000, 0),
+    "avenir next": (1000000, 483970, 1000000, 0, 1000000, 593993, 999500, 0),
+    "baskerville": (1000000, 479025, 897990, 0, 1000000, 531250, 896160, 0),
+    "comic sans ms": (2048, 1209, 2257, 0, 2048, 1209, 2257, 0),
+    "courier new": (2048, 1229, 1705, 0, 2048, 1229, 1705, 0),
+    "didot": (1000000, 480750, 941000, 0, 1000000, 499750, 969120, 0),
+    "futura": (1000000, 558126, 1038990, 0, 1000000, 741750, 1038990, 0),
+    "georgia": (2048, 1034, 1878, 0, 2048, 1204, 1878, 0),
+    "helvetica neue": (1000000, 517929, 951990, 0, 1000000, 536750, 975000, 0),
+    "impact": (2048, 888, 2066, 0, 2048, 888, 2066, 0),
+    "menlo": (1000000, 602067, 927000, 0, 1000000, 602067, 927000, 0),
+    "optima": (1000000, 499750, 919000, 0, 1000000, 499750, 921000, 0),
+    "palatino": (1000000, 516126, 823000, 0, 1000000, 499750, 823000, 0),
+    "tahoma": (2048, 1014, 2049, 0, 2048, 1238, 2049, 0),
+    "times new roman": (2048, 1024, 1825, 0, 2048, 1024, 1825, 0),
+    "trebuchet ms": (2048, 1026, 1923, 0, 2048, 1131, 1923, 0),
+    "verdana": (2048, 1212, 2059, 0, 2048, 1370, 2059, 0),
+    "(sans-serif)": (2048, 1024, 1577, 471, 2048, 1139, 1577, 471),
+    "(serif)": (2048, 1024, 1536, 512, 2048, 1024, 1536, 512),
 }
+
+# system-ui by size: the size in pixels, then the advance of x and the ascent in
+# millionths of the em, regular and bold.
+SYSTEM_UI = [
+    (0, 523500, 966000, 580000, 967000),
+    (16, 523500, 966000, 580000, 967000),
+    (20, 511250, 966000, 568000, 967000),
+    (24, 478600, 966000, 530000, 967000),
+    (1000, 468280, 966000, 528000, 967000),
+]
 
 
 def edit(rel, old, new):
@@ -84,8 +94,11 @@ def edit(rel, old, new):
 
 
 ROWS = "".join(
-    '    {"%s", %d, %d, %d, %d, %d, %d},\n' % ((family,) + numbers)
+    '    {"%s", %d, %d, %d, %d, %d, %d, %d, %d},\n' % ((family,) + numbers)
     for family, numbers in sorted(WIDTHS.items())
+)
+SYSTEM_ROWS = "".join(
+    "    {%d, %d, %d, %d, %d},\n" % row for row in SYSTEM_UI
 )
 
 edit(
@@ -107,19 +120,35 @@ edit(
     "namespace {\n"
     "\n"
     "// Proteus: see patch 0076. What Chrome on a Mac makes a text field's width\n"
-    "// from: units per em, the advance of x and the ascent, for the regular face\n"
-    "// and the bold one.\n"
+    "// from: units per em, the advance of x, the ascent and (for the faces a Mac\n"
+    "// adds 15% of the line to the ascent of) the descent, regular and bold.\n"
     "struct ProteusMacFieldWidths {\n"
     "  const char* family;\n"
     "  int units;\n"
     "  int x_advance;\n"
     "  int ascent;\n"
+    "  int descent;\n"
     "  int bold_units;\n"
+    "  int bold_x_advance;\n"
+    "  int bold_ascent;\n"
+    "  int bold_descent;\n"
+    "};\n"
+    "\n"
+    "constexpr ProteusMacFieldWidths kProteusMacFieldWidths[] = {\n" + ROWS + "};\n"
+    "\n"
+    "// The Mac's system font by size, in millionths of the em: the advance of x and\n"
+    "// the ascent, regular and bold. Sizes between take the line between rows.\n"
+    "struct ProteusMacSystemFontWidths {\n"
+    "  int size;\n"
+    "  int x_advance;\n"
+    "  int ascent;\n"
     "  int bold_x_advance;\n"
     "  int bold_ascent;\n"
     "};\n"
     "\n"
-    "constexpr ProteusMacFieldWidths kProteusMacFieldWidths[] = {\n" + ROWS + "};\n"
+    "constexpr ProteusMacSystemFontWidths kProteusMacSystemFontWidths[] = {\n"
+    + SYSTEM_ROWS
+    + "};\n"
     "\n"
     "// The two numbers Chrome on a Mac sizes a field from, for a Mac profile on\n"
     "// another system; false when they are the machine's. The largest is the\n"
@@ -137,16 +166,44 @@ edit(
     "  if (first.empty()) {\n"
     "    return false;\n"
     "  }\n"
+    "  const bool bold = description.Weight() >= FontSelectionValue(600);\n"
+    "  // A Mac takes the size in 64ths of a pixel.\n"
+    "  const float size = floorf(description.ComputedSize() * 64) / 64;\n"
     "  std::string family = base::ToLowerASCII(first.Utf8());\n"
-    "  // What a Mac draws the generic families and its system font with.\n"
+    '  if (family == "system-ui") {\n'
+    "    const ProteusMacSystemFontWidths* below = &kProteusMacSystemFontWidths[0];\n"
+    "    const ProteusMacSystemFontWidths* above = below;\n"
+    "    for (const ProteusMacSystemFontWidths& row : kProteusMacSystemFontWidths) {\n"
+    "      above = &row;\n"
+    "      if (row.size >= size) {\n"
+    "        break;\n"
+    "      }\n"
+    "      below = &row;\n"
+    "    }\n"
+    "    float part = 0;\n"
+    "    if (above->size > below->size) {\n"
+    "      part = std::clamp((size - below->size) / (above->size - below->size),\n"
+    "                        0.0f, 1.0f);\n"
+    "    }\n"
+    "    const float x =\n"
+    "        bold ? below->bold_x_advance +\n"
+    "                   part * (above->bold_x_advance - below->bold_x_advance)\n"
+    "             : below->x_advance + part * (above->x_advance - below->x_advance);\n"
+    "    const float ascent =\n"
+    "        bold ? below->bold_ascent +\n"
+    "                   part * (above->bold_ascent - below->bold_ascent)\n"
+    "             : below->ascent + part * (above->ascent - below->ascent);\n"
+    "    *average = size * x / 1000000;\n"
+    "    *largest = std::max(*average, roundf(size * ascent / 1000000));\n"
+    "    return true;\n"
+    "  }\n"
+    "  // What a Mac draws the generic families with.\n"
     '  if (family == "sans-serif" || family == "-webkit-sans-serif") {\n'
     '    family = "(sans-serif)";\n'
     '  } else if (family == "serif" || family == "-webkit-serif") {\n'
     '    family = "(serif)";\n'
     '  } else if (family == "monospace" || family == "-webkit-monospace") {\n'
     '    family = "menlo";\n'
-    '  } else if (family == "system-ui") {\n'
-    '    family = "(system-ui)";\n'
     "  } else if (ProteusIsFontFamilyHidden(first)) {\n"
     "    return false;\n"
     "  }\n"
@@ -154,13 +211,17 @@ edit(
     "    if (family != widths.family) {\n"
     "      continue;\n"
     "    }\n"
-    "    const bool bold = description.Weight() >= FontSelectionValue(600);\n"
-    "    const float size = description.ComputedSize();\n"
     "    const float units = bold ? widths.bold_units : widths.units;\n"
     "    *average = size * (bold ? widths.bold_x_advance : widths.x_advance) / units;\n"
-    "    *largest = std::max(\n"
-    "        *average,\n"
-    "        roundf(size * (bold ? widths.bold_ascent : widths.ascent) / units));\n"
+    "    float ascent =\n"
+    "        roundf(size * (bold ? widths.bold_ascent : widths.ascent) / units);\n"
+    "    const int descent_units = bold ? widths.bold_descent : widths.descent;\n"
+    "    if (descent_units) {\n"
+    "      // As Safari does for Times and Helvetica.\n"
+    "      const float descent = roundf(size * descent_units / units);\n"
+    "      ascent += floorf((ascent + descent) * 0.15f + 0.5f);\n"
+    "    }\n"
+    "    *largest = std::max(*average, ascent);\n"
     "    return true;\n"
     "  }\n"
     "  return false;\n"

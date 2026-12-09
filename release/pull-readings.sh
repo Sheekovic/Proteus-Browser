@@ -17,18 +17,21 @@ DEST=${2:-/opt/proteus/readings}
 . "$ENV_FILE"
 : "${READINGS_URL:?READINGS_URL is not set in $ENV_FILE}" "${READINGS_TOKEN:?READINGS_TOKEN is not set in $ENV_FILE}"
 mkdir -p "$DEST"
-LAST="$DEST/.last"
-after=$(cat "$LAST" 2>/dev/null || true)
+# The names are random, so a new reading may sort before an old one: every run lists
+# all of them (a page at a time) and fetches each one not here yet.
+after=''
 pulled=0
 while :; do
   listing=$(curl -fsS -H "Authorization: Bearer $READINGS_TOKEN" --get --data-urlencode "after=$after" "$READINGS_URL/list")
   keys=$(printf '%s' "$listing" | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)["keys"]))')
   [ -z "$keys" ] && break
   while IFS= read -r key; do
+    after=$key
     file="$DEST/$(echo "$key" | sed 's|^readings/||; s|/|-|')"
+    [ -e "$file" ] && continue
     curl -fsS -H "Authorization: Bearer $READINGS_TOKEN" --get --data-urlencode "key=$key" "$READINGS_URL/get" -o "$file.part"
     mv "$file.part" "$file"
-    after=$key; echo "$after" > "$LAST"; pulled=$((pulled + 1))
+    pulled=$((pulled + 1))
   done <<< "$keys"
   more=$(printf '%s' "$listing" | python3 -c 'import json, sys; print(json.load(sys.stdin)["more"])')
   [ "$more" = "True" ] || break
