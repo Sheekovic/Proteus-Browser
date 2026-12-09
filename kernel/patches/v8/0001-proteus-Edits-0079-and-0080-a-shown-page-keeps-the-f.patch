@@ -1,0 +1,125 @@
+From 825c5192db486119ddd6a2d7551f21a82b88b7ce Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 04:52:24 +0000
+Subject: [PATCH] proteus: Edits 0079 and 0080: a shown page keeps the focus
+ with keepFocus, and code a debugger client runs in a page is not in its
+ stacks or caller (V8)
+
+---
+ src/builtins/accessors.cc              | 20 ++++++++++++++++++++
+ src/debug/debug-evaluate.cc            |  7 +++++--
+ src/execution/isolate.cc               | 20 ++++++++++++++++++++
+ src/inspector/v8-runtime-agent-impl.cc |  3 ++-
+ 4 files changed, 47 insertions(+), 3 deletions(-)
+
+diff --git a/src/builtins/accessors.cc b/src/builtins/accessors.cc
+index c3223b6448e..0eed00cfcf1 100644
+--- a/src/builtins/accessors.cc
++++ b/src/builtins/accessors.cc
+@@ -635,6 +635,22 @@ class FrameFunctionIterator {
+ };
+ 
+ namespace {
++// Proteus: see patch 0080. Whether `maybe_script` was compiled for a debugger
++// client (Runtime.evaluate, Runtime.callFunctionOn), or evaluated by code that was.
++bool ProteusFromDevTools(Isolate* isolate, Tagged<Object> maybe_script) {
++  for (int depth = 0; depth < 16 && IsScript(maybe_script); depth++) {
++    Tagged<Script> script = Cast<Script>(maybe_script);
++    if (IsString(script->name()) &&
++        Cast<String>(script->name())
++            ->IsEqualTo(std::string_view("devtools://proteus-evaluate"), isolate)) {
++      return true;
++    }
++    if (!script->has_eval_from_shared()) return false;
++    maybe_script = script->eval_from_shared()->script();
++  }
++  return false;
++}
++
+ MaybeDirectHandle<JSFunction> FindCaller(Isolate* isolate,
+                                          DirectHandle<JSFunction> function) {
+   FrameFunctionIterator it(isolate);
+@@ -665,6 +681,10 @@ MaybeDirectHandle<JSFunction> FindCaller(Isolate* isolate,
+   if (is_strict(caller->shared()->language_mode())) {
+     return {};
+   }
++  // Proteus: see patch 0080.
++  if (ProteusFromDevTools(isolate, caller->shared()->script())) {
++    return {};
++  }
+   // Don't cross origins boundary we are not allowed to access.
+   if (!AllowAccessToFunction(isolate->context(), *caller)) {
+     return {};
+diff --git a/src/debug/debug-evaluate.cc b/src/debug/debug-evaluate.cc
+index 0f27ba101f1..a93ce2d47c5 100644
+--- a/src/debug/debug-evaluate.cc
++++ b/src/debug/debug-evaluate.cc
+@@ -33,8 +33,11 @@ namespace internal {
+ namespace {
+ static MaybeDirectHandle<SharedFunctionInfo> GetFunctionInfo(
+     Isolate* isolate, Handle<String> source, REPLMode repl_mode) {
+-  ScriptDetails script_details(isolate->factory()->empty_string(),
+-                               ScriptOriginOptions(true, true));
++  // Proteus: see patch 0080. Named, so that its frames are left out of a page's
++  // stacks.
++  ScriptDetails script_details(
++      isolate->factory()->NewStringFromAsciiChecked("devtools://proteus-evaluate"),
++      ScriptOriginOptions(true, true));
+   script_details.repl_mode = repl_mode;
+   ScriptCompiler::CompilationDetails compilation_details;
+   return Compiler::GetSharedFunctionInfoForScript(
+diff --git a/src/execution/isolate.cc b/src/execution/isolate.cc
+index 24685d3983c..064ed8e673e 100644
+--- a/src/execution/isolate.cc
++++ b/src/execution/isolate.cc
+@@ -972,6 +972,22 @@ int GetGeneratorBytecodeOffset(
+          (BytecodeArray::kHeaderSize - kHeapObjectTag);
+ }
+ 
++// Proteus: see patch 0080. Whether `maybe_script` was compiled for a debugger
++// client (Runtime.evaluate, Runtime.callFunctionOn), or evaluated by code that was.
++bool ProteusFromDevTools(Isolate* isolate, Tagged<Object> maybe_script) {
++  for (int depth = 0; depth < 16 && IsScript(maybe_script); depth++) {
++    Tagged<Script> script = Cast<Script>(maybe_script);
++    if (IsString(script->name()) &&
++        Cast<String>(script->name())
++            ->IsEqualTo(std::string_view("devtools://proteus-evaluate"), isolate)) {
++      return true;
++    }
++    if (!script->has_eval_from_shared()) return false;
++    maybe_script = script->eval_from_shared()->script();
++  }
++  return false;
++}
++
+ class CallSiteBuilder {
+  public:
+   CallSiteBuilder(Isolate* isolate, FrameSkipMode mode, uint32_t limit,
+@@ -1188,6 +1204,10 @@ class CallSiteBuilder {
+   }
+ 
+   bool IsNotHidden(DirectHandle<JSFunction> function) {
++    // Proteus: see patch 0080.
++    if (ProteusFromDevTools(isolate_, function->shared()->script())) {
++      return false;
++    }
+     // TODO(szuend): Remove this check once the flag is enabled
+     //               by default.
+     if (!v8_flags.experimental_stack_trace_frames &&
+diff --git a/src/inspector/v8-runtime-agent-impl.cc b/src/inspector/v8-runtime-agent-impl.cc
+index ac4cd7f119b..c6ce5547503 100644
+--- a/src/inspector/v8-runtime-agent-impl.cc
++++ b/src/inspector/v8-runtime-agent-impl.cc
+@@ -153,7 +153,8 @@ void innerCallFunctionOn(
+   v8::MaybeLocal<v8::Value> maybeFunctionValue;
+   v8::Local<v8::Script> functionScript;
+   if (inspector
+-          ->compileScript(scope.context(), "(" + expression + ")", String16())
++          ->compileScript(scope.context(), "(" + expression + ")",
++                          String16("devtools://proteus-evaluate"))  // Proteus: patch 0080
+           .ToLocal(&functionScript)) {
+     v8::MicrotasksScope microtasksScope(scope.context(),
+                                         v8::MicrotasksScope::kRunMicrotasks);
+-- 
+2.43.0
+

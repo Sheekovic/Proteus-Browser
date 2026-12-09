@@ -1,7 +1,7 @@
 From c9a44aa3ca34eee59c22d9b257592a480a0865a2 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 2 Dec 2026 00:39:43 +0000
-Subject: [PATCH 35/42] proteus: A machine without a graphics card: software
+Subject: [PATCH 35/43] proteus: A machine without a graphics card: software
  Direct3D and the adapter of the card (0044)
 
 ---

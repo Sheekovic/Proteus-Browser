@@ -1,0 +1,71 @@
+From d7d7752ec347f306288068c2fcf44b740658c71d Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 04:52:25 +0000
+Subject: [PATCH 43/43] proteus: Edits 0079 and 0080: a shown page keeps the
+ focus with keepFocus, and code a debugger client runs in a page is not in its
+ stacks or caller (V8)
+
+---
+ base/proteus/proteus_config.cc               | 1 +
+ base/proteus/proteus_config.h                | 7 +++++++
+ third_party/blink/renderer/core/page/page.cc | 7 +++++++
+ 3 files changed, 15 insertions(+)
+
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 00a4f49450..197fff78d7 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -393,6 +393,7 @@ Config LoadConfig() {
+   config.audio_noise = dict->FindBool("audioNoise").value_or(false);
+   config.canvas_block = dict->FindBool("canvasBlock").value_or(false);
+   config.audio_block = dict->FindBool("audioBlock").value_or(false);
++  config.keep_focus = dict->FindBool("keepFocus").value_or(false);
+   config.canvas_noise = config.canvas_noise || config.canvas_block;
+   config.audio_noise = config.audio_noise || config.audio_block;
+   if (const DictValue* webgpu = dict->FindDict("webgpu")) {
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index 0b3abe9e66..295c1ba806 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -257,6 +257,13 @@ struct BASE_EXPORT Config {
+   bool canvas_block = false;
+   bool audio_block = false;
+ 
++  // Whether a page keeps the focus while it is shown, whether or not its window
++  // has the system's focus (patch 0079). A profile driven by a script, or one of
++  // many side by side, would otherwise be a page that is clicked and typed into
++  // while it says it has no focus. A hidden page (a tab behind another) still
++  // loses it, as it does in any browser.
++  bool keep_focus = false;
++
+   // WEBGL_debug_renderer_info strings. Empty means "report the real GPU".
+   std::string webgl_vendor;
+   std::string webgl_renderer;
+diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
+index b85152c9ca..b657c40471 100644
+--- a/third_party/blink/renderer/core/page/page.cc
++++ b/third_party/blink/renderer/core/page/page.cc
+@@ -21,6 +21,8 @@
+ 
+ #include "third_party/blink/renderer/core/page/page.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "base/check.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+@@ -806,6 +808,11 @@ void Page::VisitedStateChanged(LinkHash link_hash) {
+ void Page::SetVisibilityState(
+     mojom::blink::PageVisibilityState visibility_state,
+     bool is_initial_state) {
++  // Proteus: see patch 0079. A shown page has the focus, a hidden one does not.
++  if (base::proteus::GetConfig().keep_focus) {
++    GetFocusController().SetFocusEmulationEnabled(
++        visibility_state == mojom::blink::PageVisibilityState::kVisible);
++  }
+   if (lifecycle_state_->visibility == visibility_state)
+     return;
+ 
+-- 
+2.43.0
+

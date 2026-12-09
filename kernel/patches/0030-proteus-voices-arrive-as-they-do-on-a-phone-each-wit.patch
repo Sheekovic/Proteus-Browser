@@ -1,7 +1,7 @@
 From 888e94952ff5dd0d133aadff1b7a4ce71e418c1c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 25 Nov 2026 15:30:48 +0000
-Subject: [PATCH 30/42] proteus: voices arrive as they do on a phone, each with
+Subject: [PATCH 30/43] proteus: voices arrive as they do on a phone, each with
  its address
 
 ---

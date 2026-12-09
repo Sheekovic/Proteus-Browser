@@ -1,7 +1,7 @@
 From e42eac6ab164bb1db276fdb828837f0e39b21684 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Tue, 8 Dec 2026 18:31:21 +0000
-Subject: [PATCH 41/42] proteus: edits 0056 to 0066 - the machine system
+Subject: [PATCH 41/43] proteus: edits 0056 to 0066 - the machine system
  colours, fonts, field widths and emoji follow the claimed system; Android
  style sheets; desktop WebGPU adapter on Linux
 

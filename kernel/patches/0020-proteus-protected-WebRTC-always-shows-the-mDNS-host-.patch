@@ -1,7 +1,7 @@
 From 61c8de576df2e540bafc512c5672e61537e2414b Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 04:05:32 +0000
-Subject: [PATCH 20/42] proteus: protected WebRTC always shows the mDNS host
+Subject: [PATCH 20/43] proteus: protected WebRTC always shows the mDNS host
  candidate
 
 ---

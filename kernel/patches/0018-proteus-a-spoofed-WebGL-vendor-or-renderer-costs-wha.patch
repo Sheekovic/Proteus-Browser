@@ -1,7 +1,7 @@
 From d9030bd3d8f6fe5258e3b911477471be1f99be0c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Mon, 16 Nov 2026 03:19:26 +0000
-Subject: [PATCH 18/42] proteus: a spoofed WebGL vendor or renderer costs what
+Subject: [PATCH 18/43] proteus: a spoofed WebGL vendor or renderer costs what
  a real one does
 
 ---
