@@ -19,7 +19,10 @@ driven() {  # driven <debug port> <config> [newtab] [more chrome flags]: the RES
   N=$((N + 1))
   local debug=$1 config=$2 newtab=$3; shift 3
   local mode="--headless=new --no-sandbox"
-  [ $WINDOWED -eq 1 ] && mode="--window-position=60,60 --window-size=700,500"
+  # In a window, as the manager starts a profile: a covered window is still shown
+  # (COVERED_IS_SHOWN in kernelConfig.ts). Without it, what else is on the screen
+  # at that moment decides whether the page is shown.
+  [ $WINDOWED -eq 1 ] && mode="--window-position=60,60 --window-size=700,500 --disable-backgrounding-occluded-windows"
   "$CHROME" $mode --user-data-dir="$(mktemp -d "$WORK/profile-XXXXXX")" --remote-debugging-port=$debug \
     --no-first-run --no-default-browser-check --proteus-config="$config" "$@" about:blank >/dev/null 2>&1 &
   local browser=$! tries=0
@@ -57,8 +60,8 @@ check "and a page behind a new tab has lost it, as in any browser"           "$(
 if [ $WINDOWED -eq 1 ]; then
   # Two windows, the second over the first, both started as the manager starts a
   # profile: the one behind is still a shown page with the focus.
-  BACK=$(driven 9533 "$WORK/driven-keep.json" - --disable-backgrounding-occluded-windows)
-  FRONT=$(driven 9534 "$WORK/driven-keep.json" - --disable-backgrounding-occluded-windows --window-position=40,40 --window-size=760,560)
+  BACK=$(driven 9533 "$WORK/driven-keep.json" -)
+  FRONT=$(driven 9534 "$WORK/driven-keep.json" - --window-position=40,40 --window-size=760,560)
   sleep 1
   BACK=$(timeout 60 $PY "$STAGE/tests/cdp_probe.py" 9533 "http://127.0.0.1:$PORT/driven.html" 2>&1 | grep -o 'RESULT .*')
   show "the window behind" "$BACK"
