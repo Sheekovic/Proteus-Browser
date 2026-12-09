@@ -137,6 +137,21 @@ edit(
     " private:\n"
     "  bool proteus_device_dependent_ = false;\n",
 )
+# Chrome 159 took IsImageElement() off CanvasImageSource; an image element
+# says so through a method of its own.
+edit(
+    BLINK + "core/html/canvas/canvas_image_source.h",
+    "  virtual bool IsVideoFrame() const { return false; }\n",
+    "  virtual bool IsVideoFrame() const { return false; }\n"
+    "  // Proteus: an <img> or SVG <image> element.\n"
+    "  virtual bool ProteusIsImageElement() const { return false; }\n",
+)
+edit(
+    BLINK + "core/html/canvas/image_element_base.h",
+    "  bool IsAccelerated() const override;\n",
+    "  bool IsAccelerated() const override;\n"
+    "  bool ProteusIsImageElement() const override { return true; }\n",
+)
 BRC = C2D + "base_rendering_context_2d.cc"
 edit(
     BRC,
@@ -165,7 +180,7 @@ edit(
     "    return;\n"
     "  }\n"
     "  // A decoded bitmap image is the same everywhere.\n"
-    "  if (source->IsImageElement() && !is_svg) {\n"
+    "  if (source->ProteusIsImageElement() && !is_svg) {\n"
     "    return;\n"
     "  }\n"
     "  // Another canvas passes on what it holds.\n"
