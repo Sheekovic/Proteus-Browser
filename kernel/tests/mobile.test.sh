@@ -46,3 +46,32 @@ check  "no PDF viewer"                              "$(field "$PHONE" pdf)" "fal
 check  "scrollbars take no width"                   "$(field "$PHONE" scrollbarWidth)" "0"
 check  "client hints say mobile"                    "$(field "$PHONE" mobileHint)" "true"
 check  "navigator.platform"                         "$(field "$PHONE" platform)" "Linux%20armv81"
+
+# Patch 0085 and the features the manager switches off for an Android profile
+# (surface.ts, NOT_ON_ANDROID, given as --disable-blink-features): what Chrome on a
+# phone lacks of a computer's. Started as the manager starts a profile: without
+# Google's model service (QUIET_DISABLED_FEATURES), where a Chromium build has no
+# language detector to offer.
+VT_FLAGS="--virtual-time-budget=6000"
+QUIET="--disable-features=OptimizationHints,Translate"
+NOCHROME=$(run phonechrome.html $QUIET)
+DESKCHROME=$(run phonechrome.html $QUIET --proteus-config="$WORK/bare.json")
+PHONECHROME=$(run phonechrome.html $QUIET --proteus-config="$WORK/phone.json" --touch-events=enabled \
+  --disable-blink-features=FontAccess,CapturedSurfaceControl,ComputePressure,WebAppInstallation,AIPromptAPI,AISummarizationAPI,TranslationAPI)
+echo "no profile:          $NOCHROME"
+echo "a computer's Chrome: $DESKCHROME"
+echo "a phone's Chrome:    $PHONECHROME"
+check  "control: without a profile no language detector"    "$(field "$NOCHROME" detector)" "unavailable"
+check  "control: a computer's Chrome has chrome.app"      "$(field "$DESKCHROME" chromeApp)" "object"
+check  "control: a computer's Chrome has keyboard lock"     "$(field "$DESKCHROME" keyboardLock)" "granted"
+check  "the phone has window.chrome"                         "$(field "$PHONECHROME" chrome)" "object"
+check  "but no chrome.app"                                   "$(field "$PHONECHROME" chromeApp)" "undefined"
+check  "no keyboard-lock permission"                         "$(field "$PHONECHROME" keyboardLock)" "TypeError"
+check  "no pointer-lock permission"                          "$(field "$PHONECHROME" pointerLock)" "TypeError"
+check  "no local-fonts permission"                           "$(field "$PHONECHROME" localFonts)" "TypeError"
+check  "no web-app-installation permission"                  "$(field "$PHONECHROME" webAppInstallation)" "TypeError"
+check  "local-fonts not in the permissions policy"           "$(field "$PHONECHROME" policyLocalFonts)" "false"
+check  "compute-pressure not in the permissions policy"      "$(field "$PHONECHROME" policyComputePressure)" "false"
+check  "language-model not in the permissions policy"        "$(field "$PHONECHROME" policyLanguageModel)" "false"
+check  "the language detector answers as Google Chrome's"    "$(field "$PHONECHROME" detector)" "downloadable"
+VT_FLAGS=""

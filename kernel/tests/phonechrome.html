@@ -1,0 +1,29 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<body>
+<img src="/slow?ms=9000" alt="">
+<script>
+// Emits one line with what Chrome on an Android phone lacks of a computer's Chrome
+// (patch 0085 and the features the manager switches off for such a profile). The
+// slow picture keeps the page loading while the browser process answers.
+const timed = (promise, ms) => Promise.race([promise, new Promise((ok) => setTimeout(() => ok('pending'), ms))]);
+const ask = (run) => timed(run(), 3000).catch((error) => error.name);
+const state = (name) => ask(() => navigator.permissions.query({name}).then((s) => s.state));
+(async () => {
+  const policy = document.featurePolicy ? document.featurePolicy.features() : [];
+  const detector = typeof LanguageDetector === 'function' ? await ask(() => LanguageDetector.availability()) : 'none';
+  document.body.innerText = 'RESULT ' + [
+    'chromeApp=' + typeof (window.chrome && window.chrome.app),
+    'chrome=' + typeof window.chrome,
+    'keyboardLock=' + await state('keyboard-lock'),
+    'pointerLock=' + await state('pointer-lock'),
+    'localFonts=' + await state('local-fonts'),
+    'webAppInstallation=' + await state('web-app-installation'),
+    'policyLocalFonts=' + policy.includes('local-fonts'),
+    'policyComputePressure=' + policy.includes('compute-pressure'),
+    'policyLanguageModel=' + policy.includes('language-model'),
+    'detector=' + detector,
+  ].join(' ');
+})();
+</script>
+</body>

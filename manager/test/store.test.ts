@@ -398,6 +398,9 @@ test('a phone profile has no more of the web than its browser does', async () =>
   assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
       .some((a) => a.startsWith('--enable-blink-features=ContactsManager,ContactsManagerExtraProperties,WebNFC,ContentIndex,DigitalGoods,BarcodeDetector,') &&
           a.includes('MediaCapture') && a.includes('GlobalPrivacyControl') && a.endsWith('WebTransportDraining')));
+  // And what Chrome on Android lacks goes from the permission names and the permissions policy too.
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, [])
+      .includes('--disable-blink-features=FontAccess,CapturedSurfaceControl,ComputePressure,WebAppInstallation,AIPromptAPI,AISummarizationAPI,TranslationAPI'));
   // Every name is one the kernel's check of a member name lets through, and a pattern is a prefix.
   for (const list of [safari.globalThis, android.globalThis]) {
     for (const name of list) assert.match(name, /^[A-Za-z_$][A-Za-z0-9_$]{1,}\*?$/, name);

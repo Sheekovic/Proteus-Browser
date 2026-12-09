@@ -51,7 +51,13 @@ Worth knowing before relying on it:
   waited for a translating service a profile's browser does not start; the kernel
   after 0.1.7 gives the member without the service (edit 0056). (The
   others the phone has and a desktop Chrome keeps switched off are switched on: a
-  file field's `capture`, `navigator.globalPrivacyControl`, and the like.)
+  file field's `capture`, `navigator.globalPrivacyControl`, and the like.) Names a
+  page reads as words and not as interfaces followed the Galaxy S26 Ultra's Chrome
+  later: `permissions.query()` takes no "local-fonts" or "web-app-installation", and
+  the permissions policy lists none of the features Android lacks, since the
+  manager after 0.1.12 switches them off; `window.chrome.app`, which every computer's
+  Chrome has, is gone, and "keyboard-lock" and "pointer-lock" are no permissions,
+  with the kernel after 0.1.12 (edit 0085; before it a page found them).
 - **A window's frame is this machine's, except a Mac's.** How thick the bars around
   the page are (the window's size less the page's) is what this machine's windows
   have, whatever system the profile claims; a Linux desktop's are not known and not
@@ -169,7 +175,12 @@ Worth knowing before relying on it:
   the click. Read against Google Chrome on the same machine, 27 of 28 answers
   were the same and that was the one that was not. A profile that states
   less than 8 GB of memory says "unavailable" for the language model, a line drawn
-  near Chrome's own requirements and not read from a small computer.
+  near Chrome's own requirements and not read from a small computer. An Android
+  profile has only the language detector, as the phone's Chrome does, and with the
+  kernel after 0.1.12 it is answered for in the same way (edit 0085; before, it said
+  "unavailable", as no Google Chrome does). Two Galaxies read said "available":
+  the phone's Chrome fetches the small model by itself, and a profile, having none
+  to offer, says "downloadable" as one that has not yet done so.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.
@@ -194,7 +205,11 @@ Worth knowing before relying on it:
   (edit 0064; before, Windows' Segoe UI Emoji). A Windows profile on Linux, and a Mac
   or iPhone profile anywhere, draws them with another system's emoji: Segoe UI Emoji
   and Apple Color Emoji may not be passed on, and a page that draws an emoji on a
-  canvas and reads it back sees the difference.
+  canvas and reads it back sees the difference. What a Mac's Chrome makes of names
+  follows a Mac with the kernel after 0.1.12 (edit 0084): `BlinkMacSystemFont` is the
+  system's interface font, as `system-ui` is, and `font: menu`, `small-caption` and
+  `status-bar` are Arial at 16 pixels; before, a Mac profile had Windows' Segoe UI at
+  12 for those and the default font for the other.
 - **A profile's cameras show one picture.** A covered lens, or a `.y4m` video, is
   offered in the sizes a camera has, cut and scaled from the one picture: since the
   0.1.12 each camera the profile lists is a device of its own and goes up

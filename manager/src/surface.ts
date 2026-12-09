@@ -140,7 +140,22 @@ export function phoneOnlyFeatures(os: OsFamily): string[] {
 export const MAC_ONLY_FEATURES = ['BarcodeDetector'] as const;
 export const NOT_ON_MAC = ['NotificationContentImage'] as const;
 
+/**
+ * What Chrome on Android does not have of what the kernel has on, by Blink feature:
+ * reading the computer's fonts, steering a captured tab, computer load, installing
+ * web apps, and the language model, summarizer and translator. Their interfaces were
+ * already hidden from a page (android-surface.json), but the names stayed in two
+ * lists a page reads: the permissions policy's features
+ * (document.featurePolicy.features()) and the permission names permissions.query()
+ * takes ("local-fonts" answered where the phone throws a TypeError). Read side by
+ * side with Chrome 158 on a Galaxy S26 Ultra (compare-chrome.mjs, a donated reading).
+ */
+export const NOT_ON_ANDROID = [
+  'FontAccess', 'CapturedSurfaceControl', 'ComputePressure', 'WebAppInstallation',
+  'AIPromptAPI', 'AISummarizationAPI', 'TranslationAPI',
+] as const;
+
 /** Blink features a profile of `os` has switched off, which the kernel has on. */
 export function featuresSwitchedOff(os: OsFamily): string[] {
-  return os === 'macos' ? [...NOT_ON_MAC] : [];
+  return os === 'macos' ? [...NOT_ON_MAC] : os === 'android' ? [...NOT_ON_ANDROID] : [];
 }
