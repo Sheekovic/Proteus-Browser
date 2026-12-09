@@ -100,6 +100,10 @@ seven names.
 
 ## On a Linux server
 
+> [!NOTE]
+> Proteus is released for Windows only from 0.1.11; this section describes the Linux
+> bundle of 0.1.10 and earlier.
+
 A profile of a Windows computer can run on a Linux server, and the manager does what
 it can so that a page does not find the server under it. The same profile was read
 with [the reading page](https://proteus-browser.com/reading.html) on

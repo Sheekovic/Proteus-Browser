@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Sheekovic/Proteus-Browser/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Sheekovic/Proteus-Browser?label=release&color=1857c9"></a>
-  <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-22c1c9">
+  <img alt="Windows" src="https://img.shields.io/badge/runs%20on-Windows-22c1c9">
   <img alt="Chromium 158" src="https://img.shields.io/badge/Chromium-158.0.8127.108-0b2559">
   <a href="https://github.com/Sheekovic/Proteus-Browser/actions/workflows/manager-tests.yml"><img alt="Manager tests" src="https://github.com/Sheekovic/Proteus-Browser/actions/workflows/manager-tests.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: BSD 3-Clause" src="https://img.shields.io/badge/license-BSD%203--Clause-1857c9"></a>
@@ -87,22 +87,23 @@ native. Without a profile the kernel behaves like the Chromium it is built from.
 | System | File | Start it |
 | --- | --- | --- |
 | **Windows** 10 and 11, 64-bit | [`Proteus-…-win-x64.zip`](https://github.com/Sheekovic/Proteus-Browser/releases/latest) | `Start Proteus.cmd`, or `Install Proteus.cmd` first (no administrator rights) |
-| **Linux**, 64-bit | [`Proteus-…-linux-x64.tar.xz`](https://github.com/Sheekovic/Proteus-Browser/releases/latest) | `./start-proteus.sh` |
 
-Each is one folder with everything in it: the kernel, the manager, the Node.js runtime
+It is one folder with everything in it: the kernel, the manager, the Node.js runtime
 it needs and the fonts profiles are drawn with. Unpack, start, create a profile, press
 **Start**. Then see how the profile looks to a website on the
 [test page](https://proteus-browser.com/test.html).
 
 > [!NOTE]
-> **Young software.** Tested on Windows 11, Windows Server 2022 and Ubuntu. Nothing is
+> **Young software.** Tested on Windows 11 and Windows Server 2022. Nothing is
 > code-signed yet, so Windows warns before running it (*More info*, then *Run anyway*).
 > What a profile does not hide is under [Limitations](#limitations).
 
-> [!TIP]
-> On Linux systems that restrict unprivileged user namespaces (Ubuntu 23.10 and later)
-> the start script says so and names the one command that lets the browser use its
-> sandbox: `sudo ./linux-sandbox.sh --install`.
+> [!NOTE]
+> From 0.1.11 Proteus is released for Windows only. The last release with a Linux
+> bundle is [0.1.10](https://github.com/Sheekovic/Proteus-Browser/releases/tag/v0.1.10);
+> a Linux install of it is told of newer versions but finds no file for its system
+> (*Version … has no file for this system*). Linux profiles (a Linux identity) can still
+> be made and run on Windows.
 
 **It updates itself, when you say so.** At each start the manager asks GitHub which
 release is the newest; a bar in the window offers an **Update** button, and nothing is
@@ -177,11 +178,7 @@ it back — still pass. Reading the same thing twice gives the same answer.
 
 **Itself**
 - Runs on a server too: where the machine has no graphics card it draws in software,
-  so pages still find the WebGL and the WebGPU of the card a profile claims (WebGPU on
-  Linux with the kernel after 0.1.7).
-  On a Linux server without a screen a profile starts without a window, keeps a
-  computer's mouse and has what Chrome leaves out on Linux
-  ([what was read there](guide/automation.md#on-a-linux-server)).
+  so pages still find the WebGL and the WebGPU of the card a profile claims.
 - A light interface in a window of its own, drawn by the kernel, so nothing heavier
   than a web page is running.
 - Starts with the computer if you tick it in the settings. Off until you do.
@@ -302,17 +299,17 @@ hours for the first build. In outline:
    ```
 
 `kernel/scripts` holds the scripts this project uses to do that on a Linux build
-server, including a Windows cross-build. They are written for one setup and are kept
+server, as a Windows cross-build. They are written for one setup and are kept
 as a reference rather than a general build system; the ones that talk to a build
 server read its address from the `PROTEUS_BUILD_HOST` environment variable
 (`user@host`).
 
 On that setup a release is one command: [`release/make-release.ps1`](release/make-release.ps1)
-` <version>` rebuilds the Linux kernel, runs every kernel test on it, exports the patch
-series, builds the Windows kernel (the optimised one before Linux's) and assembles both
-bundles, stopping at the first failure. It publishes nothing. A release with an
-unchanged Chromium version takes about an hour on eight cores; a move to a new
-Chromium version is a full build, most of a day for each system.
+` <version>` applies the edits, exports the patch series, builds the optimised Windows
+kernel and assembles the bundle, stopping at the first failure; the kernel tests are
+then run on Windows (`kernel/scripts/win-test.sh`). It publishes nothing. A release
+with an unchanged Chromium version takes a few hours on eight cores; a move to a new
+Chromium version is a full build, about a day.
 
 [`release/update-dist.ps1`](release/update-dist.ps1) keeps a `dist` folder (not
 committed) that runs the current working tree as it is — the newest kernel under
