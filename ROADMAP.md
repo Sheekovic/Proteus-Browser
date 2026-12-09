@@ -51,6 +51,7 @@ from tests.
 - [x] Code a script runs in a page (Puppeteer's `pptr:evaluate`, Playwright's and Selenium's `eval`) is not in the stack or the `caller` of the page's functions (edit 0080, in V8, in the kernel of 0.1.10; read back with Puppeteer, Playwright and Selenium)
 - [x] Profiles side by side stay real: a window under another stays a shown page at full speed (`--disable-backgrounding-occluded-windows`), and a shown page keeps the focus whatever window has the system's (edit 0079, in the kernel of 0.1.10); a tab behind another is hidden as in any browser
 - [x] A prompt for AI assistants in Settings: where the Proteus skill is on this computer (now in every Proteus folder, `skill/proteus`), the addresses, and what Proteus gives automation
+- [ ] The skill folder after an update: 0.1.10 put it in its bundles, but an update from inside Proteus replaced only the folders it knew (the updater of 0.1.9 did not know `skill`). The updater after 0.1.10 replaces it too, so the update after 0.1.10 brings it; until then a Proteus updated to 0.1.10 has no `skill` folder and the prompt says where the skill is in the repository
 
 ## 4. A kernel that gives less away
 

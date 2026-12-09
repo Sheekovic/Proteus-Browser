@@ -61,7 +61,7 @@ export interface UpdaterOptions {
 }
 
 /** The parts of a release folder that are replaced; what else is in it is left alone. */
-const FOLDERS = ['kernel', 'manager', 'node', 'licenses', 'fonts'];
+const FOLDERS = ['kernel', 'manager', 'node', 'licenses', 'fonts', 'skill'];
 
 const execute = (program: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<void> => new Promise((done, failed) => {
   const child = spawn(program, args, { stdio: 'ignore', windowsHide: true, env });
