@@ -353,6 +353,16 @@ window.read = async () => {
       answers[(family || '(none)') + '/' + weight] = [width('input'), width('textarea'), Math.round(x.width * 1000) / 1000, Math.round(zero.width * 1000) / 1000, Math.round(x.fontBoundingBoxAscent * 1000) / 1000].join(' ');
       if (family === '') break; } }
     return answers; });
+  // The same fields at more sizes, input and textarea: rounding shows at the small
+  // ones, and at 1000px the font's own proportions do.
+  await safe('fieldWidthsBySize', () => { const answers = {};
+    const families = ['Helvetica Neue', 'Times New Roman', 'Courier New', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Menlo', 'Avenir', 'Avenir Next', 'Futura', 'Optima', 'Palatino', 'Baskerville', 'Didot', 'Andale Mono', 'Comic Sans MS', 'Impact', 'system-ui', 'serif', 'sans-serif', 'monospace'];
+    for (const family of families) { for (const weight of [400, 700]) { const row = [];
+      for (const size of [10, 12, 13.333, 14, 20, 24, 1000]) {
+        const font = `${weight} ${size}px ${/^(serif|sans-serif|monospace|system-ui)$/.test(family) ? family : JSON.stringify(family)}`;
+        for (const tag of ['input', 'textarea']) { const field = document.createElement(tag); field.style.cssText = 'padding:0;border:0;overflow:hidden;font:' + font; document.body.appendChild(field); row.push(Math.round(field.getBoundingClientRect().width * 100) / 100); field.remove(); } }
+      answers[family + '/' + weight] = row.join(' '); } }
+    return answers; });
   await safe('rtcVideo', () => RTCRtpSender.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcAudio', () => RTCRtpSender.getCapabilities('audio').codecs.map((c) => c.mimeType + ' ' + c.clockRate + ' ' + (c.channels ?? '') + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcVideoReceive', () => RTCRtpReceiver.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));

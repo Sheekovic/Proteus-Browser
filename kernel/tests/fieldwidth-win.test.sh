@@ -1,4 +1,4 @@
-# A Linux profile's text fields are as wide on Windows as they are on Linux.
+# A Linux or Mac profile's text fields are as wide on Windows as they are on its system.
 # Sourced by win-test.sh, which provides run/field/check/differ/show and $WORK.
 #
 # Patch 0075, the other way round from 0060 (fieldwidth). Chrome on Linux sizes a field
@@ -12,12 +12,15 @@
 
 echo '{"seed": "1", "uaData": {"platform": "Linux"}}' > "$WORK/fwlinux.json"
 echo '{"seed": "1", "uaData": {"platform": "Windows"}}' > "$WORK/fwwin.json"
+echo '{"seed": "1", "uaData": {"platform": "macOS"}}' > "$WORK/fwmac.json"
 
 PLAIN=$(run fieldwidth.html)
 LINUX=$(run fieldwidth.html --proteus-config="$WORK/fwlinux.json")
 WIN=$(run fieldwidth.html --proteus-config="$WORK/fwwin.json")
+MAC=$(run fieldwidth.html --proteus-config="$WORK/fwmac.json")
 show "no profile"    "$PLAIN"
 show "Linux profile" "$LINUX"
+show "Mac profile"   "$MAC"
 
 differ "control: on this machine an Arial field is not Linux's width" "$(field "$PLAIN" arial)" "207"
 check  "Arial is Liberation Sans: 19 x 9.27 + 30"           "$(field "$LINUX" arial)" "207"
@@ -38,3 +41,23 @@ check  "Nimbus Sans: 19 x 10.22 + 20"                       "$(field "$LINUX" ni
 check  "Noto Sans: 19 x 9.23 + 55"                          "$(field "$LINUX" notoSans)" "231"
 check  "Ubuntu Sans, Ubuntu 24.04's own: 19 x 9.49 + 24"    "$(field "$LINUX" ubuntuSans)" "205"
 check  "a Windows profile keeps the machine's widths"       "$WIN" "$PLAIN"
+
+# Patch 0076: a Mac takes the letter x for the average, as Windows does, but its largest
+# is the font's ascent, not the glyph box. Expected widths read from Chrome 158 on macOS
+# (the reading page, donated 2026-12-09): input 19 x average + ascent, textarea 20 x average.
+check  "Mac: Arial is 19 x 8 + 14"                          "$(field "$MAC" arial)" "166"
+check  "Mac: Arial bold, 19 x 9 + 14"                       "$(field "$MAC" arialBold)" "185"
+check  "Mac: Arial, 13px: 19 x 7 + 12"                      "$(field "$MAC" arialSmall)" "145"
+check  "Mac: sans-serif is Helvetica's, by name valid"      "$(field "$MAC" sans)" "166"
+check  "Mac: serif is Times'"                               "$(field "$MAC" serif)" "166"
+check  "Mac: monospace is Menlo: 19 x 10 + 15"              "$(field "$MAC" mono)" "205"
+check  "Mac: Courier New: 19 x 9.6 + 13"                    "$(field "$MAC" courier)" "203"
+check  "Mac: a textarea in monospace: 20 x 10"              "$(field "$MAC" area)" "200"
+check  "Mac: a textarea in Arial: 20 x 8"                   "$(field "$MAC" areaArial)" "160"
+check  "Mac: a field without a font"                        "$(field "$MAC" plain)" "145"
+check  "Mac: a textarea without a font"                     "$(field "$MAC" plainArea)" "161"
+check  "Mac: Georgia: 19 x 8.08 + 15"                       "$(field "$MAC" georgia)" "169"
+check  "Mac: Verdana bold: 19 x 11 + 16"                    "$(field "$MAC" verdanaBold)" "225"
+check  "Mac: Helvetica Neue: 19 x 8.29 + 15"                "$(field "$MAC" helveticaNeue)" "173"
+check  "Mac: Helvetica is measured by its zero: 20 x 8.9"   "$(field "$MAC" helvetica)" "178"
+check  "Mac: system-ui: 19 x 8.38 + 15"                     "$(field "$MAC" systemUi)" "175"
