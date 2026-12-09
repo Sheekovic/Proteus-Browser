@@ -61,15 +61,16 @@ curl -X DELETE http://127.0.0.1:5310/api/profiles/<id>/reads
 
 # Withhold surfaces from sites, and add switches of your own
 curl -X PATCH http://127.0.0.1:5310/api/profiles/<id> -H 'Content-Type: application/json' \
-     -d '{"block": {"canvas": false, "audio": false, "webgl": false, "webgpu": true, "location": true},
+     -d '{"block": {"webgpu": true, "location": true},
           "launchArgs": ["--mute-audio"], "notes": "work account"}'
 ```
 
 **Modes of what sites measure.** Each surface is *protected* (the profile's own
 values, the same on every visit), *real* (this machine's) or *blocked* (withheld):
 `noise.canvas` / `noise.audio` switch between protected and real, and `block` holds
-one boolean per surface (`canvas`, `audio`, `webgl`, `webgpu`, `location`). Few real
-browsers block anything, so a blocked surface stands out; it is off unless chosen.
+one boolean per surface (`canvas`, `audio`, `webgl`, `webgpu`, `location`, `media` for
+the camera and microphone). A surface a request does not name keeps what it had. Few
+real browsers block anything, so a blocked surface stands out; it is off unless chosen.
 
 **WebRTC behind a SOCKS5 proxy.** When the proxy relays UDP (SOCKS5 UDP ASSOCIATE),
 the profile's WebRTC traffic goes through it: STUN finds the proxy's address the real

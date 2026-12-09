@@ -212,7 +212,8 @@ export interface Profile {
    * canvas: a readback of drawn text or 3D comes back blank (kernel, canvasBlock);
    * audio: an offline render comes back silent (kernel, audioBlock);
    * webgl: no WebGL context (--disable-webgl); webgpu: no adapter (WebGPUService off);
-   * location: every site is refused the position (the browser's content setting).
+   * location: every site is refused the position (the browser's content setting);
+   * media: every site is refused the camera and the microphone (the same).
    */
   block: SurfaceBlock;
 }
@@ -223,9 +224,10 @@ export interface SurfaceBlock {
   webgl: boolean;
   webgpu: boolean;
   location: boolean;
+  media: boolean;
 }
 
-export const NO_BLOCK: SurfaceBlock = { canvas: false, audio: false, webgl: false, webgpu: false, location: false };
+export const NO_BLOCK: SurfaceBlock = { canvas: false, audio: false, webgl: false, webgpu: false, location: false, media: false };
 
 /** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */
 export const FORBIDDEN_SWITCHES = [

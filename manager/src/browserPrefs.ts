@@ -162,18 +162,18 @@ export function withGenericFonts(preferences: string | undefined, fonts: Readonl
   return changed ? JSON.stringify(root) : undefined;
 }
 
-// Set beside a refusal of the position that Proteus made, so that only that one is
-// taken back when the block is lifted: one the user chose in the browser stays.
-const LOCATION_MARK = 'proteus_blocked_location';
 // The browser's value for "block" in a content setting.
 const CONTENT_SETTING_BLOCK = 2;
 
 /**
  * `preferences` (the text of a browser's Preferences file, or undefined for none) with
- * every site refused the position when `blocked`, or with Proteus's refusal taken back
- * when not. undefined when nothing changes or the file cannot be read as settings.
+ * every site refused the content settings `names` when `blocked`, or with Proteus's
+ * refusal taken back when not. `mark` is set beside a refusal Proteus made, so that
+ * only that one is taken back when the block is lifted: one the user chose in the
+ * browser stays. undefined when nothing changes or the file cannot be read as settings.
  */
-export function withLocationBlock(preferences: string | undefined, blocked: boolean): string | undefined {
+function withContentBlock(preferences: string | undefined, names: readonly string[], mark: string,
+                          blocked: boolean): string | undefined {
   let root: Json = {};
   if (preferences !== undefined && preferences.trim() !== '') {
     try {
@@ -187,21 +187,35 @@ export function withLocationBlock(preferences: string | undefined, blocked: bool
   const profile = child(root, 'profile');
   const values = child(profile, 'default_content_setting_values');
   if (blocked) {
-    if (values.geolocation === CONTENT_SETTING_BLOCK && profile[LOCATION_MARK] === true) return undefined;
-    values.geolocation = CONTENT_SETTING_BLOCK;
-    profile[LOCATION_MARK] = true;
+    if (profile[mark] === true && names.every((name) => values[name] === CONTENT_SETTING_BLOCK)) return undefined;
+    for (const name of names) values[name] = CONTENT_SETTING_BLOCK;
+    profile[mark] = true;
     return JSON.stringify(root);
   }
-  if (profile[LOCATION_MARK] !== true) return undefined;
-  delete values.geolocation;
-  delete profile[LOCATION_MARK];
+  if (profile[mark] !== true) return undefined;
+  for (const name of names) delete values[name];
+  delete profile[mark];
   return JSON.stringify(root);
+}
+
+/** The position refused to every site, or Proteus's refusal of it taken back (see withContentBlock). */
+export function withLocationBlock(preferences: string | undefined, blocked: boolean): string | undefined {
+  return withContentBlock(preferences, ['geolocation'], 'proteus_blocked_location', blocked);
+}
+
+/**
+ * The camera and the microphone refused to every site, or Proteus's refusal of them
+ * taken back. A page still lists the devices, without their names, as it does for any
+ * site not allowed them; getUserMedia fails as on a browser whose user said no.
+ */
+export function withMediaBlock(preferences: string | undefined, blocked: boolean): string | undefined {
+  return withContentBlock(preferences, ['media_stream_camera', 'media_stream_mic'], 'proteus_blocked_media', blocked);
 }
 
 /**
  * Before the browser starts: its settings file in `userDataDir` names the claimed
- * system's fonts for the generic families, and refuses every site the position when
- * the profile blocks it. Called while the browser is not running, which is the only
+ * system's fonts for the generic families, and refuses every site the position, the
+ * camera and the microphone when the profile blocks them. Called while the browser is not running, which is the only
  * time the file is the manager's to write.
  */
 export async function prepareBrowserPreferences(userDataDir: string, profile: Claims,
@@ -213,6 +227,7 @@ export async function prepareBrowserPreferences(userDataDir: string, profile: Cl
   const fonts = genericFontsFor(profile, hostPlatform);
   if (fonts !== undefined) next = withGenericFonts(next, fonts) ?? next;
   next = withLocationBlock(next, profile.block?.location === true) ?? next;
+  next = withMediaBlock(next, profile.block?.media === true) ?? next;
   if (next === undefined || next === current) return;
   await mkdir(folder, { recursive: true });
   await writeFile(file, next, 'utf8');

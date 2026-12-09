@@ -16,7 +16,7 @@ import { classify, type Collected, identityFromCollected, parseCollected } from 
 import { generateIdentity, hostOs } from './fingerprint.ts';
 import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
-import { NO_BLOCK, OS_FAMILIES, type Profile, type ProfileInput, ValidationError, validateProfile } from './profile.ts';
+import { NO_BLOCK, OS_FAMILIES, type Profile, type ProfileInput, type SurfaceBlock, ValidationError, validateProfile } from './profile.ts';
 import { SecretBox, SecretError } from './secretBox.ts';
 
 export interface Settings {
@@ -131,8 +131,21 @@ const FIELD_DEFAULTS: Pick<Profile, 'webrtc' | 'webrtcPublicIp' | 'fonts' | 'voi
   block: { ...NO_BLOCK },
 };
 
+/**
+ * The block set `input` gives, over `base`: a surface it does not name keeps what it
+ * had, so a caller written before a surface was added need not name it. Nothing when
+ * the input gives no set, or one that is not an object (validation then says so).
+ */
+function blockOf(input: ProfileInput, base: SurfaceBlock): { block?: SurfaceBlock } {
+  const given: unknown = input.block;
+  if (typeof given !== 'object' || given === null || Array.isArray(given)) return {};
+  return { block: { ...base, ...(given as Partial<SurfaceBlock>) } };
+}
+
 function withDefaults(stored: Profile): Profile {
-  return { ...FIELD_DEFAULTS, ...stored };
+  const profile = { ...FIELD_DEFAULTS, ...stored };
+  // A surface added to the block set since the profile was saved is not blocked.
+  return { ...profile, block: { ...NO_BLOCK, ...profile.block } };
 }
 
 export class Store {
@@ -380,6 +393,7 @@ export class Store {
       block: { ...NO_BLOCK },
       ...(fromDevice ?? generateIdentity(os, settings.kernelVersion)),
       ...input,
+      ...blockOf(input, NO_BLOCK),
       id: randomUUID(),
       createdAt: now,
       updatedAt: now,
@@ -395,6 +409,7 @@ export class Store {
     const profile: Profile = {
       ...current,
       ...input,
+      ...blockOf(input, current.block),
       id: current.id,
       createdAt: current.createdAt,
       updatedAt: new Date().toISOString(),

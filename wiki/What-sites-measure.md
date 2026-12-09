@@ -11,13 +11,16 @@ Under **Advanced → What sites may measure**, each surface has a mode:
 | WebGL | The profile's graphics card | — | No WebGL context |
 | WebGPU | The profile's graphics card | — | No adapter, as on a machine whose card WebGPU does not support |
 | Location | The proxy's place, or the one you set | — | Refused to every site |
+| Camera and microphone | The profile's devices, and a covered lens | — | Refused to every site; pages still see that devices exist, without their names |
 
 **Few real browsers block anything**, so a blocked surface is itself unusual and
 some sites break. Leave the defaults unless you have a reason. *Blocked canvas and
-audio need a kernel newer than 0.1.8; WebGL, WebGPU and location work with any.*
+audio need a kernel newer than 0.1.8; WebGL, WebGPU, location, camera and microphone
+work with any.*
 
 Through the API the modes are `noise.canvas` / `noise.audio` (protected or real) and
-`block` (`canvas`, `audio`, `webgl`, `webgpu`, `location`).
+`block` (`canvas`, `audio`, `webgl`, `webgpu`, `location`, `media`); a surface a
+request does not name keeps what it had.
 
 ## What sites read
 

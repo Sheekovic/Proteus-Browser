@@ -46,7 +46,7 @@ test('a profile does not ask pages to keep still, unless asked to by hand', asyn
 
 test('blocked surfaces are switched off for the kernel, and only those', async () => {
   const open = await store.createProfile({ os: 'windows' });
-  assert.deepEqual(open.block, { canvas: false, audio: false, webgl: false, webgpu: false, location: false });
+  assert.deepEqual(open.block, { canvas: false, audio: false, webgl: false, webgpu: false, location: false, media: false });
   const openArgs = buildKernelArgs(open, { userDataDir: 'u', configFile: 'c' }, []);
   assert.ok(!openArgs.includes('--disable-webgl'));
   assert.ok(!list(openArgs, '--disable-features').includes('WebGPUService'));
@@ -54,7 +54,7 @@ test('blocked surfaces are switched off for the kernel, and only those', async (
   assert.equal(openConfig.canvasBlock, undefined);
   assert.equal(openConfig.audioBlock, undefined);
 
-  const shut = await store.createProfile({ os: 'windows', block: { canvas: true, audio: true, webgl: true, webgpu: true, location: true } });
+  const shut = await store.createProfile({ os: 'windows', block: { canvas: true, audio: true, webgl: true, webgpu: true, location: true, media: true } });
   const args = buildKernelArgs(shut, { userDataDir: 'u', configFile: 'c' }, []);
   assert.ok(args.includes('--disable-webgl') && args.includes('--disable-webgl2'));
   assert.ok(list(args, '--disable-features').includes('WebGPUService'));
@@ -62,7 +62,13 @@ test('blocked surfaces are switched off for the kernel, and only those', async (
   assert.equal(config.canvasBlock, true);
   assert.equal(config.audioBlock, true);
 
-  await assert.rejects(store.createProfile({ os: 'windows', block: { canvas: true } as never }), /block must hold booleans/);
+  // A set that names only some surfaces leaves the others as they were.
+  const some = await store.createProfile({ os: 'windows', block: { canvas: true } as never });
+  assert.deepEqual(some.block, { canvas: true, audio: false, webgl: false, webgpu: false, location: false, media: false });
+  const more = await store.updateProfile(some.id, { block: { media: true } as never });
+  assert.deepEqual(more.block, { ...some.block, media: true });
+  await assert.rejects(store.createProfile({ os: 'windows', block: { canvas: 'yes' } as never }), /block must hold booleans/);
+  await assert.rejects(store.createProfile({ os: 'windows', block: { camera: true } as never }), /block must hold booleans/);
   const copy = await store.duplicateProfile(shut.id);
   assert.deepEqual(copy.block, shut.block);
 });

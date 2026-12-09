@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ANDROID_GENERIC_FONTS, IOS_GENERIC_FONTS, genericFontsFor, prepareBrowserPreferences, withGenericFonts, withLocationBlock, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
+import { ANDROID_GENERIC_FONTS, IOS_GENERIC_FONTS, genericFontsFor, prepareBrowserPreferences, withGenericFonts, withLocationBlock, withMediaBlock, LINUX_GENERIC_FONTS, MAC_GENERIC_FONTS, WINDOWS_GENERIC_FONTS } from '../src/browserPrefs.ts';
 
 test('a Windows or Mac profile on another system is given its system\'s generic fonts', () => {
   assert.equal(genericFontsFor({ os: 'windows' }, 'linux'), WINDOWS_GENERIC_FONTS);
@@ -99,4 +99,20 @@ test('a blocked position is refused to every site, and only Proteus\'s refusal i
   assert.equal(withLocationBlock(own, false), undefined);
   assert.equal(withLocationBlock(undefined, false), undefined);
   assert.equal(withLocationBlock('not json', true), undefined);
+});
+
+test('a blocked camera and microphone are refused to every site, apart from the position', () => {
+  const blocked = withMediaBlock(withLocationBlock(undefined, true), true);
+  assert.ok(blocked !== undefined);
+  const values = JSON.parse(blocked).profile.default_content_setting_values;
+  assert.equal(values.media_stream_camera, 2);
+  assert.equal(values.media_stream_mic, 2);
+  assert.equal(withMediaBlock(blocked, true), undefined, 'already so');
+  const lifted = JSON.parse(withMediaBlock(blocked, false) ?? '{}').profile.default_content_setting_values;
+  assert.equal(lifted.media_stream_camera, undefined);
+  assert.equal(lifted.media_stream_mic, undefined);
+  assert.equal(lifted.geolocation, 2, 'the position stays refused');
+  // A camera the user refused in the browser is not Proteus's to allow again.
+  const own = JSON.stringify({ profile: { default_content_setting_values: { media_stream_camera: 2 } } });
+  assert.equal(withMediaBlock(own, false), undefined);
 });

@@ -445,6 +445,9 @@
           <label>Location
             <select name="modeLocation"><option value="protected" selected>Protected (the proxy's place, or the one below)</option><option value="block">Blocked (refused to every site)</option></select>
           </label>
+          <label>Camera and microphone
+            <select name="modeMedia"><option value="protected" selected>Protected (the profile's devices)</option><option value="block">Blocked (refused to every site)</option></select>
+          </label>
         </div>
       </fieldset>
       <fieldset>
@@ -992,6 +995,7 @@ function fillAdvanced(f, p) {
   f.modeWebgl.value = block.webgl ? 'block' : 'protected';
   f.modeWebgpu.value = block.webgpu ? 'block' : 'protected';
   f.modeLocation.value = block.location ? 'block' : 'protected';
+  f.modeMedia.value = block.media ? 'block' : 'protected';
   f.geoLat.value = p.geolocation ? p.geolocation.latitude : '';
   f.geoLon.value = p.geolocation ? p.geolocation.longitude : '';
   f.geoAcc.value = p.geolocation ? p.geolocation.accuracy : '';
@@ -1009,6 +1013,7 @@ function advancedFields(f) {
     block: {
       canvas: f.modeCanvas.value === 'block', audio: f.modeAudio.value === 'block', webgl: f.modeWebgl.value === 'block',
       webgpu: f.modeWebgpu.value === 'block', location: f.modeLocation.value === 'block',
+      media: f.modeMedia.value === 'block',
     },
     launchArgs: [...(f.noImages.checked ? [NO_IMAGES] : []), ...(f.muteAudio.checked ? [MUTE] : []),
       ...f.launchArgs.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)],

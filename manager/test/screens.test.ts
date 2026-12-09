@@ -15,7 +15,7 @@ const file = JSON.parse(readFileSync(new URL('../src/screens.json', import.meta.
 const profileOf = (identity: object): Profile => ({
   ...identity, id: 'x', name: 'n', notes: '', createdAt: '', updatedAt: '', languages: [], timezone: '',
   webrtc: 'proxyOnly', webrtcPublicIp: '', geolocation: null, proxy: null, matchProxy: false, startUrl: '', tags: [], cameraFile: '', colorScheme: '', launchArgs: [],
-  block: { canvas: false, audio: false, webgl: false, webgpu: false, location: false },
+  block: { canvas: false, audio: false, webgl: false, webgpu: false, location: false, media: false },
 } as unknown as Profile);
 const scaleOf = (profile: Profile) =>
   buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).find((arg) => arg.startsWith('--force-device-scale-factor='));
