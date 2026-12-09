@@ -33,7 +33,11 @@ echo '{"seed": "1", "platform": "Linux armv81", "mobile": {"viewWidth": 384, "vi
 echo "{\"seed\": \"1\", \"platform\": \"MacIntel\", \"screen\": {\"width\": 1536, \"height\": 864, \"availWidth\": 1536, \"availHeight\": 824, \"dynamicRange\": \"standard\", \"colorGamut\": \"srgb\"}}" > "$WORK/col-mac-srgb.json"
 PHONE=$(run colours.html --proteus-config="$WORK/col-phone.json")
 MAC_SRGB=$(run colours.html --proteus-config="$WORK/col-mac-srgb.json" --window-size=1000,700)
+# A phone without an HDR screen (a Galaxy A14's is an LCD), as the manager gives it.
+sed 's/"dynamicRange": "high"/"dynamicRange": "standard"/' "$WORK/col-phone.json" > "$WORK/col-phone-sdr.json"
+PHONE_SDR=$(run colours.html --proteus-config="$WORK/col-phone-sdr.json")
 check "a read phone's screen: a high range on the sRGB gamut"          "$(field "$PHONE" gamut)/$(field "$PHONE" range)" "100/11"
+check "a phone without an HDR screen: a standard range on the sRGB gamut" "$(field "$PHONE_SDR" gamut)/$(field "$PHONE_SDR" range)" "100/10"
 check "a screen that says it has no P3 comes before a Mac's rule"      "$(field "$MAC_SRGB" gamut)/$(field "$MAC_SRGB" range)" "100/10"
 differ "control: without a window the frame is not a window's"          "$(field "$BARE" bars)" "16x95"
 check "a profile without a window has a window's bars"                  "$(field "$WIN" bars)" "16x95"

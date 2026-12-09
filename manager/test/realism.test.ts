@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { ANDROID_DEVICES, androidVersionsFor, generateAndroidIdentity } from '../src/android.ts';
 import { identityFromCollected, parseCollected } from '../src/collected.ts';
 import { generateIdentity } from '../src/fingerprint.ts';
 import { borrowedLists, listsToKeep } from '../src/hostLists.ts';
@@ -295,4 +296,28 @@ test('a new Windows profile is of the machine\'s Windows, and Windows 11 on a ma
   // iphey.com told a Windows 10 profile on a Linux server and not a Windows 11 one.
   assert.deepEqual(platformVersionsFor('windows', all, undefined), ['15.0.0', '19.0.0'], 'Linux or macOS');
   assert.deepEqual(platformVersionsFor('macos', ['14.6.1', '15.5.0'], undefined), ['14.6.1', '15.5.0'], 'other systems keep all of theirs');
+});
+
+test('an Android phone claims an Android it runs, and the screen colours Chrome on Android answers', async () => {
+  // The last three Android versions, cut to what the phone runs: a Galaxy A14 stopped at 15.
+  assert.deepEqual(androidVersionsFor({ android: [13, 15] }), [15]);
+  assert.deepEqual(androidVersionsFor({ android: [14, 21] }), [15, 16, 17]);
+  assert.deepEqual(androidVersionsFor({ android: [17, 17] }), [17], 'a phone read on 17');
+  assert.deepEqual(androidVersionsFor({ android: [10, 12] }), [12], 'older than all of them: the last it runs');
+  for (const device of ANDROID_DEVICES) {
+    assert.equal(device.screenColours.colorGamut, 'srgb', `${device.model}: Chrome on Android answers sRGB`);
+    const versions = androidVersionsFor(device);
+    assert.ok(versions.length > 0, device.model);
+    for (let i = 0; i < 6; i++) {
+      const phone = generateAndroidIdentity('159.0.8154.59', (bound) => Math.floor(Math.random() * bound), device.model);
+      assert.ok(versions.includes(Number(phone.uaData.platformVersion.split('.')[0])), `${device.model}: ${phone.uaData.platformVersion}`);
+      assert.deepEqual([phone.screen.dynamicRange, phone.screen.colorGamut], [device.screenColours.dynamicRange, 'srgb']);
+    }
+  }
+  const read = ANDROID_DEVICES.find((device) => device.model === 'SM-S948B');
+  assert.deepEqual(read?.android, [17, 17], 'the phone read on Android 17 claims 17');
+  assert.equal(read?.screenColours.dynamicRange, 'high', 'as it was read');
+  assert.equal(ANDROID_DEVICES.find((device) => device.model === 'SM-A145F')?.screenColours.dynamicRange, 'standard', 'an LCD');
+  const kernel = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'pixel-8')) as Record<string, any>;
+  assert.deepEqual([kernel.screen?.dynamicRange, kernel.screen?.colorGamut], ['high', 'srgb'], 'the kernel is told');
 });

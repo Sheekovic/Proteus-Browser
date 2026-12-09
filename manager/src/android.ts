@@ -27,32 +27,59 @@ interface Device {
   /** navigator.deviceMemory, which Chrome on Android caps at 8. */
   memory: number;
   /**
+   * The Android versions it runs, as major versions: the one it came with (or was read
+   * on) to the last its maker gives it.
+   */
+  android: readonly [number, number];
+  /**
+   * What its screen shows, for the dynamic-range and color-gamut media features. Chrome
+   * on Android answers sRGB for the colour gamut whatever the panel can show (both
+   * phones read, Samsung's with wide-gamut panels, did), and a high dynamic range where
+   * the screen is an HDR one.
+   */
+  screenColours: { dynamicRange: 'high' | 'standard'; colorGamut: 'srgb' | 'p3' | 'rec2020' };
+  /**
    * For a phone that was read (tools/build-phone-caps.mjs): its card as it names
    * itself, what the card can do, and its WebGPU names. A phone from the list below
    * has none of these and reports the limits of the machine it runs on.
    */
-  read?: {
-    webgl: { vendor: string; renderer: string }; webglCaps: WebGLCaps | null; webgpu: { vendor: string; architecture: string };
-    /** What its screen showed, when the reading said (kernel patch 0078). */
-    screenColours?: { dynamicRange: 'high' | 'standard'; colorGamut: 'srgb' | 'p3' | 'rec2020' };
-  };
+  read?: { webgl: { vendor: string; renderer: string }; webglCaps: WebGLCaps | null; webgpu: { vendor: string; architecture: string } };
 }
 
 // All of these use ARM Mali GPUs, whose WebGPU family names (Bifrost, Valhall) are
 // ARM's own architecture names.
+// Pixels have HDR screens; these Galaxy A phones do not (the A14's is an LCD). Each
+// runs from the Android it came with to the last its maker gives it: Google gives the
+// Pixel 6a and 7 five years and the 8 seven, Samsung the A34 and A15 four upgrades and
+// the A14 two.
+const HDR = { dynamicRange: 'high', colorGamut: 'srgb' } as const;
+const SDR = { dynamicRange: 'standard', colorGamut: 'srgb' } as const;
+/**
+ * The Android versions a profile can claim, as major versions: the last three, which
+ * almost every phone in use runs (both phones read in December 2026 ran 17).
+ */
+const ANDROID_VERSIONS = [15, 16, 17] as const;
+
+/** The versions of those a phone runs; the oldest it runs where it runs none of them. */
+export function androidVersionsFor(device: Pick<Device, 'android'>): number[] {
+  const [first, last] = device.android;
+  const fits = ANDROID_VERSIONS.filter((version) => version >= first && version <= last);
+  return fits.length > 0 ? fits : [Math.min(last, ANDROID_VERSIONS[ANDROID_VERSIONS.length - 1])];
+}
+
 const DEVICES: readonly Device[] = [
-  { model: 'Pixel 8', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G715', gpuFamily: 'valhall', cores: 9, memory: 8 },
-  { model: 'Pixel 7', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G710', gpuFamily: 'valhall', cores: 8, memory: 8 },
-  { model: 'Pixel 6a', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G78', gpuFamily: 'valhall', cores: 8, memory: 4 },
-  { model: 'SM-A346B', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G68 MC4', gpuFamily: 'valhall', cores: 8, memory: 8 },
-  { model: 'SM-A155F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G57 MC2', gpuFamily: 'valhall', cores: 8, memory: 4 },
-  { model: 'SM-A145F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G52 MC2', gpuFamily: 'bifrost', cores: 8, memory: 4 },
+  { model: 'Pixel 8', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G715', gpuFamily: 'valhall', cores: 9, memory: 8, android: [14, 21], screenColours: HDR },
+  { model: 'Pixel 7', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G710', gpuFamily: 'valhall', cores: 8, memory: 8, android: [13, 18], screenColours: HDR },
+  { model: 'Pixel 6a', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G78', gpuFamily: 'valhall', cores: 8, memory: 4, android: [12, 17], screenColours: HDR },
+  { model: 'SM-A346B', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G68 MC4', gpuFamily: 'valhall', cores: 8, memory: 8, android: [13, 17], screenColours: SDR },
+  { model: 'SM-A155F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G57 MC2', gpuFamily: 'valhall', cores: 8, memory: 4, android: [14, 18], screenColours: SDR },
+  { model: 'SM-A145F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G52 MC2', gpuFamily: 'bifrost', cores: 8, memory: 4, android: [13, 15], screenColours: SDR },
 ];
 
 interface ReadPhone {
   model: string; width: number; height: number; pixelRatio: number; cores: number; memory: number;
   webgl: { vendor: string; renderer: string }; webglCaps: unknown; webgpu: { vendor: string; architecture: string };
-  dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020';
+  dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020'; platformVersion?: string;
 }
 /** The phones that were read, as devices a profile can be. */
 const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
@@ -60,16 +87,17 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   model: phone.model, width: phone.width, height: phone.height, pixelRatio: phone.pixelRatio,
   gpu: /ANGLE \([^,]+, ([^,]+),/.exec(phone.webgl.renderer)?.[1] ?? phone.webgl.renderer, gpuFamily: phone.webgpu.architecture,
   cores: phone.cores, memory: Math.min(8, phone.memory),
-  read: {
-    webgl: phone.webgl, webglCaps: cleanWebGLCaps(phone.webglCaps), webgpu: phone.webgpu,
-    ...(phone.dynamicRange && phone.colorGamut ? { screenColours: { dynamicRange: phone.dynamicRange, colorGamut: phone.colorGamut } } : {}),
-  },
+  // The Android it was read on, or a later one.
+  android: [phone.platformVersion ? Number(phone.platformVersion.split('.')[0]) : ANDROID_VERSIONS[0], ANDROID_VERSIONS[ANDROID_VERSIONS.length - 1]],
+  // What it showed when it was read; a reading from before the page read it, the
+  // colours Chrome on Android answers for an HDR screen, as every phone read since has.
+  screenColours: phone.dynamicRange && phone.colorGamut ? { dynamicRange: phone.dynamicRange, colorGamut: phone.colorGamut } : HDR,
+  read: { webgl: phone.webgl, webglCaps: cleanWebGLCaps(phone.webglCaps), webgpu: phone.webgpu },
 }));
 
 /** Every phone a generated identity can be: the ones that were read, and the listed ones. */
 export const ANDROID_DEVICES: readonly Device[] = [...READ_DEVICES, ...DEVICES.filter((device) => !READ_DEVICES.some((read) => read.model === device.model))];
 
-const ANDROID_VERSIONS = ['13.0.0', '14.0.0', '15.0.0'];
 
 /**
  * The font families Android itself ships and a page can find by name. A phone profile
@@ -99,6 +127,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
   // `model` picks one phone (a ready-made setup); otherwise any of them.
   const device = ANDROID_DEVICES.find((candidate) => candidate.model === model) ?? ANDROID_DEVICES[rng(ANDROID_DEVICES.length)];
   const major = kernelVersion.split('.')[0];
+  const versions = androidVersionsFor(device);
   return {
     seed: randomSeed(),
     os: 'android',
@@ -113,7 +142,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
       fullVersionList: [],
       fullVersion: kernelVersion,
       platform: 'Android',
-      platformVersion: ANDROID_VERSIONS[rng(ANDROID_VERSIONS.length)],
+      platformVersion: `${versions[rng(versions.length)]}.0.0`,
       architecture: '',
       bitness: '',
       model: device.model,
@@ -124,7 +153,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     deviceMemory: device.memory,
     screen: {
       width: device.width, height: device.height, availWidth: device.width, availHeight: device.height, colorDepth: 24,
-      ...device.read?.screenColours,
+      ...device.screenColours,
     },
     webgl: device.read?.webgl ?? { vendor: 'Google Inc. (ARM)', renderer: `ANGLE (ARM, ${device.gpu}, OpenGL ES 3.2)` },
     webglCaps: device.read?.webglCaps ?? null,

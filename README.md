@@ -442,15 +442,14 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **It is Chromium underneath** | An iPhone profile says Safari, lacks what Safari lacks and shakes hands as Safari does, but a site that probes how the engine behaves can tell it is not WebKit. There is no Firefox kernel. |
 | **A generated identity is put together** | Card and screen are each read from real computers, but drawn separately: a plausible computer, not a record of one. A profile made from a device's own reading is. |
 | **A phone profile is a desktop engine** | It hides what the phone's browser lacks and has the names it has; some 225 Safari members are still missing, and `navigator.gpu` is hidden on an iPhone. |
-| **A window's frame** | A Mac profile reads a Mac's bars around the page (in a window too since the kernel after 0.1.11); a Linux desktop's are not imitated. |
-| **A phone's screen colours** | Follow the claimed system for computers and iPhones; an Android profile gets what the monitor has. |
+| **A window's frame** | A Mac profile reads a Mac's bars around the page (in a window too since 0.1.12); a Linux desktop's are not imitated. |
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
 | **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card and VP9 and AV1 are called power-efficient as a card's are, but drawing is slow and HEVC is not played. On Linux WebGL has a shorter list of extensions, and WebGPU (none up to 0.1.7) is the browser's software device: it has the claimed card's name, fewer features and a largest texture of 8192 where a card's is 16384. |
 | **Protected video** | The Widevine key system answers when Chrome or Edge is installed on the machine (its module is copied beside the kernel), but the kernel is not a build Google has signed: a service that asks for a verified browser may still refuse to play. The module's first message is Chrome's since 0.1.7 (before it, a page that reads the message could tell the kernel from Chrome on Windows, and iphey.com did), and a Windows profile on Windows 11 answers the PlayReady key systems as Chrome does. |
 | **Newer than the kernel** | A profile is the kernel's Chrome version. What the next Chrome adds is not there until the kernel follows. Chrome's built-in AI is answered for as Chrome answers ("downloadable"), but its models are Google's and never arrive. |
 | **Limits above the machine's** | A claimed graphics limit below the machine's is enforced; one above it cannot be given, and claimed memory is only a number. |
 | **Fonts of another system** | Android's are the real ones. Windows' and Apple's may not be passed on: six have stand-ins with the same measures, and careful measurement of the glyphs can tell. |
-| **Cameras** | Every camera a profile lists shows the same picture (each in its own sizes since the kernel after 0.1.11). |
+| **Cameras** | Every camera a profile lists shows the same picture (each in its own sizes since 0.1.12). |
 | **Tested on few machines** | What holds on one Windows 11 machine is not a guarantee elsewhere. |
 | **No protection is complete** | Sites combine many signals — address reputation, behaviour, account history — that no browser controls. |
 

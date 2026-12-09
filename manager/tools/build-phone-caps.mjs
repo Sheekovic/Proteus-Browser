@@ -38,13 +38,10 @@ function fromReadingPage(page, file) {
     const info = JSON.parse(page.machine?.gpuInfoAll ?? '{}');
     webgpu = { vendor: String(info.vendor ?? ''), architecture: String(info.architecture ?? '') };
   } catch { /* none */ }
-  if (!page.webglCaps || !page.webglCaps['1']) {
-    throw new Error(`${file} was read before the reading page read the card's limits: read the phone again`);
-  }
   return {
     secureContext: true, userAgent: page.navigator.userAgent,
     collectedAt: (/(\d{4}-\d{2}-\d{2})/.exec(file) ?? [])[1] ?? null,
-    uaData: { model: page.uaData?.high?.model ?? page.uaData?.model },
+    uaData: { model: page.uaData?.high?.model ?? page.uaData?.model, platformVersion: page.uaData?.high?.platformVersion },
     screen: { width, height }, devicePixelRatio: pixelRatio,
     hardwareConcurrency: page.navigator.hardwareConcurrency, deviceMemory: page.navigator.deviceMemory,
     webgl: { vendor: page.machine.webgl.vendor, renderer: page.machine.webgl.renderer },
@@ -61,11 +58,25 @@ function screenColoursOf(media) {
   };
 }
 
+// The Android version the phone was read on: a profile of it gets that one or a later.
+function androidOf(reading) {
+  const version = reading.uaData?.platformVersion;
+  return typeof version === 'string' && /^\d+(\.\d+){0,2}$/.test(version) ? { platformVersion: version } : {};
+}
+
 for (const file of files) {
   const raw = JSON.parse(readFileSync(file, 'utf8'));
   const reading = raw.machine && raw.navigator ? fromReadingPage(raw, file) : raw;
   if (!reading.secureContext) throw new Error(`${file} was not read on a secure page: the model and version details are missing`);
-  if (!reading.webglCaps || !reading.webglCaps['1']) throw new Error(`${file} has no graphics capabilities`);
+  const androidModel = /Android/.test(reading.userAgent) ? reading.uaData?.model : undefined;
+  if (!reading.webglCaps || !reading.webglCaps['1']) {
+    // A reading without the card's limits (the reading page read them only later)
+    // still tells a phone already listed what its screen shows and its Android.
+    const listed = out.android.find((phone) => phone.model === androidModel);
+    if (!listed) throw new Error(`${file} has no graphics capabilities: read the phone again`);
+    Object.assign(listed, reading.screenColours ?? {}, androidOf(reading));
+    continue;
+  }
   const card = { vendor: reading.webgl.vendor, renderer: reading.webgl.renderer };
   if (/iPhone/.test(reading.userAgent)) {
     out.ios = {
@@ -82,6 +93,7 @@ for (const file of files) {
       cores: reading.hardwareConcurrency, memory: reading.deviceMemory,
       webgl: card, webglCaps: reading.webglCaps, webgpu: reading.webgpu ?? { vendor: '', architecture: '' },
       ...(reading.screenColours ? reading.screenColours : {}),
+      ...androidOf(reading),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

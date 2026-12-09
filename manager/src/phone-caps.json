@@ -493,7 +493,10 @@
    "webgpu": {
     "vendor": "qualcomm",
     "architecture": "adreno-8xx"
-   }
+   },
+   "platformVersion": "17.0.0",
+   "dynamicRange": "high",
+   "colorGamut": "srgb"
   }
  ]
 }
