@@ -301,7 +301,8 @@ const OS_IDENTITY: Record<DesktopOs, OsIdentity> = {
     uaPlatformToken: 'Windows NT 10.0; Win64; x64',
     navigatorPlatform: 'Win32',
     chPlatform: 'Windows',
-    // Windows 10 reports 10.0.0; Windows 11 reports 13.0.0 and above.
+    // Windows 10 reports 10.0.0; Windows 11 reports 13.0.0 and above: 15.0.0 for
+    // 22H2 and 23H2, 19.0.0 for 24H2 and 25H2 (Chrome 159 on 25H2 read 19.0.0).
     chPlatformVersions: ['10.0.0', '15.0.0', '19.0.0'],
     architecture: 'x86',
   },
@@ -353,6 +354,17 @@ export function platformVersionsFor(os: DesktopOs, all: readonly string[], host:
   return matching.length > 0 ? matching : all;
 }
 
+/**
+ * How common each Windows 11 release is, by the version it reports: 23H2 is out of
+ * support for most editions since November 2025, so by the end of 2026 most Windows 11
+ * computers run 24H2 or 25H2. A version not listed counts as 1.
+ */
+const PLATFORM_VERSION_SHARE: Record<string, number> = { '15.0.0': 0.15, '19.0.0': 0.85 };
+
+function pickPlatformVersion(rng: Rng, versions: readonly string[]): string {
+  return pickWeighted(rng, versions, versions.map((version) => PLATFORM_VERSION_SHARE[version] ?? 1));
+}
+
 function buildUaData(os: DesktopOs, kernelVersion: string, rng: Rng): UaData {
   const identity = OS_IDENTITY[os];
   return {
@@ -364,7 +376,7 @@ function buildUaData(os: DesktopOs, kernelVersion: string, rng: Rng): UaData {
     fullVersionList: [],
     fullVersion: kernelVersion,
     platform: identity.chPlatform,
-    platformVersion: pick(rng, platformVersionsFor(os, identity.chPlatformVersions)),
+    platformVersion: pickPlatformVersion(rng, platformVersionsFor(os, identity.chPlatformVersions)),
     architecture: identity.architecture,
     bitness: '64',
     model: '',

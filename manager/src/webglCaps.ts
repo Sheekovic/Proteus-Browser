@@ -25,6 +25,29 @@ export interface WebGLCaps {
   '2'?: WebGLContextCaps;
 }
 
+/**
+ * Extensions a desktop Chrome began to offer after most readings were taken, by WebGL
+ * version: Chrome 159 offers WEBGL_shader_pixel_local_storage on WebGL 2 (read beside
+ * Chrome 159 on Windows). A list read from an older Chrome does not name it, and
+ * hiding it would leave a 159 profile without what Chrome 159 has, so it is left to
+ * the machine: the kernel offers it where the graphics card can.
+ */
+export const NEWER_DESKTOP_EXTENSIONS: Record<'1' | '2', readonly string[]> = {
+  '1': [],
+  '2': ['WEBGL_shader_pixel_local_storage'],
+};
+
+/** `caps` with the newer extensions let through (NEWER_DESKTOP_EXTENSIONS); `caps` itself is not changed. */
+export function withNewerExtensions(caps: WebGLCaps): WebGLCaps {
+  const out = structuredClone(caps);
+  for (const version of ['1', '2'] as const) {
+    const list = out[version]?.e;
+    if (list === undefined) continue;
+    for (const name of NEWER_DESKTOP_EXTENSIONS[version]) if (!list.includes(name)) list.push(name);
+  }
+  return out;
+}
+
 const MAX_PARAMS = 80;
 const MAX_EXTENSIONS = 80;
 

@@ -8,6 +8,7 @@ import { classify, identityFromCollected, parseCollected } from '../src/collecte
 import { buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength } from '../src/kernelConfig.ts';
 import { ValidationError } from '../src/profile.ts';
 import { NotFoundError, Store } from '../src/store.ts';
+import { NEWER_DESKTOP_EXTENSIONS, type WebGLCaps, withNewerExtensions } from '../src/webglCaps.ts';
 
 const dataDir = mkdtempSync(join(tmpdir(), 'proteus-collected-'));
 const store = new Store(dataDir);
@@ -197,7 +198,14 @@ test('a card\'s WebGL capabilities travel from the reading to the kernel config'
   const stored = await store.addFingerprint({ ...windowsLaptop(), webglCaps: caps(), label: 'With capabilities' });
   const profile = await store.createProfile({ name: 'Caps' }, stored.id);
   assert.deepEqual(profile.webglCaps, caps());
-  assert.deepEqual(buildKernelConfig(profile).webglCaps, caps());
+  // On a computer the extensions Chrome began to offer after the reading are left to the machine.
+  assert.deepEqual(buildKernelConfig(profile).webglCaps, withNewerExtensions(caps()));
+  const sent = buildKernelConfig(profile).webglCaps as WebGLCaps;
+  for (const version of ['1', '2'] as const) {
+    if (caps()[version]?.e === undefined) continue;
+    assert.deepEqual(sent[version]!.e!.slice(0, caps()[version]!.e!.length), caps()[version]!.e, 'the read ones first, as read');
+    for (const name of NEWER_DESKTOP_EXTENSIONS[version]) assert.ok(sent[version]!.e!.includes(name), name);
+  }
   // A generated identity names a card no reading knows (Linux has none): nothing is sent.
   const generated = await store.createProfile({ os: 'linux' });
   assert.equal(generated.webglCaps, null);

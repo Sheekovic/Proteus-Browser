@@ -9,6 +9,7 @@ import { androidAnswers, buildFontSubstitutes } from './fontSubstitutes.ts';
 import { graphicsArgs } from './graphics.ts';
 import { cameraSource, NO_REAL, type Profile } from './profile.ts';
 import { claimOf, shapeSwitches } from './transportClaim.ts';
+import { withNewerExtensions } from './webglCaps.ts';
 import type { Voice } from './profile.ts';
 
 /**
@@ -152,7 +153,9 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
       if (profile.os === 'android') config.fontAnswers = androidAnswers(profile.fonts);
     }
   }
-  if (profile.webglCaps !== null && !real.webgl) config.webglCaps = profile.webglCaps;
+  if (profile.webglCaps !== null && !real.webgl) {
+    config.webglCaps = profile.mobile === null ? withNewerExtensions(profile.webglCaps) : profile.webglCaps;
+  }
   if ((profile.webgpu.vendor !== '' || profile.webgpu.architecture !== '') && !real.webgpu) config.webgpu = profile.webgpu;
   // The kernel takes a voice for a local one that is not the default unless told
   // otherwise, so only what differs is written: a phone's 92 voices are a third shorter.
@@ -281,12 +284,13 @@ const QUIET_DISABLED_FEATURES = [
 
 /**
  * Features Google switches on in its own Chrome and that a Chromium build leaves off:
- * the Topics API, attribution reporting and fenced frames. Without them a page finds
- * some thirty names missing that every desktop Chrome has (`document.browsingTopics`,
- * `attributionSrc` on links and images, `HTMLFencedFrameElement`, `window.fence`, …).
- * Read side by side with Chrome 158 on Windows (tools/compare-chrome.mjs).
+ * fenced frames. Without them a page finds `HTMLFencedFrameElement` and `window.fence`
+ * missing, which every desktop Chrome has. Chrome 158 also had the Topics API and
+ * attribution reporting (`document.browsingTopics`, `attributionSrc` on links and
+ * images); Chrome 159 has neither, and they are no longer switched on.
+ * Read side by side with Chrome 158 and 159 on Windows (tools/compare-chrome.mjs).
  */
-export const CHROME_ONLY_FEATURES = ['BrowsingTopics', 'ConversionMeasurement', 'FencedFrames'];
+export const CHROME_ONLY_FEATURES = ['FencedFrames'];
 
 /**
  * The other way round: what a Chromium build switches on by the list of experiments
