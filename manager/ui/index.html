@@ -100,12 +100,34 @@
   .facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .profile .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .profile .actions .more { margin-left: auto; position: relative; }
-  .menu { position: absolute; right: 0; bottom: calc(100% + 6px); min-width: 190px; background: var(--panel); border: 1px solid var(--line);
-          border-radius: 12px; padding: 6px; box-shadow: 0 18px 40px -18px rgba(3, 12, 36, .5); z-index: 5; display: grid; }
+  /* Drawn over the whole page next to its button (placeMenu), so the edge of the list
+     never cuts it off. */
+  .menu { position: fixed; min-width: 190px; max-height: calc(100vh - 16px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 12px; padding: 6px; box-shadow: 0 18px 40px -18px rgba(3, 12, 36, .5); z-index: 50; display: grid; }
   .menu button { text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
   .menu button:hover { background: var(--accent-soft); }
   .menu button.danger { color: var(--danger); }
   .menu button:disabled { opacity: .45; cursor: default; background: transparent; }
+
+  /* Grid or list */
+  .views { display: inline-flex; gap: 2px; padding: 3px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--panel); }
+  .views button { display: grid; place-items: center; padding: 6px 10px; border: 0; border-radius: 999px; background: transparent;
+                  color: var(--muted); cursor: pointer; }
+  .views button:hover { color: var(--text); }
+  .views button.here { background: var(--accent-soft); color: var(--accent); }
+  .views svg { width: 16px; height: 16px; }
+  .grid.list { grid-template-columns: 1fr; gap: 10px; }
+  .grid.list .profile { grid-template-columns: minmax(230px, 1fr) minmax(0, 2.2fr) auto; align-items: center; gap: 8px 22px; padding: 12px 16px; }
+  .grid.list .profile > .top { grid-column: 1; grid-row: 1; }
+  .grid.list .profile > .tags { grid-column: 1; grid-row: 2; }
+  .grid.list .profile > .facts { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .grid.list .profile > .actions { grid-column: 3; grid-row: 1 / span 2; flex-wrap: nowrap; }
+  .grid.list .profile > .note { grid-column: 1 / -1; }
+  @media (max-width: 900px) {
+    .grid.list .profile { grid-template-columns: 1fr; }
+    .grid.list .profile > * { grid-column: auto !important; grid-row: auto !important; }
+    .grid.list .profile > .facts { grid-template-columns: auto 1fr; }
+  }
 
   .empty { text-align: center; padding: 56px 20px; border: 1.5px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
   .empty svg { width: 64px; height: 64px; margin-bottom: 10px; animation: float 6s ease-in-out infinite; }
@@ -247,6 +269,10 @@
     <div class="head">
       <h1>Profiles</h1>
       <span class="spacer"></span>
+      <div class="views" role="group" aria-label="Show the profiles as">
+        <button type="button" data-layout="grid" title="Grid" aria-label="Grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></svg></button>
+        <button type="button" data-layout="list" title="List" aria-label="List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></svg></button>
+      </div>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg>
         <input id="filter" type="search" placeholder="Find a profile" aria-label="Find a profile">
@@ -637,7 +663,40 @@ for (const item of document.querySelectorAll('.rail nav button')) item.addEventL
 // --- Profiles --------------------------------------------------------------------------
 let profiles = [];
 let openMenu = null;
-document.addEventListener('click', () => { if (openMenu) { openMenu.remove(); openMenu = null; } });
+function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } }
+document.addEventListener('click', closeMenu);
+window.addEventListener('resize', closeMenu);
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenu(); });
+document.querySelector('main').addEventListener('scroll', closeMenu, { passive: true });
+
+// A menu is drawn over the whole page next to its button: below it where it fits, above
+// it where not, and never past an edge of the window. Drawn inside its card, it opened
+// upwards and the top of the list cut off the menus of the first row's cards.
+function placeMenu(menu, anchor) {
+  const at = anchor.getBoundingClientRect();
+  const gap = 6, margin = 8;
+  const { offsetWidth: width, offsetHeight: height } = menu;
+  const below = window.innerHeight - margin - (at.bottom + gap);
+  const above = at.top - gap - margin;
+  let top = height <= below || below >= above ? at.bottom + gap : at.top - gap - height;
+  top = Math.max(margin, Math.min(top, window.innerHeight - margin - height));
+  const left = Math.max(margin, Math.min(at.right - width, window.innerWidth - margin - width));
+  menu.style.top = `${top}px`;
+  menu.style.left = `${left}px`;
+}
+
+// Profiles as cards in a grid or as rows in a list; the choice is kept.
+function setLayout(layout) {
+  $('profiles').classList.toggle('list', layout === 'list');
+  for (const choice of document.querySelectorAll('.views button')) {
+    const here = choice.dataset.layout === layout;
+    choice.classList.toggle('here', here);
+    choice.setAttribute('aria-pressed', String(here));
+  }
+  try { localStorage.setItem('proteus.layout', layout); } catch { /* not kept, still shown */ }
+}
+for (const choice of document.querySelectorAll('.views button')) choice.addEventListener('click', () => setLayout(choice.dataset.layout));
+setLayout((() => { try { return localStorage.getItem('proteus.layout'); } catch { return null; } })() === 'list' ? 'list' : 'grid');
 
 function profileCard(p, index) {
   const running = p.status.state === 'running';
@@ -648,7 +707,9 @@ function profileCard(p, index) {
   const badge = el('div', 'badge');
   badge.innerHTML = ICONS[p.os] || ICONS.host;
   const names = el('div', 'names');
-  names.append(el('h3', '', p.name), el('div', 'system', SYSTEM_NAMES[p.os] || p.os));
+  const title = el('h3', '', p.name);
+  title.title = p.name;
+  names.append(title, el('div', 'system', SYSTEM_NAMES[p.os] || p.os));
   const tags = el('div', 'tags');
   for (const tag of p.tags || []) tags.append(el('span', 'tag', tag));
   top.append(badge, names, el('span', 'pill' + (running ? ' on' : ''), running ? 'Running' : 'Stopped'));
@@ -691,7 +752,7 @@ function profileCard(p, index) {
   toggle.setAttribute('aria-label', 'More');
   toggle.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (openMenu) { const same = openMenu.parentElement === more; openMenu.remove(); openMenu = null; if (same) return; }
+    if (openMenu) { const same = openMenu.owner === more; closeMenu(); if (same) return; }
     const menu = el('div', 'menu');
     const item = (label, action, className, disabled) => {
       const node = button(label, async () => { menu.remove(); openMenu = null; await action(); }, className || '');
@@ -760,7 +821,9 @@ function profileCard(p, index) {
       toast(`Deleted “${p.name}”.`);
       await loadProfiles();
     }, 'danger', running);
-    more.append(menu);
+    menu.owner = more;
+    document.body.append(menu);
+    placeMenu(menu, toggle);
     openMenu = menu;
   });
   more.append(toggle);
@@ -801,7 +864,7 @@ async function loadProfiles() {
   if (snapshot === lastSnapshot) return;
   lastSnapshot = snapshot;
   profiles = next;
-  openMenu = null;
+  closeMenu();
   renderProfiles();
 }
 $('filter').addEventListener('input', renderProfiles);
