@@ -470,6 +470,18 @@ test('the kernel says which version it is', async () => {
     await writeFile(kernel, 'replaced');
     await utimes(kernel, new Date(), new Date(Date.now() + 5000));
     assert.equal(await readKernelVersion(kernel, 'win32'), '158.0.8127.108');
+    // A build folder that held another version keeps its manifest too: two cannot tell.
+    await writeFile(join(folder, '157.0.8103.79.manifest'), '');
+    await utimes(kernel, new Date(), new Date(Date.now() + 6000));
+    assert.equal(await readKernelVersion(kernel, 'win32'), undefined, 'two manifests and nothing else');
+    // The executable's own version information settles it.
+    const key = Buffer.from('ProductVersion\0', 'utf16le');
+    const lead = Buffer.alloc(102, 0x41);
+    const pad = Buffer.alloc((4 - ((lead.length + key.length) % 4)) % 4);
+    await writeFile(kernel, Buffer.concat([lead, key, pad, Buffer.from('158.0.8127.108\0', 'utf16le'), Buffer.alloc(16)]));
+    await utimes(kernel, new Date(), new Date(Date.now() + 7000));
+    assert.equal(await readKernelVersion(kernel, 'win32'), '158.0.8127.108');
+    await rm(join(folder, '157.0.8103.79.manifest'));
 
     // The settings report it, whatever was stored, so nobody has to keep the two in step.
     const settingsStore = new Store(join(folder, 'data'));

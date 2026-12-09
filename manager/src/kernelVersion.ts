@@ -9,7 +9,7 @@
 // for another kernel is moved to this one when it starts.
 
 import { execFile } from 'node:child_process';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import type { Profile, UaBrand } from './profile.ts';
@@ -19,9 +19,10 @@ const seen = new Map<string, { mtimeMs: number; version: string | undefined }>()
 
 /**
  * The version of the kernel at `kernelPath` ("157.0.8103.79"), or undefined when it
- * cannot be told. On Windows a Chromium build has a file named after its version
- * beside the executable (157.0.8103.79.manifest); elsewhere the executable is asked
- * (`chrome --version` prints it and exits without opening anything).
+ * cannot be told. On Windows the executable carries it in its version information;
+ * failing that, a Chromium build has a file named after its version beside the
+ * executable (157.0.8103.79.manifest), used when there is only one; elsewhere the
+ * executable is asked (`chrome --version` prints it and exits without opening anything).
  */
 export async function readKernelVersion(kernelPath: string, platform: NodeJS.Platform = process.platform): Promise<string | undefined> {
   let mtimeMs: number;
@@ -32,8 +33,8 @@ export async function readKernelVersion(kernelPath: string, platform: NodeJS.Pla
   }
   const known = seen.get(kernelPath);
   if (known && known.mtimeMs === mtimeMs) return known.version;
-  let version: string | undefined;
-  try {
+  let version: string | undefined = await versionResource(kernelPath);
+  if (version === undefined) try {
     const manifests = (await readdir(dirname(kernelPath)))
         .map((name) => /^(\d+\.\d+\.\d+\.\d+)\.manifest$/.exec(name)?.[1])
         .filter((found): found is string => found !== undefined);
@@ -50,6 +51,36 @@ export async function readKernelVersion(kernelPath: string, platform: NodeJS.Pla
   }
   seen.set(kernelPath, { mtimeMs, version });
   return version;
+}
+
+const PRODUCT_VERSION = Buffer.from('ProductVersion\0', 'utf16le');
+
+/**
+ * The version a Windows executable carries in its own resources (the ProductVersion
+ * of its version information), or undefined when it has none. It is read before the
+ * manifests beside it: a build folder that once held another version keeps that
+ * version's manifest too, and two manifests cannot tell which one is the executable.
+ */
+async function versionResource(kernelPath: string): Promise<string | undefined> {
+  if (!/\.exe$/i.test(kernelPath)) return undefined;
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(kernelPath);
+  } catch {
+    return undefined;
+  }
+  const at = bytes.lastIndexOf(PRODUCT_VERSION);
+  if (at < 0) return undefined;
+  // The value follows its key, aligned to four bytes from the resource's start, which
+  // is itself aligned: the key's own end, rounded up, is where it begins.
+  let start = at + PRODUCT_VERSION.length;
+  while (start % 4 !== 0 || bytes.readUInt16LE(start) === 0) {
+    start += 2;
+    if (start >= bytes.length - 2 || start > at + PRODUCT_VERSION.length + 8) return undefined;
+  }
+  let end = start;
+  while (end < bytes.length - 1 && end - start < 64 && bytes.readUInt16LE(end) !== 0) end += 2;
+  return VERSION.exec(bytes.subarray(start, end).toString('utf16le'))?.[1];
 }
 
 /**
