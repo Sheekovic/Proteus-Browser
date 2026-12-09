@@ -45,5 +45,6 @@ echo "== gn gen $OUT"
 gn gen "$OUT"
 
 echo "== build chrome ($TARGET, $JOBS jobs) started $(date -u +%FT%TZ)"
-autoninja -j "$JOBS" -C "$OUT" chrome chromedriver
+# KEEP_GOING=1 builds all it can past a failure, so one run shows every failure.
+autoninja -j "$JOBS" ${KEEP_GOING:+-k 0} -C "$OUT" chrome chromedriver
 echo "BUILD-OK $TARGET $(date -u +%FT%TZ)"

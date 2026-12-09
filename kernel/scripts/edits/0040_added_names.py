@@ -59,6 +59,17 @@ void ProteusIllegalInvocation(const v8::FunctionCallbackInfo<v8::Value>& info) {
 
 void ProteusNothing(const v8::FunctionCallbackInfo<v8::Value>& info) {}
 
+// The callback's data as a value (V8 from Chrome 159 gives it as v8::Data);
+// undefined when it is none.
+v8::Local<v8::Value> ProteusHandlerName(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  v8::Local<v8::Data> data = info.DataV2();
+  if (data.IsEmpty() || !data->IsValue()) {
+    return v8::Undefined(info.GetIsolate());
+  }
+  return data.As<v8::Value>();
+}
+
 // An event handler of the global object: what it was given, or null. The name of
 // the handler is the callback's data; the value is kept on the global object under
 // a key no script can reach.
@@ -66,10 +77,10 @@ void ProteusHandlerGet(const v8::FunctionCallbackInfo<v8::Value>& info) {
   v8::Isolate* isolate = info.GetIsolate();
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
   v8::Local<v8::Value> kept;
-  if (info.Data()->IsString() &&
+  if (ProteusHandlerName(info)->IsString() &&
       context->Global()
           ->GetPrivate(context,
-                       v8::Private::ForApi(isolate, info.Data().As<v8::String>()))
+                       v8::Private::ForApi(isolate, ProteusHandlerName(info).As<v8::String>()))
           .ToLocal(&kept) &&
       (kept->IsFunction() || kept->IsObject())) {
     info.GetReturnValue().Set(kept);
@@ -81,7 +92,7 @@ void ProteusHandlerGet(const v8::FunctionCallbackInfo<v8::Value>& info) {
 void ProteusHandlerSet(const v8::FunctionCallbackInfo<v8::Value>& info) {
   v8::Isolate* isolate = info.GetIsolate();
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
-  if (!info.Data()->IsString()) {
+  if (!ProteusHandlerName(info)->IsString()) {
     return;
   }
   v8::Local<v8::Value> given = info.Length() > 0 ? info[0] : v8::Local<v8::Value>();
@@ -89,7 +100,7 @@ void ProteusHandlerSet(const v8::FunctionCallbackInfo<v8::Value>& info) {
     given = v8::Null(isolate);
   }
   std::ignore = context->Global()->SetPrivate(
-      context, v8::Private::ForApi(isolate, info.Data().As<v8::String>()), given);
+      context, v8::Private::ForApi(isolate, ProteusHandlerName(info).As<v8::String>()), given);
 }
 
 int ProteusNumberOf(const std::string& shape) {
