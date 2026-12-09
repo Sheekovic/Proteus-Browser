@@ -169,6 +169,11 @@ struct BASE_EXPORT Config {
   // navigator.deviceMemory, in GiB.
   std::optional<double> device_memory;
 
+  // performance.memory.jsHeapSizeLimit, in bytes: what V8 sets aside for a page's
+  // script on the profile's device (an Android phone's, from its memory; patch 0086).
+  // Absent means the machine's.
+  std::optional<uint64_t> js_heap_size_limit;
+
   // navigator.userAgent and the User-Agent request header. Empty means real.
   std::string user_agent;
 

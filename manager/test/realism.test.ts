@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { ANDROID_DEVICES, androidVersionsFor, generateAndroidIdentity } from '../src/android.ts';
+import { ANDROID_DEVICES, androidHeapLimit, androidHeapLimitFor, androidVersionsFor, generateAndroidIdentity } from '../src/android.ts';
 import { generateIosIdentity } from '../src/ios.ts';
 import { identityFromCollected, parseCollected } from '../src/collected.ts';
 import { generateIdentity } from '../src/fingerprint.ts';
@@ -345,4 +345,24 @@ test("a Mac profile has macOS 26's voices, each with its name for an address as 
   const config = buildKernelConfig(mac) as Record<string, any>;
   assert.ok(!('voiceUris' in config));
   assert.ok(packedConfigLength(JSON.stringify(config)) <= MAX_PACKED_CONFIG, 'it still fits the command line');
+});
+
+test("an Android profile's script heap is its phone's, as V8 on Android sets it aside", async () => {
+  // Chrome rounds the limit up to a step; these are the steps the two Galaxies read showed.
+  const limit12 = androidHeapLimit(12);
+  assert.ok(limit12 > 2960000000 && limit12 <= 3140000000, `a 12 GB phone, as the Fold7 read: ${limit12}`);
+  assert.ok(androidHeapLimit(16) > 3540000000, 'a 16 GB phone reaches the highest step, as the S26 Ultra read');
+  assert.ok(androidHeapLimit(8) < 2200000000, 'an 8 GB phone sets aside about 2 GB');
+  assert.ok(androidHeapLimit(4) < androidHeapLimit(6) && androidHeapLimit(6) < androidHeapLimit(8));
+  assert.equal(androidHeapLimitFor('SM-S948B', 8), 3760000000, 'a phone that was read reports what it was read to');
+  assert.equal(androidHeapLimitFor('Pixel 6a', 4), androidHeapLimit(6), 'a listed phone, by the memory it is sold with');
+  assert.equal(androidHeapLimitFor('Unknown', 4), androidHeapLimit(4));
+  for (const device of ANDROID_DEVICES) {
+    assert.ok(androidHeapLimitFor(device.model, device.memory) < 4395630592, `${device.model} is no computer`);
+  }
+  const phone = await store.createProfile({ os: 'android' });
+  assert.equal(buildKernelConfig(phone).jsHeapSizeLimit, androidHeapLimitFor(phone.uaData?.model, phone.deviceMemory));
+  for (const os of ['windows', 'macos', 'linux', 'ios'] as const) {
+    assert.equal(buildKernelConfig(await store.createProfile({ os })).jsHeapSizeLimit, undefined, `${os}: the machine's`);
+  }
 });

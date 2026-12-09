@@ -266,6 +266,10 @@ Config LoadConfig() {
       value && *value > 0) {
     config.device_memory = *value;
   }
+  if (std::optional<double> value = dict->FindDouble("jsHeapSizeLimit");
+      value && *value >= 1 && *value < 1e15) {
+    config.js_heap_size_limit = static_cast<uint64_t>(*value);
+  }
   config.user_agent = StringOrEmpty(*dict, "userAgent");
   config.navigator_platform = StringOrEmpty(*dict, "platform");
   if (const DictValue* ua_data = dict->FindDict("uaData")) {

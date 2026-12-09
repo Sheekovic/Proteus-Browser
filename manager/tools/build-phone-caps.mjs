@@ -47,6 +47,7 @@ function fromReadingPage(page, file) {
     webgl: { vendor: page.machine.webgl.vendor, renderer: page.machine.webgl.renderer },
     webglCaps: page.webglCaps, webgpu,
     screenColours: screenColoursOf(page.media),
+    heapLimit: page.memory?.limit,
   };
 }
 // What the screen shows, from the media features: kernel patch 0078 answers them so.
@@ -64,6 +65,11 @@ function androidOf(reading) {
   return typeof version === 'string' && /^\d+(\.\d+){0,2}$/.test(version) ? { platformVersion: version } : {};
 }
 
+// The heap limit the phone reports (performance.memory), for kernel patch 0086.
+function heapOf(reading) {
+  return Number.isSafeInteger(reading.heapLimit) && reading.heapLimit > 0 ? { heapLimit: reading.heapLimit } : {};
+}
+
 for (const file of files) {
   const raw = JSON.parse(readFileSync(file, 'utf8'));
   const reading = raw.machine && raw.navigator ? fromReadingPage(raw, file) : raw;
@@ -74,7 +80,7 @@ for (const file of files) {
     // still tells a phone already listed what its screen shows and its Android.
     const listed = out.android.find((phone) => phone.model === androidModel);
     if (!listed) throw new Error(`${file} has no graphics capabilities: read the phone again`);
-    Object.assign(listed, reading.screenColours ?? {}, androidOf(reading));
+    Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading));
     continue;
   }
   const card = { vendor: reading.webgl.vendor, renderer: reading.webgl.renderer };
@@ -94,6 +100,7 @@ for (const file of files) {
       webgl: card, webglCaps: reading.webglCaps, webgpu: reading.webgpu ?? { vendor: '', architecture: '' },
       ...(reading.screenColours ? reading.screenColours : {}),
       ...androidOf(reading),
+      ...heapOf(reading),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

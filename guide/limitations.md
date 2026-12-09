@@ -57,7 +57,13 @@ Worth knowing before relying on it:
   the permissions policy lists none of the features Android lacks, since the
   manager after 0.1.12 switches them off; `window.chrome.app`, which every computer's
   Chrome has, is gone, and "keyboard-lock" and "pointer-lock" are no permissions,
-  with the kernel after 0.1.12 (edit 0085; before it a page found them).
+  with the kernel after 0.1.12 (edit 0085; before it a page found them). So is
+  `performance.memory` a phone's with that kernel (edit 0086): the heap limit is the
+  one V8 on Android sets aside for the phone's memory (a phone that was read: what it
+  reported), and the sizes are rounded to Chrome's steps, as for a page on a phone;
+  before, they were a computer's, exact and with a limit no phone under 16 GB has.
+  The memory each listed phone is sold with is the manager's guess where its maker
+  sells more than one.
 - **A window's frame is this machine's, except a Mac's.** How thick the bars around
   the page are (the window's size less the page's) is what this machine's windows
   have, whatever system the profile claims; a Linux desktop's are not known and not

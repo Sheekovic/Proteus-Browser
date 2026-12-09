@@ -4,6 +4,7 @@
 cat > "$WORK/phone.json" <<'EOF'
 {
   "seed": "1",
+  "jsHeapSizeLimit": 2000945152,
   "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
   "platform": "Linux armv81",
   "uaData": {"brand": "Google Chrome", "fullVersion": "158.0.8127.37", "platform": "Android",
@@ -74,4 +75,9 @@ check  "local-fonts not in the permissions policy"           "$(field "$PHONECHR
 check  "compute-pressure not in the permissions policy"      "$(field "$PHONECHROME" policyComputePressure)" "false"
 check  "language-model not in the permissions policy"        "$(field "$PHONECHROME" policyLanguageModel)" "false"
 check  "the language detector answers as Google Chrome's"    "$(field "$PHONECHROME" detector)" "downloadable"
+# Patch 0086: an 8 GB phone's heap limit (androidHeapLimit(8) in the manager), on the
+# step Chrome rounds it to, and every size rounded as on a phone.
+check  "control: a computer's sizes are exact"                "$(field "$DESKCHROME" heapRounded)" "false"
+check  "the heap limit is an 8 GB phone's, rounded"          "$(field "$PHONECHROME" heapLimit)" "2060000000"
+check  "the heap sizes are rounded, as on a phone"            "$(field "$PHONECHROME" heapRounded)" "true"
 VT_FLAGS=""

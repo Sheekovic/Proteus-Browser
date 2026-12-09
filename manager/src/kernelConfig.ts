@@ -2,6 +2,7 @@
 // through --proteus-config, and the command line for the browser process.
 
 import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
+import { androidHeapLimitFor } from './android.ts';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 
@@ -214,6 +215,11 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   // the page is laid out in.
   if (real.webgl) { delete config.webglVendor; delete config.webglRenderer; }
   if (real.hardware) { delete config.hardwareConcurrency; delete config.deviceMemory; }
+  // An Android phone's script heap is smaller than a computer's, by its memory (kernel
+  // patch 0086; an older kernel ignores it and reports the machine's).
+  if (profile.os === 'android' && profile.mobile !== null && !real.hardware) {
+    config.jsHeapSizeLimit = androidHeapLimitFor(profile.uaData?.model, profile.deviceMemory);
+  }
   if (real.screen && profile.mobile === null) delete config.screen;
   if (real.battery) delete config.battery;
   if (real.connection) delete config.connection;

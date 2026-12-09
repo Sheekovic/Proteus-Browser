@@ -26,6 +26,10 @@ interface Device {
   cores: number;
   /** navigator.deviceMemory, which Chrome on Android caps at 8. */
   memory: number;
+  /** The memory it is sold with, in GB, where that is more than `memory` says. */
+  ram?: number;
+  /** performance.memory.jsHeapSizeLimit as the phone was read to report it. */
+  heapLimit?: number;
   /**
    * The Android versions it runs, as major versions: the one it came with (or was read
    * on) to the last its maker gives it.
@@ -70,9 +74,9 @@ export function androidVersionsFor(device: Pick<Device, 'android'>): number[] {
 const DEVICES: readonly Device[] = [
   { model: 'Pixel 8', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G715', gpuFamily: 'valhall', cores: 9, memory: 8, android: [14, 21], screenColours: HDR },
   { model: 'Pixel 7', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G710', gpuFamily: 'valhall', cores: 8, memory: 8, android: [13, 18], screenColours: HDR },
-  { model: 'Pixel 6a', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G78', gpuFamily: 'valhall', cores: 8, memory: 4, android: [12, 17], screenColours: HDR },
+  { model: 'Pixel 6a', width: 412, height: 915, pixelRatio: 2.625, gpu: 'Mali-G78', gpuFamily: 'valhall', cores: 8, memory: 4, ram: 6, android: [12, 17], screenColours: HDR },
   { model: 'SM-A346B', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G68 MC4', gpuFamily: 'valhall', cores: 8, memory: 8, android: [13, 17], screenColours: SDR },
-  { model: 'SM-A155F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G57 MC2', gpuFamily: 'valhall', cores: 8, memory: 4, android: [14, 18], screenColours: SDR },
+  { model: 'SM-A155F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G57 MC2', gpuFamily: 'valhall', cores: 8, memory: 4, ram: 6, android: [14, 18], screenColours: SDR },
   { model: 'SM-A145F', width: 360, height: 780, pixelRatio: 3, gpu: 'Mali-G52 MC2', gpuFamily: 'bifrost', cores: 8, memory: 4, android: [13, 15], screenColours: SDR },
 ];
 
@@ -80,6 +84,7 @@ interface ReadPhone {
   model: string; width: number; height: number; pixelRatio: number; cores: number; memory: number;
   webgl: { vendor: string; renderer: string }; webglCaps: unknown; webgpu: { vendor: string; architecture: string };
   dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020'; platformVersion?: string;
+  heapLimit?: number;
 }
 /** The phones that were read, as devices a profile can be. */
 const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
@@ -87,6 +92,7 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   model: phone.model, width: phone.width, height: phone.height, pixelRatio: phone.pixelRatio,
   gpu: /ANGLE \([^,]+, ([^,]+),/.exec(phone.webgl.renderer)?.[1] ?? phone.webgl.renderer, gpuFamily: phone.webgpu.architecture,
   cores: phone.cores, memory: Math.min(8, phone.memory),
+  ...(phone.heapLimit ? { heapLimit: phone.heapLimit } : {}),
   // The Android it was read on, or a later one.
   android: [phone.platformVersion ? Number(phone.platformVersion.split('.')[0]) : ANDROID_VERSIONS[0], ANDROID_VERSIONS[ANDROID_VERSIONS.length - 1]],
   // What it showed when it was read; a reading from before the page read it, the
@@ -94,6 +100,39 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   screenColours: phone.dynamicRange && phone.colorGamut ? { dynamicRange: phone.dynamicRange, colorGamut: phone.colorGamut } : HDR,
   read: { webgl: phone.webgl, webglCaps: cleanWebGLCaps(phone.webglCaps), webgpu: phone.webgpu },
 }));
+
+const GiB = 2 ** 30;
+const MiB = 2 ** 20;
+
+/**
+ * performance.memory.jsHeapSizeLimit on an Android phone sold with `ramGb` of memory,
+ * before Chrome rounds it (kernel patch 0086 has the kernel report it, rounded). V8
+ * sets aside a quarter of the memory Android says the phone has, at most 4 GiB, and
+ * three times a young generation that is 8 MiB below 8 GiB and 32 MiB from there
+ * (v8/src/heap/heap.cc, under V8_OS_ANDROID). Android says a phone has about 92% of
+ * what it is sold with: a 12 GB Galaxy Z Fold7 was read to report 3140000000, which
+ * takes between 10.7 and 11.3 GiB, and a 16 GB S26 Ultra the highest step.
+ */
+export function androidHeapLimit(ramGb: number): number {
+  const physical = Math.floor(ramGb * 0.92 * GiB);
+  const page = 256 * 1024;
+  const roundUp = (bytes: number) => Math.ceil(bytes / page) * page;
+  const old = roundUp(Math.min(Math.max(Math.floor(physical / 4), 256 * MiB), 4 * GiB));
+  const highEnd = Math.floor(physical / GiB) >= 8;
+  const semiSpace = roundUp(Math.min(Math.max(Math.floor(physical / 4 / (highEnd ? 32 : 128)), 2 * MiB), (highEnd ? 32 : 8) * MiB));
+  return old + 3 * semiSpace;
+}
+
+/**
+ * The heap limit an Android profile of phone `model` reports: what that phone was read
+ * to report, or what its memory gives. A model not in the list is taken to have the
+ * memory its profile claims.
+ */
+export function androidHeapLimitFor(model: string | undefined, deviceMemory: number): number {
+  const device = ANDROID_DEVICES.find((phone) => phone.model === model);
+  if (device === undefined) return androidHeapLimit(deviceMemory);
+  return device.heapLimit ?? androidHeapLimit(device.ram ?? device.memory);
+}
 
 /** Every phone a generated identity can be: the ones that were read, and the listed ones. */
 export const ANDROID_DEVICES: readonly Device[] = [...READ_DEVICES, ...DEVICES.filter((device) => !READ_DEVICES.some((read) => read.model === device.model))];
