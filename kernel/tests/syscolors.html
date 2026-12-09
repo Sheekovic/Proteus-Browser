@@ -7,6 +7,8 @@ const NAMES = ['ActiveText', 'LinkText', 'VisitedText', 'ButtonFace', 'ButtonHig
   'ThreeDFace', 'GrayText', 'Highlight', 'Canvas', 'CanvasText'];
 // And three more a Mac gives colours of its own (patch 0067).
 const MORE = ['HighlightText', 'SelectedItem', 'SelectedItemText'];
+// Where an Android phone differs from a computer's Chrome (patch 0077).
+const PHONE = ['AccentColor', 'AccentColorText', 'ButtonBorder', 'ActiveBorder', 'WindowFrame', 'ThreeDShadow'];
 function read(scheme, names = NAMES) {
   const probe = document.createElement('div');
   probe.style.colorScheme = scheme;
@@ -33,6 +35,7 @@ document.body.innerText = 'RESULT ' + [
   'light=' + encodeURIComponent(light),
   'dark=' + encodeURIComponent(dark),
   'more=' + encodeURIComponent(read('light', MORE)),
+  'phone=' + encodeURIComponent(read('light', PHONE)),
   'select=' + select,
   'slider=' + slider,
 ].join(' ');

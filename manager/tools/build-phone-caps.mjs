@@ -9,6 +9,9 @@
 // becomes a phone a profile can be: its model, screen, processor count, memory and
 // card, with the card's own limits.
 //
+// A reading of the reading page (docs/reading.html, as readings donated there are) is
+// taken too, once the page reads the card's limits (its webglCaps).
+//
 // usage: node build-phone-caps.mjs <fingerprint.json> [<fingerprint.json> ...]
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,8 +28,33 @@ const out = {
   ios: null,
   android: [],
 };
+// A reading of the reading page (docs/reading.html), as donated readings are, in the
+// collector page's form. The page is served over https only; its file is named by the
+// day it was donated on.
+function fromReadingPage(page, file) {
+  const [width, height, , pixelRatio] = String(page.machine?.screen ?? '').split('/').map(Number);
+  let webgpu = { vendor: '', architecture: '' };
+  try {
+    const info = JSON.parse(page.machine?.gpuInfoAll ?? '{}');
+    webgpu = { vendor: String(info.vendor ?? ''), architecture: String(info.architecture ?? '') };
+  } catch { /* none */ }
+  if (!page.webglCaps || !page.webglCaps['1']) {
+    throw new Error(`${file} was read before the reading page read the card's limits: read the phone again`);
+  }
+  return {
+    secureContext: true, userAgent: page.navigator.userAgent,
+    collectedAt: (/(\d{4}-\d{2}-\d{2})/.exec(file) ?? [])[1] ?? null,
+    uaData: { model: page.uaData?.high?.model ?? page.uaData?.model },
+    screen: { width, height }, devicePixelRatio: pixelRatio,
+    hardwareConcurrency: page.navigator.hardwareConcurrency, deviceMemory: page.navigator.deviceMemory,
+    webgl: { vendor: page.machine.webgl.vendor, renderer: page.machine.webgl.renderer },
+    webglCaps: page.webglCaps, webgpu,
+  };
+}
+
 for (const file of files) {
-  const reading = JSON.parse(readFileSync(file, 'utf8'));
+  const raw = JSON.parse(readFileSync(file, 'utf8'));
+  const reading = raw.machine && raw.navigator ? fromReadingPage(raw, file) : raw;
   if (!reading.secureContext) throw new Error(`${file} was not read on a secure page: the model and version details are missing`);
   if (!reading.webglCaps || !reading.webglCaps['1']) throw new Error(`${file} has no graphics capabilities`);
   const card = { vendor: reading.webgl.vendor, renderer: reading.webgl.renderer };

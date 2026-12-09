@@ -43,6 +43,10 @@ echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScale
 PHONE=$(run syscolors.html --proteus-config="$WORK/colphone.json")
 check  "an Android profile's select has a button's face, as on a phone" "$(field "$PHONE" select)" "239,239,239"
 check  "and its slider the phone's colour"                               "$(field "$PHONE" slider)" "157,150,142"
+# Patch 0077: and the colours two phones were read to have where a computer's Chrome differs.
+check  "an Android profile's highlight is a phone's"     "$(decode "$(field "$PHONE" light)" | cut -d'|' -f9)" "51,181,229,0.4"
+check  "and its highlighted and selected text"          "$(decode "$(field "$PHONE" more)")" '0,0,0|51,181,229,0.4|0,0,0'
+check  "its accent and borders are a phone's"           "$(decode "$(field "$PHONE" phone)")" '238,238,238|238,238,238|118,118,118|118,118,118|118,118,118|118,118,118'
 
 # Patch 0067: a Mac profile has the colours Chrome on a Mac was read to give (light scheme).
 echo '{"seed": "1", "uaData": {"platform": "macOS"}}' > "$WORK/colmac.json"

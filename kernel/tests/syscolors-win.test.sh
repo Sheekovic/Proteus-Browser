@@ -47,6 +47,10 @@ FPHONE=$(run sysfont.html --proteus-config="$WORK/wcolphone.json")
 show "Android profile" "$PHONE"
 check  "an Android profile's first eight colours are Linux's" "$(decode "$(field "$PHONE" light)" | cut -d'|' -f1-8)" "$(echo "$LINUX_LIGHT" | cut -d'|' -f1-8)"
 differ "its highlight is not Linux's"                          "$(decode "$(field "$PHONE" light)" | cut -d'|' -f9)" "0,65,198,0.8"
+# Patch 0077: the colours two phones were read to have where a computer's Chrome differs.
+check  "an Android profile's highlight is a phone's"          "$(decode "$(field "$PHONE" light)" | cut -d'|' -f9)" "51,181,229,0.4"
+check  "and its highlighted and selected text"               "$(decode "$(field "$PHONE" more)")" '0,0,0|51,181,229,0.4|0,0,0'
+check  "its accent and borders are a phone's"                "$(decode "$(field "$PHONE" phone)")" '238,238,238|238,238,238|118,118,118|118,118,118|118,118,118|118,118,118'
 check  "an Android profile's menu font is the default one"    "$(decode "$(field "$FPHONE" menu)")" "Arial/16px"
 
 # Patch 0063: an Android profile's system-ui is Roboto, drawn here with Courier New,
