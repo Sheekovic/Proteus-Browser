@@ -22,7 +22,7 @@
 
 <p align="center">
   <a href="#download"><b>Download</b></a> ·
-  <a href="https://sheekovic.github.io/Proteus-Browser/test.html"><b>Test your browser</b></a> ·
+  <a href="https://proteus-browser.com/test.html"><b>Test your browser</b></a> ·
   <a href="#what-a-profile-controls">What it changes</a> ·
   <a href="guide/api.md">API</a> ·
   <a href="guide/automation.md">Automation</a> ·
@@ -92,7 +92,7 @@ native. Without a profile the kernel behaves like the Chromium it is built from.
 Each is one folder with everything in it: the kernel, the manager, the Node.js runtime
 it needs and the fonts profiles are drawn with. Unpack, start, create a profile, press
 **Start**. Then see how the profile looks to a website on the
-[test page](https://sheekovic.github.io/Proteus-Browser/test.html).
+[test page](https://proteus-browser.com/test.html).
 
 > [!NOTE]
 > **Young software.** Tested on Windows 11, Windows Server 2022 and Ubuntu. Nothing is
@@ -394,7 +394,7 @@ node manager/test/e2e/site-check.mjs ./kernel/chrome --no-sandbox               
 A system for which no site could be read at all fails the run: that is a browser that
 did not start, not a quiet day on the web.
 
-**Beside Google Chrome** — reads [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
+**Beside Google Chrome** — reads [the reading page](https://proteus-browser.com/reading.html)
 in Google Chrome and in a new Windows profile on the same computer and lists every
 reading that differs. What is left should be the profile's own claims (its screen,
 processor, memory, connection) and nothing else: a name Chrome has and the kernel

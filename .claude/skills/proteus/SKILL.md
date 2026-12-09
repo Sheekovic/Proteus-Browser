@@ -329,7 +329,7 @@ create a profile with the proxy and `matchProxy: true`, start it, open a tab, re
 selector and a closing `\n`, wait for the page, read `text`.
 
 *"Is my profile detected?"* - start it and open the project's test page,
-<https://sheekovic.github.io/Proteus-Browser/test.html>, then read its text: it lists
+<https://proteus-browser.com/test.html>, then read its text: it lists
 each consistency check and whether it passed.
 
 *"What did this site look at?"* - after the profile visited it, read `/reads` and

@@ -59,7 +59,7 @@ KNOW BEFORE YOU RUN IT
     from, how you behave and what your accounts have done.
 
 Check how a profile looks to a website:
-  https://sheekovic.github.io/Proteus-Browser/test.html
+  https://proteus-browser.com/test.html
 
 
 USE IT RESPONSIBLY

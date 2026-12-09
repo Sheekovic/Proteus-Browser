@@ -20,7 +20,7 @@
 ## Check how it looks to a website
 
 Open the project's test page in the profile:
-<https://sheekovic.github.io/Proteus-Browser/test.html>
+<https://proteus-browser.com/test.html>
 
 It lists each consistency check sites use and whether it passed.
 

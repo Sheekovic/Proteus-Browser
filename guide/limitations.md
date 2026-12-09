@@ -139,7 +139,7 @@ Worth knowing before relying on it:
   version, so what a newer Chrome adds is missing until the kernel follows; the
   kernel is Chrome 158, the one nearly everybody had when it moved there. Read
   against Google Chrome 158 on the same machine with
-  [the reading page](https://sheekovic.github.io/Proteus-Browser/reading.html)
+  [the reading page](https://proteus-browser.com/reading.html)
   (`manager/tools/compare-chrome.mjs`), 15 of 17,900 readings differ: what follows
   from a profile's own claims (its memory, processors, screen and connection), and
   one name, a link's `hrefTranslate`, which waited for a translating service a
