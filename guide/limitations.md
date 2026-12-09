@@ -146,7 +146,12 @@ Worth knowing before relying on it:
   in Chrome (before, a page that read it could tell the two apart on Windows), and
   a Windows profile on Windows 11 answers the PlayReady key systems where the
   machine's card can protect video, as Chrome on that machine. On a Linux machine,
-  or one without such a card, PlayReady answers nothing.
+  or one without such a card, PlayReady answers nothing. An Android profile's
+  Widevine answers as a computer's module does: a phone's Chrome, which plays
+  through the phone's own system, says the key system always keeps state and an
+  identifier ("required" for both), and offers hardware-secure playback, HEVC and
+  licences kept between visits (read on a Galaxy S26 Ultra), where the profile says
+  "not-allowed" and has none of the three.
 - **A proxy's detour can be timed.** What Chrome says of the connection's speed
   (`navigator.connection`, and the headers of the same) is the profile's own line
   and no longer what is measured through the proxy (edit 0049). But a page can time
