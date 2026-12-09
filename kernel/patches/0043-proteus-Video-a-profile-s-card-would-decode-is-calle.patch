@@ -1,7 +1,7 @@
 From ab46afc17ec3315825b80c59c07563ab731d662d Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 43/74] proteus: Video a profile's card would decode is called
+Subject: [PATCH 43/76] proteus: Video a profile's card would decode is called
  power-efficient
 
 ---

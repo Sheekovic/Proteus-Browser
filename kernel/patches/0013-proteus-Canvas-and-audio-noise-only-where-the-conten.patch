@@ -1,7 +1,7 @@
 From e3b7f2849d7b9f3806303cc73ae5a1ad83ee9deb Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 13/74] proteus: Canvas and audio noise only where the content
+Subject: [PATCH 13/76] proteus: Canvas and audio noise only where the content
  depends on the device, and no automation marker
 
 ---

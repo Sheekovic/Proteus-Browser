@@ -1,7 +1,7 @@
 From e1bb647ccc1f7c9ca36fca34738ac7cd6135df45 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 69/74] proteus: The second kind of QUIC job gives a site its
+Subject: [PATCH 69/76] proteus: The second kind of QUIC job gives a site its
  stand-in address too
 
 ---

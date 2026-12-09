@@ -1,7 +1,7 @@
 From 73f8e04281ca96aee3585bbe0470447ce77fa0df Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 64/74] proteus: A Mac profile's WebRTC video codecs have a
+Subject: [PATCH 64/76] proteus: A Mac profile's WebRTC video codecs have a
  Mac's shape
 
 ---

@@ -1,0 +1,144 @@
+From b59b547aadd0d3c58c5394818c60a1dcaa55da60 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Wed, 9 Dec 2026 22:10:21 +0000
+Subject: [PATCH 75/76] proteus: Each camera a profile lists is a device of its
+ own, with the sizes that camera has
+
+---
+ base/proteus/proteus_config.cc                |  8 +++
+ base/proteus/proteus_config.h                 |  5 ++
+ .../file_video_capture_device_factory.cc      | 59 ++++++++++++++-----
+ 3 files changed, 58 insertions(+), 14 deletions(-)
+
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 197fff78d7..033b6c57a1 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -543,6 +543,14 @@ Config LoadConfig() {
+         if (id == "default" || id == "communications") {
+           device.id = id;
+         }
++        if (kind == 1) {
++          const int width = entry->FindInt("width").value_or(0);
++          const int height = entry->FindInt("height").value_or(0);
++          if (width >= 160 && width <= 7680 && height >= 120 && height <= 4320) {
++            device.width = width;
++            device.height = height;
++          }
++        }
+         config.media_devices[kind].push_back(std::move(device));
+       }
+     }
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index 295c1ba806..7cc5a0780a 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -354,9 +354,14 @@ struct BASE_EXPORT Config {
+   // instead of the names of this machine's hardware. |id| is "default" or
+   // "communications" for the entries an operating system adds for its chosen
+   // device, and empty for a device itself.
++  // For a camera, |width| and |height| are the largest picture it gives: a
++  // stand-in camera offers the usual sizes up to that one (0: the size of a
++  // computer's camera, or of a phone's).
+   struct MediaDevice {
+     std::string label;
+     std::string id;
++    int width = 0;
++    int height = 0;
+   };
+   bool has_media_devices = false;
+   std::vector<MediaDevice> media_devices[3];
+diff --git a/media/capture/video/file_video_capture_device_factory.cc b/media/capture/video/file_video_capture_device_factory.cc
+index 0915c9d358..9c59c97567 100644
+--- a/media/capture/video/file_video_capture_device_factory.cc
++++ b/media/capture/video/file_video_capture_device_factory.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/files/file_path.h"
+ #include "base/proteus/proteus_config.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/strings/sys_string_conversions.h"
+ #include "base/threading/scoped_blocking_call.h"
+ #include "base/threading/thread_restrictions.h"
+@@ -68,34 +69,64 @@ void FileVideoCaptureDeviceFactory::GetDevicesInfo(
+   control_support.tilt = !proteus.has_media_devices;
+   control_support.zoom = !proteus.has_media_devices;
+ 
+-  devices_info.emplace_back(VideoCaptureDeviceDescriptor(
+-      GetFilePathFromCommandLine().AsUTF8Unsafe(), kFileVideoCaptureDeviceName,
+-      api, control_support));
+-
+   VideoCaptureFormat capture_format;
+   if (!FileVideoCaptureDevice::GetVideoCaptureFormat(
+           GetFilePathFromCommandLine(), &capture_format)) {
+     std::move(callback).Run({});
+     return;
+   }
+-  devices_info.back().supported_formats.push_back(capture_format);
+-  // Proteus: and the other sizes a camera has, which the device makes from
+-  // the file's frames (see FileVideoCaptureDevice::OnCaptureTask).
+-  if (proteus.has_media_devices &&
+-      capture_format.pixel_format == PIXEL_FORMAT_I420) {
+-    static constexpr std::array<std::array<int, 2>, 10> kSizes = {{
+-        {1920, 1080}, {1280, 720}, {960, 540}, {848, 480}, {640, 480},
+-        {640, 360},   {424, 240},  {320, 240}, {320, 180}, {160, 120}}};
+-    const int widest = proteus.mobile ? 1920 : 1280;
++  // Proteus: one device for each camera the profile lists, all showing the
++  // file's picture, each with the sizes its camera has, which the device makes
++  // from the file's frames (see FileVideoCaptureDevice::OnCaptureTask).
++  const std::vector<base::proteus::Config::MediaDevice>& cameras =
++      proteus.media_devices[1];
++  const bool sized = proteus.has_media_devices &&
++                     capture_format.pixel_format == PIXEL_FORMAT_I420;
++  const size_t count = sized && !cameras.empty() ? cameras.size() : 1;
++  for (size_t i = 0; i < count; ++i) {
++    std::string device_id = kFileVideoCaptureDeviceName;
++    if (i > 0) {
++      device_id += "-" + base::NumberToString(i);
++    }
++    devices_info.emplace_back(VideoCaptureDeviceDescriptor(
++        GetFilePathFromCommandLine().AsUTF8Unsafe(), device_id, api,
++        control_support));
++    if (!sized) {
++      devices_info.back().supported_formats.push_back(capture_format);
++      continue;
++    }
++    static constexpr std::array<std::array<int, 2>, 12> kSizes = {{
++        {3840, 2160}, {2560, 1440}, {1920, 1080}, {1280, 720},
++        {960, 540},   {848, 480},   {640, 480},   {640, 360},
++        {424, 240},   {320, 240},   {320, 180},   {160, 120}}};
++    int widest = proteus.mobile ? 1920 : 1280;
++    int highest = proteus.mobile ? 1080 : 720;
++    if (i < cameras.size() && cameras[i].width > 0) {
++      widest = cameras[i].width;
++      highest = cameras[i].height;
++    }
++    const gfx::Size& file_size = capture_format.frame_size;
++    const bool file_fits =
++        file_size.width() <= widest && file_size.height() <= highest;
++    if (file_fits) {
++      devices_info.back().supported_formats.push_back(capture_format);
++    }
+     for (const auto& size : kSizes) {
+       const gfx::Size offered(size[0], size[1]);
+-      if (size[0] > widest || offered == capture_format.frame_size) {
++      if (size[0] > widest || size[1] > highest ||
++          (file_fits && offered == file_size)) {
+         continue;
+       }
+       VideoCaptureFormat other = capture_format;
+       other.frame_size = offered;
+       devices_info.back().supported_formats.push_back(other);
+     }
++    // A camera smaller than every usual size still gives its own.
++    if (devices_info.back().supported_formats.empty()) {
++      VideoCaptureFormat own = capture_format;
++      own.frame_size = gfx::Size(widest & ~1, highest & ~1);
++      devices_info.back().supported_formats.push_back(own);
++    }
+   }
+ 
+   std::move(callback).Run(std::move(devices_info));
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
 From bc8def72230feb5dd6a3fbf2b0fe776e7e9eb3bc Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 18/74] proteus: Profiles of a browser from another vendor
+Subject: [PATCH 18/76] proteus: Profiles of a browser from another vendor
 
 ---
  content/browser/client_hints/client_hints.cc  |  5 +++

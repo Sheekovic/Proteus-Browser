@@ -1,7 +1,7 @@
 From 0e01a34301b04af4440da5f8b83edd447f251261 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 01/74] proteus: Config loader
+Subject: [PATCH 01/76] proteus: Config loader
 
 ---
  base/BUILD.gn                                 |   2 +
