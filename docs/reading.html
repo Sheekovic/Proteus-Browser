@@ -14,12 +14,16 @@
 </style>
 <h1>What this browser is</h1>
 <p>Reads what a page can find out about this browser and this machine: the names it offers,
-what it plays, what it draws with and how fast. Nothing is sent anywhere: the reading
-is saved as a file on this computer, for you to pass on. It takes about half a minute;
-leave this tab in front while it runs.</p>
+what it plays, what it draws with and how fast. Nothing is sent anywhere unless you
+choose to: the reading is saved as a file on this computer, for you to pass on. It takes
+about half a minute; leave this tab in front while it runs.</p>
 <p><button id="go">Read this browser</button></p>
 <p id="state"></p>
-<p id="after" hidden><button id="save">Save the reading again</button> <button id="copy">Copy it</button></p>
+<p id="after" hidden><button id="save">Save the reading again</button> <button id="copy">Copy it</button> <button id="donate" hidden>Donate it to Proteus</button></p>
+<p id="donating" hidden>Donating sends this reading, the file you just saved, to Proteus: what this browser
+offers, its system, languages and time zone, the graphics card, screen, memory and speed.
+Not your address, not a name, not what you browse. Profiles of the same browser and
+system are then made to read as yours does.</p>
 <script>
 // What a page can find out about the browser itself, apart from the device a profile
 // claims: which names it offers, what it can play, what it is allowed, what it sends.
@@ -410,6 +414,9 @@ if (servedByTool) {
   const sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = '/style.css'; document.head.append(sheet);
 }
 
+// Where a donated reading goes (services/readings-receiver); empty: no donating.
+const DONATE_URL = '';
+
 // For a person who opened the page: read, then save the reading as a file.
 {
   const state = document.getElementById('state'), go = document.getElementById('go');
@@ -423,6 +430,15 @@ if (servedByTool) {
     go.disabled = false;
   };
   document.getElementById('save').onclick = save;
+  const donate = document.getElementById('donate');
+  if (DONATE_URL !== '' && !servedByTool) { donate.hidden = false; document.getElementById('donating').hidden = false; }
+  donate.onclick = async () => {
+    donate.disabled = true; state.textContent = 'Sending…';
+    try {
+      const answer = await (await fetch(DONATE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text })).json();
+      state.textContent = answer.kept ? 'Thank you: the reading was donated.' : 'It was not taken: ' + answer.why;
+    } catch (error) { state.textContent = 'It could not be sent: ' + error.message; donate.disabled = false; }
+  };
   document.getElementById('copy').onclick = async () => { await navigator.clipboard.writeText(text); state.textContent = 'Copied.'; };
 }
 </script>
