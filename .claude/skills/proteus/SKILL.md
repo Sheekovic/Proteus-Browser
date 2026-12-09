@@ -113,11 +113,20 @@ What matters when choosing fields:
 - Two profiles should not share one proxy address: sites link them by it. The bulk
   route refuses that unless `shareProxies` is true.
 - `block` withholds a surface from sites: `{"canvas", "audio", "webgl", "webgpu",
-  "location"}`, all booleans, all `false` by default. Blocked canvas reads back blank,
+  "location", "media"}`, all booleans, all `false` by default. Blocked canvas reads back blank,
   audio renders silent, WebGL gives no context, WebGPU no adapter, location is refused
   to every site. Few real browsers block, so it stands out and some sites break: set
   it only when the user asks. `noise.canvas` / `noise.audio` false means "real" (the
   machine's own); true (the default) is "protected".
+- `real` leaves a surface as it is for one profile: Proteus's kernel change for it is
+  switched off, and sites see the computer and the browser as they come. Keys, all
+  booleans, all `false` by default: `webgl` (the computer's graphics card), `webgpu`,
+  `location` (its location services), `media` (its cameras and microphones), `screen`,
+  `hardware` (processor count and memory), `fonts`, `voices`, `battery`, `connection`,
+  `focus` (a shown page loses the focus to another window) and `surface` (no
+  interfaces hidden or added for the claimed system). A surface cannot be both real
+  and blocked. Profiles on one computer share what is real, so set it only when the
+  user asks, for example to see whether a site breaks because of one change.
 - `launchArgs` adds the user's own browser switches (`--mute-audio`,
   `--blink-settings=imagesEnabled=false`, at most 40). The switches Proteus sets for
   the identity (`--user-agent`, `--proxy-server`, `--lang`, `--disable-features`, ...)

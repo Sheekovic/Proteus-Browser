@@ -72,3 +72,42 @@ test('blocked surfaces are switched off for the kernel, and only those', async (
   const copy = await store.duplicateProfile(shut.id);
   assert.deepEqual(copy.block, shut.block);
 });
+
+test('a surface left real has its kernel change switched off for that profile alone', async () => {
+  const protectedOne = await store.createProfile({ os: 'macos' });
+  assert.deepEqual(Object.values(protectedOne.real).filter(Boolean), [], 'nothing is real unless chosen');
+  const before = buildKernelConfig(protectedOne);
+  for (const key of ['webglVendor', 'hardwareConcurrency', 'screen', 'battery', 'connection', 'keepFocus', 'fonts']) {
+    assert.notEqual(before[key], undefined, `${key} is given when protected`);
+  }
+  const everything = {
+    webgl: true, webgpu: true, location: true, media: true, screen: true, hardware: true,
+    fonts: true, voices: true, battery: true, connection: true, focus: true, surface: true,
+  };
+  const realOne = await store.updateProfile(protectedOne.id, { real: everything, geolocation: { latitude: 1, longitude: 2, accuracy: 50 } });
+  const config = buildKernelConfig(realOne);
+  for (const key of ['webglVendor', 'webglRenderer', 'webglCaps', 'webgpu', 'geolocation', 'mediaDevices', 'screen',
+                     'hardwareConcurrency', 'deviceMemory', 'fonts', 'fontAliases', 'voices', 'battery', 'connection',
+                     'keepFocus', 'hide', 'keepConstants', 'add']) {
+    assert.equal(config[key], undefined, `${key} is left to the computer`);
+  }
+  // What the profile is stays: its identity and its noise.
+  assert.equal(config.userAgent, realOne.userAgent);
+  assert.equal(config.canvasNoise, realOne.noise.canvas);
+  const args = buildKernelArgs(realOne, { userDataDir: 'u', configFile: 'c' }, []);
+  assert.ok(!args.some((arg) => arg.startsWith('--window-size=') || arg.startsWith('--force-device-scale-factor=')), 'the window is Chrome\'s own');
+  assert.ok(!args.some((arg) => arg.startsWith('--disable-blink-features=') || arg.startsWith('--enable-blink-features=')), 'no interfaces switched');
+
+  // A phone keeps its screen: its pages are laid out in it.
+  const phone = await store.createProfile({ os: 'android', real: { screen: true } as never });
+  assert.notEqual(buildKernelConfig(phone).screen, undefined);
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).some((arg) => arg.startsWith('--window-size=')));
+
+  // Named in part, the rest stays; a surface is not both real and blocked; copies keep it.
+  const some = await store.createProfile({ os: 'windows', real: { fonts: true } as never });
+  assert.equal(some.real.fonts, true);
+  assert.equal(some.real.screen, false);
+  await assert.rejects(store.createProfile({ os: 'windows', real: { fonts: 'yes' } as never }), /real must hold booleans/);
+  await assert.rejects(store.createProfile({ os: 'windows', real: { webgl: true } as never, block: { webgl: true } as never }), /both real and blocked/);
+  assert.deepEqual((await store.duplicateProfile(some.id)).real, some.real);
+});

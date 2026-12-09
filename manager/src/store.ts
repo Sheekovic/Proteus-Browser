@@ -16,7 +16,7 @@ import { classify, type Collected, identityFromCollected, parseCollected } from 
 import { generateIdentity, hostOs } from './fingerprint.ts';
 import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
-import { NO_BLOCK, OS_FAMILIES, type Profile, type ProfileInput, type SurfaceBlock, ValidationError, validateProfile } from './profile.ts';
+import { NO_BLOCK, NO_REAL, OS_FAMILIES, type Profile, type ProfileInput, type SurfaceBlock, type SurfaceReal, ValidationError, validateProfile } from './profile.ts';
 import { SecretBox, SecretError } from './secretBox.ts';
 
 export interface Settings {
@@ -129,6 +129,7 @@ const FIELD_DEFAULTS: Pick<Profile, 'webrtc' | 'webrtcPublicIp' | 'fonts' | 'voi
   colorScheme: '',
   launchArgs: [],
   block: { ...NO_BLOCK },
+  real: { ...NO_REAL },
 };
 
 /**
@@ -142,10 +143,17 @@ function blockOf(input: ProfileInput, base: SurfaceBlock): { block?: SurfaceBloc
   return { block: { ...base, ...(given as Partial<SurfaceBlock>) } };
 }
 
+/** The real set `input` gives, over `base`, as blockOf does for the block set. */
+function realOf(input: ProfileInput, base: SurfaceReal): { real?: SurfaceReal } {
+  const given: unknown = input.real;
+  if (typeof given !== 'object' || given === null || Array.isArray(given)) return {};
+  return { real: { ...base, ...(given as Partial<SurfaceReal>) } };
+}
+
 function withDefaults(stored: Profile): Profile {
   const profile = { ...FIELD_DEFAULTS, ...stored };
-  // A surface added to the block set since the profile was saved is not blocked.
-  return { ...profile, block: { ...NO_BLOCK, ...profile.block } };
+  // A surface added to the block or real set since the profile was saved is neither.
+  return { ...profile, block: { ...NO_BLOCK, ...profile.block }, real: { ...NO_REAL, ...profile.real } };
 }
 
 export class Store {
@@ -391,9 +399,11 @@ export class Store {
       colorScheme: 'light',
       launchArgs: [],
       block: { ...NO_BLOCK },
+      real: { ...NO_REAL },
       ...(fromDevice ?? generateIdentity(os, settings.kernelVersion)),
       ...input,
       ...blockOf(input, NO_BLOCK),
+      ...realOf(input, NO_REAL),
       id: randomUUID(),
       createdAt: now,
       updatedAt: now,
@@ -410,6 +420,7 @@ export class Store {
       ...current,
       ...input,
       ...blockOf(input, current.block),
+      ...realOf(input, current.real),
       id: current.id,
       createdAt: current.createdAt,
       updatedAt: new Date().toISOString(),
@@ -432,6 +443,7 @@ export class Store {
       languages: [...source.languages], timezone: source.timezone, webrtc: source.webrtc,
       proxy: source.proxy ? { ...source.proxy } : null, matchProxy: source.matchProxy, startUrl: source.startUrl, cameraFile: source.cameraFile,
       colorScheme: source.colorScheme, launchArgs: [...source.launchArgs], block: { ...source.block },
+      real: { ...source.real },
     });
   }
 

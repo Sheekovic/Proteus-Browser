@@ -216,6 +216,23 @@ export interface Profile {
    * media: every site is refused the camera and the microphone (the same).
    */
   block: SurfaceBlock;
+  /**
+   * Surfaces left as they are: the kernel's change for each is switched off for this
+   * profile, and sites see this computer and the browser as they come, as with any
+   * Chrome on it. Off unless chosen, since the profile's own values are what keep it
+   * apart from the others on this machine (canvas and audio are "real" by their noise
+   * being off, see `noise`):
+   * webgl: the computer's graphics card and its limits; webgpu: its adapter;
+   * location: no position of the profile's (the computer's location services);
+   * media: the computer's cameras and microphones; screen: its screen and scale;
+   * hardware: its processor count and memory; fonts: its installed fonts;
+   * voices: its speech voices; battery: its battery, or none;
+   * connection: the browser's own reading of the connection;
+   * focus: a page loses the focus when another window has it (kernel patch 0079);
+   * surface: the interfaces of the browser as built, with none hidden or added for
+   * the claimed system (kernel patches 0029, 0031 and 0040).
+   */
+  real: SurfaceReal;
 }
 
 export interface SurfaceBlock {
@@ -228,6 +245,26 @@ export interface SurfaceBlock {
 }
 
 export const NO_BLOCK: SurfaceBlock = { canvas: false, audio: false, webgl: false, webgpu: false, location: false, media: false };
+
+export interface SurfaceReal {
+  webgl: boolean;
+  webgpu: boolean;
+  location: boolean;
+  media: boolean;
+  screen: boolean;
+  hardware: boolean;
+  fonts: boolean;
+  voices: boolean;
+  battery: boolean;
+  connection: boolean;
+  focus: boolean;
+  surface: boolean;
+}
+
+export const NO_REAL: SurfaceReal = {
+  webgl: false, webgpu: false, location: false, media: false, screen: false, hardware: false,
+  fonts: false, voices: false, battery: false, connection: false, focus: false, surface: false,
+};
 
 /** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */
 export const FORBIDDEN_SWITCHES = [
@@ -485,6 +522,14 @@ export function validateProfile(profile: Profile, chosen: { deviceMemory?: boole
   if (!isPlainObject(profile.block) || Object.keys(NO_BLOCK).some((key) => typeof (profile.block as unknown as Record<string, unknown>)[key] !== 'boolean') ||
       Object.keys(profile.block).some((key) => !(key in NO_BLOCK))) {
     fail(`block must hold booleans for ${Object.keys(NO_BLOCK).join(', ')}`);
+  }
+  // A profile from before the real set has none: nothing in it is left as it is.
+  if (profile.real !== undefined && (!isPlainObject(profile.real) || Object.keys(NO_REAL).some((key) => typeof (profile.real as unknown as Record<string, unknown>)[key] !== 'boolean') ||
+      Object.keys(profile.real).some((key) => !(key in NO_REAL)))) {
+    fail(`real must hold booleans for ${Object.keys(NO_REAL).join(', ')}`);
+  }
+  for (const key of ['webgl', 'webgpu', 'location', 'media'] as const) {
+    if (profile.real?.[key] && profile.block?.[key]) fail(`${key} cannot be both real and blocked`);
   }
 }
 

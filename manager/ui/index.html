@@ -436,7 +436,7 @@
       </fieldset>
       <fieldset>
         <legend>What sites may measure</legend>
-        <p class="note">Protected: the profile's own values, the same on every visit. Real: this computer's. Blocked: withheld; few real browsers do that, so it stands out, and some sites break.</p>
+        <p class="note">Protected: the profile's own values, the same on every visit. Real: Proteus leaves it alone for this profile (its kernel change is off), so sites see this computer and the browser as they are; profiles on one computer then share it. Blocked: withheld; few real browsers do that, so it stands out, and some sites break.</p>
         <div class="fields">
           <label>Canvas pictures
             <select name="modeCanvas"><option value="protected" selected>Protected (a faint pattern of its own)</option><option value="real">Real</option><option value="block">Blocked (blank)</option></select>
@@ -445,16 +445,40 @@
             <select name="modeAudio"><option value="protected" selected>Protected (a faint pattern of its own)</option><option value="real">Real</option><option value="block">Blocked (silent)</option></select>
           </label>
           <label>WebGL
-            <select name="modeWebgl"><option value="protected" selected>Protected (the profile's card)</option><option value="block">Blocked (no WebGL)</option></select>
+            <select name="modeWebgl"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real</option><option value="block">Blocked (no WebGL)</option></select>
           </label>
           <label>WebGPU
-            <select name="modeWebgpu"><option value="protected" selected>Protected (the profile's card)</option><option value="block">Blocked (no adapter)</option></select>
+            <select name="modeWebgpu"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real</option><option value="block">Blocked (no adapter)</option></select>
           </label>
           <label>Location
-            <select name="modeLocation"><option value="protected" selected>Protected (the proxy's place, or the one below)</option><option value="block">Blocked (refused to every site)</option></select>
+            <select name="modeLocation"><option value="protected" selected>Protected (the proxy's place, or the one below)</option><option value="real">Real (this computer's location services)</option><option value="block">Blocked (refused to every site)</option></select>
           </label>
           <label>Camera and microphone
-            <select name="modeMedia"><option value="protected" selected>Protected (the profile's devices)</option><option value="block">Blocked (refused to every site)</option></select>
+            <select name="modeMedia"><option value="protected" selected>Protected (the profile's devices)</option><option value="real">Real (this computer's)</option><option value="block">Blocked (refused to every site)</option></select>
+          </label>
+          <label>Screen
+            <select name="realScreen"><option value="protected" selected>Protected (the profile's screen)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Processor and memory
+            <select name="realHardware"><option value="protected" selected>Protected (as set above)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Fonts
+            <select name="realFonts"><option value="protected" selected>Protected (the claimed system's)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Speech voices
+            <select name="realVoices"><option value="protected" selected>Protected (the claimed system's)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Battery
+            <select name="realBattery"><option value="protected" selected>Protected (the profile's)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Connection speed
+            <select name="realConnection"><option value="protected" selected>Protected (the profile's line)</option><option value="real">Real (as the browser measures it)</option></select>
+          </label>
+          <label>Focus of a shown page
+            <select name="realFocus"><option value="protected" selected>Protected (kept while the page is shown)</option><option value="real">Real (lost to another window)</option></select>
+          </label>
+          <label>Interfaces of the claimed system
+            <select name="realSurface"><option value="protected" selected>Protected (as that system's browser has them)</option><option value="real">Real (as the kernel is built)</option></select>
           </label>
         </div>
       </fieldset>
@@ -1002,6 +1026,9 @@ for (const [value, label] of [['', 'This computer’s'], ['windows', 'Windows'],
 
 // The drawer's Advanced part. Two switches stand for launch arguments of their own.
 const NO_IMAGES = '--blink-settings=imagesEnabled=false', MUTE = '--mute-audio';
+// Surfaces that are protected or real only (Profile.real); each has a select named real<Key>.
+const REAL_ONLY = ['screen', 'hardware', 'fonts', 'voices', 'battery', 'connection', 'focus', 'surface'];
+const realField = (key) => 'real' + key[0].toUpperCase() + key.slice(1);
 function fillAdvanced(f, p) {
   for (const [select, value] of [[f.cores, p.hardwareConcurrency], [f.memory, p.deviceMemory]]) {
     if (![...select.options].some((o) => o.value === String(value))) select.add(new Option(String(value)));
@@ -1010,10 +1037,12 @@ function fillAdvanced(f, p) {
   const block = p.block || {};
   f.modeCanvas.value = block.canvas ? 'block' : p.noise.canvas ? 'protected' : 'real';
   f.modeAudio.value = block.audio ? 'block' : p.noise.audio ? 'protected' : 'real';
-  f.modeWebgl.value = block.webgl ? 'block' : 'protected';
-  f.modeWebgpu.value = block.webgpu ? 'block' : 'protected';
-  f.modeLocation.value = block.location ? 'block' : 'protected';
-  f.modeMedia.value = block.media ? 'block' : 'protected';
+  const real = p.real || {};
+  f.modeWebgl.value = block.webgl ? 'block' : real.webgl ? 'real' : 'protected';
+  f.modeWebgpu.value = block.webgpu ? 'block' : real.webgpu ? 'real' : 'protected';
+  f.modeLocation.value = block.location ? 'block' : real.location ? 'real' : 'protected';
+  f.modeMedia.value = block.media ? 'block' : real.media ? 'real' : 'protected';
+  for (const key of REAL_ONLY) f[realField(key)].value = real[key] ? 'real' : 'protected';
   f.geoLat.value = p.geolocation ? p.geolocation.latitude : '';
   f.geoLon.value = p.geolocation ? p.geolocation.longitude : '';
   f.geoAcc.value = p.geolocation ? p.geolocation.accuracy : '';
@@ -1022,7 +1051,7 @@ function fillAdvanced(f, p) {
   f.muteAudio.checked = args.includes(MUTE);
   f.launchArgs.value = args.filter((a) => a !== NO_IMAGES && a !== MUTE).join('\n');
   f.notes.value = p.notes || '';
-  $('advanced').open = Boolean(p.geolocation || args.length || p.notes || Object.values(block).some(Boolean));
+  $('advanced').open = Boolean(p.geolocation || args.length || p.notes || Object.values(block).some(Boolean) || Object.values(real).some(Boolean));
 }
 function advancedFields(f) {
   const fields = {
@@ -1032,6 +1061,11 @@ function advancedFields(f) {
       canvas: f.modeCanvas.value === 'block', audio: f.modeAudio.value === 'block', webgl: f.modeWebgl.value === 'block',
       webgpu: f.modeWebgpu.value === 'block', location: f.modeLocation.value === 'block',
       media: f.modeMedia.value === 'block',
+    },
+    real: {
+      webgl: f.modeWebgl.value === 'real', webgpu: f.modeWebgpu.value === 'real', location: f.modeLocation.value === 'real',
+      media: f.modeMedia.value === 'real',
+      ...Object.fromEntries(REAL_ONLY.map((key) => [key, f[realField(key)].value === 'real'])),
     },
     launchArgs: [...(f.noImages.checked ? [NO_IMAGES] : []), ...(f.muteAudio.checked ? [MUTE] : []),
       ...f.launchArgs.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)],

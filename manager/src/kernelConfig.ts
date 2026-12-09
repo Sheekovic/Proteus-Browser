@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib';
 
 import { androidAnswers, buildFontSubstitutes } from './fontSubstitutes.ts';
 import { graphicsArgs } from './graphics.ts';
-import { cameraSource, type Profile } from './profile.ts';
+import { cameraSource, NO_REAL, type Profile } from './profile.ts';
 import { claimOf, shapeSwitches } from './transportClaim.ts';
 import type { Voice } from './profile.ts';
 
@@ -110,6 +110,8 @@ function lineOf(profile: Profile): { rtt: number; downlinkKbps: number } {
  * that come with Proteus, when it is there (bundled.ts).
  */
 export function buildKernelConfig(profile: Profile, now: number = Date.now(), fontDir?: string): Record<string, unknown> {
+  // A profile saved before the real set existed has none: nothing is left as it is.
+  const real = { ...NO_REAL, ...profile.real };
   const config: Record<string, unknown> = {
     seed: profile.seed,
     userAgent: profile.userAgent,
@@ -139,7 +141,7 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   if (profile.block?.canvas === true) config.canvasBlock = true;
   if (profile.block?.audio === true) config.audioBlock = true;
   // Empty values mean "use the machine's own", which the kernel does by default.
-  if (profile.fonts.length > 0) {
+  if (profile.fonts.length > 0 && !real.fonts) {
     config.fonts = profile.fonts;
     // Lets a claimed font the machine lacks still be found (see fontSubstitutes.ts).
     // With the fonts that come with Proteus, the stand-ins are those and the folder
@@ -150,11 +152,11 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
       if (profile.os === 'android') config.fontAnswers = androidAnswers(profile.fonts);
     }
   }
-  if (profile.webglCaps !== null) config.webglCaps = profile.webglCaps;
-  if (profile.webgpu.vendor !== '' || profile.webgpu.architecture !== '') config.webgpu = profile.webgpu;
+  if (profile.webglCaps !== null && !real.webgl) config.webglCaps = profile.webglCaps;
+  if ((profile.webgpu.vendor !== '' || profile.webgpu.architecture !== '') && !real.webgpu) config.webgpu = profile.webgpu;
   // The kernel takes a voice for a local one that is not the default unless told
   // otherwise, so only what differs is written: a phone's 92 voices are a third shorter.
-  if (profile.voices.length > 0) {
+  if (profile.voices.length > 0 && !real.voices) {
     const addresses = voiceAddresses(profile.voices);
     if (addresses.shapes.length > 0) config.voiceUris = addresses.shapes;
     config.voices = profile.voices.map((voice, index) => ({
@@ -165,7 +167,7 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
       ...(addresses.written[index] === '' ? {} : { uri: addresses.written[index] }),
     }));
   }
-  if (profile.mediaDevices !== null) config.mediaDevices = profile.mediaDevices;
+  if (profile.mediaDevices !== null && !real.media) config.mediaDevices = profile.mediaDevices;
   if (profile.webrtc === 'proxyOnly' && profile.webrtcPublicIp !== '') {
     config.webRtcPublicIp = profile.webrtcPublicIp;
   }
@@ -179,12 +181,14 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   if (profile.os !== 'ios') config.connection = { ...(profile.os === 'android' ? { type: 'wifi' } : {}), ...lineOf(profile) };
   // What desktop Chrome has and the profile's browser does not (surface.ts). A kernel
   // from before patch 0029 knows only interface names and leaves the rest.
-  const hidden = hiddenFor(profile.os);
-  if (Object.keys(hidden).length > 0) config.hide = hidden;
-  const kept = keptConstantsFor(profile.os);
-  if (Object.keys(kept).length > 0) config.keepConstants = kept;
-  const added = addedFor(profile.os);
-  if (added !== null) config.add = added;
+  if (!real.surface) {
+    const hidden = hiddenFor(profile.os);
+    if (Object.keys(hidden).length > 0) config.hide = hidden;
+    const kept = keptConstantsFor(profile.os);
+    if (Object.keys(kept).length > 0) config.keepConstants = kept;
+    const added = addedFor(profile.os);
+    if (added !== null) config.add = added;
+  }
   if (profile.os === 'ios') {
     // Safari: Apple's vendor string, no client hints in script or in requests, no
     // window.chrome, none of the Navigator members Safari lacks, and (unlike an
@@ -199,9 +203,18 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     config.chromeObject = false;
     if (profile.mobile !== null) config.mobile = { ...profile.mobile, pdfViewer: true };
   }
-  if (profile.geolocation !== null) config.geolocation = profile.geolocation;
+  if (profile.geolocation !== null && !real.location) config.geolocation = profile.geolocation;
   if (profile.languages.length > 0) config.languages = profile.languages;
   if (profile.timezone !== '') config.timezone = profile.timezone;
+  // The surfaces the owner left as they are (Profile.real): the kernel's change for
+  // each is switched off by not giving it the value. A phone keeps its screen, which
+  // the page is laid out in.
+  if (real.webgl) { delete config.webglVendor; delete config.webglRenderer; }
+  if (real.hardware) { delete config.hardwareConcurrency; delete config.deviceMemory; }
+  if (real.screen && profile.mobile === null) delete config.screen;
+  if (real.battery) delete config.battery;
+  if (real.connection) delete config.connection;
+  if (real.focus) delete config.keepFocus;
   return config;
 }
 
@@ -420,16 +433,17 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     // The window must fit the screen the profile claims to have.
     // A phone's page area is emulated inside the window, which only has to be roomy
     // enough to show it under the browser's own toolbar.
-    profile.mobile !== null
-        ? `--window-size=${Math.max(520, profile.mobile.viewWidth + 40)},${profile.mobile.viewHeight + 140}`
-        : `--window-size=${profile.screen.availWidth - room},${profile.screen.availHeight - room}`,
   ];
+  const real = { ...NO_REAL, ...profile.real };
+  // A computer left with its own screen opens its window as Chrome would.
+  if (profile.mobile !== null) args.push(`--window-size=${Math.max(520, profile.mobile.viewWidth + 40)},${profile.mobile.viewHeight + 140}`);
+  else if (!real.screen) args.push(`--window-size=${profile.screen.availWidth - room},${profile.screen.availHeight - room}`);
   // A computer's pixel ratio is the scale its system shows things at. The browser is
   // started at the profile's, so everything that follows from it (the ratio a page
   // reads, media queries, how text is laid out) is that scale's and not the host's.
   // A kernel that knows the scale from the profile (pixelRatio, above) drops this
   // switch and keeps its window at the machine's scale; an earlier one obeys it.
-  if (profile.mobile === null && profile.screen.devicePixelRatio !== undefined) {
+  if (profile.mobile === null && profile.screen.devicePixelRatio !== undefined && !real.screen) {
     args.push(`--force-device-scale-factor=${profile.screen.devicePixelRatio}`);
   }
   if (profile.languages.length > 0) {
@@ -445,15 +459,15 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // Without a file of its own, a profile whose devices are not the machine's shows a
   // covered lens: the machine's room and voice are not a profile's to give away.
   const source = cameraSource(profile);
-  const picture = source === 'file' ? profile.cameraFile : source === 'covered' ? paths.coveredLensFile : undefined;
+  const picture = real.media ? undefined : source === 'file' ? profile.cameraFile : source === 'covered' ? paths.coveredLensFile : undefined;
   if (picture !== undefined) {
     args.push('--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${picture}`);
     if (paths.silenceFile !== undefined) args.push(`--use-file-for-fake-audio-capture=${paths.silenceFile}`);
   }
-  const switchedOn = phoneOnlyFeatures(profile.os);
+  const switchedOn = real.surface ? [] : phoneOnlyFeatures(profile.os);
   if ((paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
   if (switchedOn.length > 0) args.push(`--enable-blink-features=${switchedOn.join(',')}`);
-  const switchedOff = featuresSwitchedOff(profile.os);
+  const switchedOff = real.surface ? [] : featuresSwitchedOff(profile.os);
   if (switchedOff.length > 0) args.push(`--disable-blink-features=${switchedOff.join(',')}`);
   if (paths.noDisplay === true && !windowless) args.push('--headless=new');
   if ((paths.noDisplay === true || windowless) && profile.mobile === null) args.push(POINTER_OF_A_MOUSE);
