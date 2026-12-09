@@ -14,6 +14,7 @@ EOF
 }
 profile "$WORK/c158.json" 158.0.8127.37
 profile "$WORK/c157.json" 157.0.8103.51
+profile "$WORK/c159.json" 159.0.8154.59
 cat > "$WORK/explicit.json" <<'EOF'
 {"seed": "1", "uaData": {"platform": "Windows", "fullVersion": "158.0.8127.37",
   "brands": [{"brand": "Custom", "version": "7"}],
@@ -27,20 +28,23 @@ has() { case ",$1," in *",$2,"*) echo yes ;; *) echo no ;; esac; }
 PLAIN=$(run identity.html)
 C158=$(run identity.html --proteus-config="$WORK/c158.json")
 C157=$(run identity.html --proteus-config="$WORK/c157.json")
+C159=$(run identity.html --proteus-config="$WORK/c159.json")
 EXPL=$(run identity.html --proteus-config="$WORK/explicit.json")
 
 PB=$(decode "$(field "$PLAIN" chBrands)")
 B158=$(decode "$(field "$C158" chBrands)"); F158=$(decode "$(field "$C158" chFullList)")
 B157=$(decode "$(field "$C157" chBrands)"); F157=$(decode "$(field "$C157" chFullList)")
+B159=$(decode "$(field "$C159" chBrands)")
 # The version the kernel itself is, and the generated list for a profile of that version.
 OWN=$(echo "$PB" | tr ',' '
 ' | grep '^Chromium/' | cut -d/ -f2)
-case "$OWN" in 157) SAME=$B157 ;; *) SAME=$B158 ;; esac
+case "$OWN" in 157) SAME=$B157 ;; 159) SAME=$B159 ;; *) SAME=$B158 ;; esac
 echo "plain (Chromium $OWN) : $PB"
 echo "Chrome 158 brands    : $B158"
 echo "Chrome 158 full list : $F158"
 echo "Chrome 157 brands    : $B157"
 echo "Chrome 157 full list : $F157"
+echo "Chrome 159 brands    : $B159"
 echo "Chrome 158 header    : $(decode "$(field "$C158" hdrCh)")"
 
 # The GREASE entry of the plain browser, e.g. "Not.A/Brand/24".
