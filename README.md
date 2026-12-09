@@ -442,7 +442,7 @@ in full, with what was measured, in [the limitations guide](guide/limitations.md
 | **It is Chromium underneath** | An iPhone profile says Safari, lacks what Safari lacks and shakes hands as Safari does, but a site that probes how the engine behaves can tell it is not WebKit. There is no Firefox kernel. |
 | **A generated identity is put together** | Card and screen are each read from real computers, but drawn separately: a plausible computer, not a record of one. A profile made from a device's own reading is. |
 | **A phone profile is a desktop engine** | It hides what the phone's browser lacks and has the names it has; some 225 Safari members are still missing, and `navigator.gpu` is hidden on an iPhone. |
-| **A window's frame is this machine's** | The thickness of the bars around the page is not imitated for a Mac or a Linux desktop. |
+| **A window's frame** | A Mac profile reads a Mac's bars around the page (in a window too since the kernel after 0.1.11); a Linux desktop's are not imitated. |
 | **A phone's screen colours** | Follow the claimed system for computers and iPhones; an Android profile gets what the monitor has. |
 | **Scale** | A page is laid out at the profile's scale, the window drawn at your monitor's; a size a page asks of a window may read back a pixel or two off. |
 | **A machine without a graphics card** | A server or virtual machine draws in software: WebGL and, on Windows, WebGPU read as on the claimed card and VP9 and AV1 are called power-efficient as a card's are, but drawing is slow and HEVC is not played. On Linux WebGL has a shorter list of extensions, and WebGPU (none up to 0.1.7) is the browser's software device: it has the claimed card's name, fewer features and a largest texture of 8192 where a card's is 16384. |

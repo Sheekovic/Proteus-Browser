@@ -52,10 +52,13 @@ Worth knowing before relying on it:
   after 0.1.7 gives the member without the service (edit 0056). (The
   others the phone has and a desktop Chrome keeps switched off are switched on: a
   file field's `capture`, `navigator.globalPrivacyControl`, and the like.)
-- **A window's frame is this machine's.** How thick the bars around the page are
-  (the window's size less the page's) is what this machine's windows have, whatever
-  system the profile claims; a Mac's or a Linux desktop's are not known and not
-  imitated. A profile run without a window (`--headless=new` among the extra launch
+- **A window's frame is this machine's, except a Mac's.** How thick the bars around
+  the page are (the window's size less the page's) is what this machine's windows
+  have, whatever system the profile claims; a Linux desktop's are not known and not
+  imitated. A Mac profile reads a Mac's (no frame, 87 points of tabs and toolbar, as
+  Google Chrome on a Mac was read to have) without a window since 0.1.9 and in a
+  window since the kernel after 0.1.11 (edit 0082); the window itself is still drawn
+  as this machine draws it. A profile run without a window (`--headless=new` among the extra launch
   arguments) has the bars a window on Windows has: read in a window and without one,
   the same profile agreed in every one of thirty things a page reads, the browser's
   name, plugins, permissions, graphics card and voices among them.
