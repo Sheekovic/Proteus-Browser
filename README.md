@@ -276,10 +276,10 @@ The Proteus window opens. Create a profile and press **Start**.
 
 The kernel is Chromium **158.0.8127.108** (pinned in
 [`kernel/CHROMIUM_VERSION`](kernel/CHROMIUM_VERSION)) with the patches in
-[`kernel/patches`](kernel/patches) applied in order. BoringSSL, the TLS library, and ANGLE, which draws WebGL, are
-repositories of their own inside a Chromium checkout, so the one patch that touches
-each is kept apart, in [`kernel/patches/boringssl`](kernel/patches/boringssl) and
-[`kernel/patches/angle`](kernel/patches/angle).
+[`kernel/patches`](kernel/patches) applied in order. BoringSSL, the TLS library, ANGLE, which draws WebGL, and V8, which
+runs a page's scripts, are repositories of their own inside a Chromium checkout, so the
+one patch that touches each is kept apart, in [`kernel/patches/boringssl`](kernel/patches/boringssl),
+[`kernel/patches/angle`](kernel/patches/angle) and [`kernel/patches/v8`](kernel/patches/v8).
 
 A Chromium build needs a capable machine: roughly 100 GB of disk, 32 GB of RAM, and
 hours for the first build. In outline:
@@ -293,6 +293,7 @@ hours for the first build. In outline:
    git am /path/to/Proteus/kernel/patches/*.patch
    git -C third_party/boringssl/src am /path/to/Proteus/kernel/patches/boringssl/*.patch
    git -C third_party/angle am /path/to/Proteus/kernel/patches/angle/*.patch
+   git -C v8 am /path/to/Proteus/kernel/patches/v8/*.patch
    ```
 3. Configure with [`kernel/args.gn`](kernel/args.gn) and build:
    ```bash

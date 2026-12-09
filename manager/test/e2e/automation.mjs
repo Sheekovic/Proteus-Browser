@@ -88,6 +88,20 @@ function judge(how, signals, baseline, clicked) {
   }
 }
 
+/**
+ * The checks of a library driven through the manager's address (cdpHand.ts, kernel
+ * patches 0079 and 0080): its input went a hand's way, and its code left no trace.
+ */
+function judgeHand(how, signals) {
+  check(`${how}: the pointer travelled to the button (many moves)`, (signals.moves ?? 0) >= 4, true);
+  check(`${how}: the button was held down a moment`, (signals.held ?? 0) >= 30, true);
+  check(`${how}: the text was typed key by key`, signals.keys, 5);
+  check(`${how}: at a person's pace (no two keys within 20 ms)`, (signals.shortestGap ?? 0) >= 20, true);
+  check(`${how}: the page had the focus when clicked`, signals.focusedAtClick, true);
+  const frames = (signals.stack ?? '').split('\n').slice(1).map((line) => line.trim()).filter(Boolean);
+  check(`${how}: a page function it calls sees no frame of its code`, frames.every((line) => line.includes('automation.html')), true);
+}
+
 const dataDir = mkdtempSync(join(tmpdir(), 'proteus-automation-'));
 const manager = spawn(process.execPath, [join(managerDir, 'src', 'main.ts'), '--port', String(PORT)], {
   env: { ...process.env, PROTEUS_HOME: dataDir }, stdio: 'ignore',
@@ -98,6 +112,8 @@ try {
   const profile = await api('POST', '/api/profiles', { name: 'Automation', os: 'windows' });
   const status = await api('POST', `/api/profiles/${profile.id}/start`);
   const version = await (await fetch(`${status.debuggerUrl}/json/version`)).json();
+  // The address a script is meant to use: the manager's, with its hand.
+  const address = `ws://127.0.0.1:${PORT}/api/profiles/${profile.id}/cdp`;
   console.log(`kernel: ${version.Browser}`);
 
   // --- The bare protocol: one command, nothing switched on -----------------------------
@@ -121,15 +137,17 @@ try {
   } else {
     // defaultViewport: null leaves the window as it is; Puppeteer's default would
     // set the page area to 800 by 600.
-    const browser = await puppeteer.connect({ browserURL: status.debuggerUrl, defaultViewport: null });
+    const browser = await puppeteer.connect({ browserWSEndpoint: address, defaultViewport: null });
     const tabPage = await browser.newPage();
     await tabPage.goto(pageUrl);
     await delay(1200);
     await tabPage.click('#target');
+    await tabPage.type('#field', 'hello');
     await tabPage.evaluate(() => window.whoCalls());
     await delay(600);
     const signals = await tabPage.evaluate(() => window.signals);
     judge('Puppeteer', signals, baseline, true);
+    judgeHand('Puppeteer', signals);
     console.log(`info Puppeteer: a page function it calls sees this caller: ${JSON.stringify((signals.stack ?? '').split('\n').slice(1, 3).map((line) => line.trim()))}`);
     console.log(`info Puppeteer: click at page ${signals.click?.client}, screen ${signals.click?.screen}; window at ${signals.click?.windowAt}, bars ${signals.click?.chrome}`);
     await tabPage.close();
@@ -141,16 +159,18 @@ try {
   if (!playwright) {
     console.log('skip Playwright: playwright-core is not installed');
   } else {
-    const browser = await playwright.chromium.connectOverCDP(status.debuggerUrl);
+    const browser = await playwright.chromium.connectOverCDP(address);
     const context = browser.contexts()[0];
     const tabPage = await context.newPage();
     await tabPage.goto(pageUrl);
     await delay(1200);
     await tabPage.click('#target');
+    await tabPage.fill('#field', 'hello');
     await tabPage.evaluate(() => window.whoCalls());
     await delay(600);
     const signals = await tabPage.evaluate(() => window.signals);
     judge('Playwright', signals, baseline, true);
+    judgeHand('Playwright', signals);
     console.log(`info Playwright: a page function it calls sees this caller: ${JSON.stringify((signals.stack ?? '').split('\n').slice(1, 3).map((line) => line.trim()))}`);
     console.log(`info Playwright: click at page ${signals.click?.client}, screen ${signals.click?.screen}; window at ${signals.click?.windowAt}, bars ${signals.click?.chrome}`);
     await tabPage.close();

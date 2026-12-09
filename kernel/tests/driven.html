@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>driven</title>
+<!-- Patch 0080: what a page function sees of the code that called it. Read by
+     cdp_probe.py through DevTools. Not strict: a sloppy function has a caller. -->
+<script>
+function whoCalls() {
+  // Every frame of the stack should be this page's; one that is not is the caller's.
+  var stack = new Error().stack.split('\n').slice(1);
+  var leak = stack.some(function (line) { return !/driven\.html/.test(line); });
+  return (leak ? 'leak' : 'clean') + ',' + stack.length + ',' + (whoCalls.caller === null ? 'null' : 'fn');
+}
+function pageCalls() { return whoCalls(); }
+</script>
+<p>driven</p>

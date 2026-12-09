@@ -61,6 +61,7 @@ import type { Duplex } from 'node:stream';
 
 import * as browser from './browserControl.ts';
 import { type BulkRequest, createProfiles } from './bulk.ts';
+import { aiPrompt, findSkill } from './aiPrompt.ts';
 import * as cdp from './cdpPassthrough.ts';
 import { describeCollected } from './collected.ts';
 import { generateIdentity } from './fingerprint.ts';
@@ -89,7 +90,7 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** What the API offers, for GET /api. */
 const ROUTES = [
-  'GET /api/health', 'POST /api/open', 'GET /api/update', 'GET /api/update/status', 'POST /api/update/download', 'POST /api/update/apply', 'GET /api/settings', 'PUT /api/settings', 'POST /api/proxy/check', 'GET /api/presets',
+  'GET /api/health', 'POST /api/open', 'GET /api/update', 'GET /api/update/status', 'POST /api/update/download', 'POST /api/update/apply', 'GET /api/settings', 'PUT /api/settings', 'GET /api/ai-prompt', 'POST /api/proxy/check', 'GET /api/presets',
   'GET /api/profiles', 'POST /api/profiles', 'GET /api/profiles/:id', 'PATCH /api/profiles/:id', 'DELETE /api/profiles/:id',
   'GET /api/profiles/:id/status', 'POST /api/profiles/:id/start', 'POST /api/profiles/:id/stop', 'GET /api/profiles/:id/transport', 'POST /api/profiles/:id/regenerate', 'POST /api/profiles/:id/duplicate', 'POST /api/profiles/bulk',
   'GET /api/profiles/:id/tabs', 'POST /api/profiles/:id/tabs', 'DELETE /api/profiles/:id/tabs/:tab',
@@ -225,7 +226,8 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
     const url = new URL(request.url ?? '/', 'http://localhost');
     const route = cdp.CDP_ROUTE.exec(url.pathname);
     if (!route || (request.headers.upgrade ?? '').toLowerCase() !== 'websocket') throw new HttpError(404, `nothing to connect to at ${url.pathname}`);
-    await cdp.join(request, socket, head, await browserOf(route[1], url.searchParams.get('start') === '1'), route[2]);
+    await cdp.join(request, socket, head, await browserOf(route[1], url.searchParams.get('start') === '1'), route[2],
+        url.searchParams.get('hand') !== '0');
   }
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -380,6 +382,11 @@ export function createApiServer({ store, launcher, uiDir, updater: given, quit, 
         // The proxy's own failure is a result of the check, not a fault of the request.
         return sendJson(response, 200, { error: (error as Error).message });
       }
+    }
+    // A prompt for an AI assistant: where the skill is, what Proteus gives automation.
+    if (path === '/api/ai-prompt' && method === 'GET') {
+      const settings = await store.getSettings();
+      return sendJson(response, 200, aiPrompt(`http://${request.headers.host ?? '127.0.0.1:5310'}`, await findSkill(join(uiDir, '..')), settings.kernelPath));
     }
     if (path === '/api/settings') {
       if (method === 'GET') return sendJson(response, 200, await store.getSettings());

@@ -23,8 +23,8 @@ browser: `npm test` in `manager/`.
 ## Building the kernel
 
 The kernel is Chromium **158.0.8127.108** (pinned in `kernel/CHROMIUM_VERSION`) with
-the patches in `kernel/patches` applied in order; BoringSSL's and ANGLE's patches are
-kept apart in `kernel/patches/boringssl` and `kernel/patches/angle`.
+the patches in `kernel/patches` applied in order; BoringSSL's, ANGLE's and V8's patches
+are kept apart in `kernel/patches/boringssl`, `kernel/patches/angle` and `kernel/patches/v8`.
 
 A Chromium build needs a capable machine: roughly 100 GB of disk, 32 GB of RAM, and
 hours for the first build.
@@ -37,6 +37,7 @@ hours for the first build.
    git am /path/to/Proteus/kernel/patches/*.patch
    git -C third_party/boringssl/src am /path/to/Proteus/kernel/patches/boringssl/*.patch
    git -C third_party/angle am /path/to/Proteus/kernel/patches/angle/*.patch
+   git -C v8 am /path/to/Proteus/kernel/patches/v8/*.patch
    ```
 3. Configure with `kernel/args.gn` and build:
    ```bash

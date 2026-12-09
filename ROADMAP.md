@@ -47,6 +47,10 @@ from tests.
 - [x] The same for Selenium: a driver program built with the kernel, which leaves none of the names the stock one does
 - [x] A page that reads a browser (`docs/reading.html`) and a tool that reads Google Chrome and a profile with it and lists every difference (`manager/tools/compare-chrome.mjs`): some 17,900 readings, about 60 differing
 - [x] Clicks, typing and scrolling as a hand does, for programs and assistants that drive a profile (`manager/src/hand.ts`; routes and MCP tools `click`, `type`, `scroll`): read back in a page as trusted events with the pointer's way before the click
+- [x] A library's own clicks and typing a hand's way: on the DevTools address the manager gives Puppeteer and Playwright input as its own commands do (a travelling pointer, a held button, keys and filled text at a person's pace; `?hand=0` turns it off) (`manager/src/cdpHand.ts`)
+- [x] Code a script runs in a page (Puppeteer's `pptr:evaluate`, Playwright's and Selenium's `eval`) is not in the stack or the `caller` of the page's functions (edit 0080, in V8, in the kernel of 0.1.10; read back with Puppeteer, Playwright and Selenium)
+- [x] Profiles side by side stay real: a window under another stays a shown page at full speed (`--disable-backgrounding-occluded-windows`), and a shown page keeps the focus whatever window has the system's (edit 0079, in the kernel of 0.1.10); a tab behind another is hidden as in any browser
+- [x] A prompt for AI assistants in Settings: where the Proteus skill is on this computer (now in every Proteus folder, `skill/proteus`), the addresses, and what Proteus gives automation
 
 ## 4. A kernel that gives less away
 

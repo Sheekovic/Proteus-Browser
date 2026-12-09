@@ -41,10 +41,34 @@ either library, on kernel 158.0.8127.108: `navigator.webdriver` is false, nothin
 page logs is read by the debugger client (the page's own getter is not run), no names
 are left on the page, the page area and pixel ratio stay the profile's, and a click is
 the browser's own, placed on the screen where the window is, after the pointer moved
-there. Two things are the script's own business. A function of the page that the
-script calls sees the caller in its stack (`pptr:evaluate` for Puppeteer, an `eval`
-frame for Playwright), so a script should read from a page and not call into it. And
-how fast and how straight the pointer moves is the library's, not a hand's.
+there. A function of the page that the script calls sees no trace of the script:
+from the kernel of 0.1.10 (patch 0080) the code a debugger client runs in a page,
+and code that code evaluates, is left out of the page's stacks, and a sloppy
+function's `caller` is null for it, where before a stack had Puppeteer's
+`pptr:evaluate` or Playwright's `eval` frame. With an older kernel, read from a page
+rather than call into it.
+
+On this address the library's input goes a hand's way. The manager reads what the
+script sends and lets it all through as it came but input: a move of the pointer
+travels from where the pointer was on a bent way, slowly at both ends; the button
+goes down a moment after it arrives and stays down as long as a finger holds it;
+keys come at a person's uneven pace; text put in at once (Playwright's `fill`,
+Puppeteer's characters without a key) is typed key after key, up to 200 characters
+(longer is put in at once, as a paste). The script gets each answer once the hand is
+done, so it only takes longer: a click about half a second to a second. Moves the
+manager adds are its own, and their answers are not passed on. `?hand=0` on the
+address joins the two ends unread, as before 0.1.10. Selenium's driver connects to
+the browser's own port and is not given a hand.
+
+Profiles side by side stay what a person's windows are. A window under another is
+still a shown window (the manager starts every profile with
+`--disable-backgrounding-occluded-windows`), running at full speed, and from the
+kernel of 0.1.10 (patch 0079) a page that is shown keeps the focus whatever window
+has the system's: `document.hasFocus()` is true and `:focus` holds while a script
+types into it. A tab behind another tab is hidden and loses the focus, with its
+`blur`, as in any browser; the switches libraries add to keep hidden pages fast
+are not used, since a hidden page whose timers are not slowed is a browser being
+driven.
 
 The manager's own commands do move as a hand does. `click`, `type` and `scroll`
 (routes of the [API](api.md) and MCP tools, below) send the browser's own input:
@@ -52,8 +76,7 @@ the pointer starts where it was left and travels a bent way to a point somewhere
 inside its target, slowly at both ends, taking longer for a far or a small one; the
 button stays down for a moment; keys go down and up one after another at an uneven
 pace, Shift before a capital; the wheel turns in notches. A page sees trusted
-events with the moves that come before a click. A script that uses a library can
-call these routes for its clicks and keep the library for reading.
+events with the moves that come before a click.
 
 Selenium drives a browser through a driver program, and the stock one (chromedriver)
 gives itself away: it keeps seven names on every page it drives
@@ -227,6 +250,10 @@ server, so an assistant can create profiles, start them and work in them. It off
 [`.claude/skills/proteus`](../.claude/skills/proteus/SKILL.md) is a skill that teaches an
 assistant to do all of this: Claude Code picks it up by itself inside this repository,
 and copying the folder to `~/.claude/skills/` makes it available everywhere.
+A Proteus folder has it as `skill/proteus`. Settings, under "AI assistant", has a
+prompt ready to paste into any assistant: where the skill is on this computer, the
+manager's addresses, Proteus's own driver and what Proteus gives a script (also
+`GET /api/ai-prompt`).
 
 The API and the MCP endpoint have no login. They answer only requests addressed to
 localhost and refuse requests from other websites' pages. Whoever can reach them can

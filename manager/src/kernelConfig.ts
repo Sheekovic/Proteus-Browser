@@ -129,6 +129,11 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     webglVendor: profile.webgl.vendor,
     webglRenderer: profile.webgl.renderer,
     webRtcPolicy: profile.webrtc,
+    // A page that is shown keeps the focus, whatever window has the system's: one
+    // profile of many side by side, or one driven by a script, is otherwise a page
+    // that is clicked and typed into while it says no one is looking at it. A tab
+    // behind another still loses it, as in any browser (kernel patch 0079).
+    keepFocus: true,
   };
   // Withheld at the owner's choice (Profile.block); the kernel leaves both alone otherwise.
   if (profile.block?.canvas === true) config.canvasBlock = true;
@@ -292,6 +297,18 @@ export const WINDOWS_ONLY_FEATURE = 'HardwareSecureDecryption';
 export const DO_NOT_DE_ELEVATE = '--do-not-de-elevate';
 
 /**
+ * A window under another stays a shown window. Chrome marks a covered window's pages
+ * hidden, and a hidden page's timers run once a second and its frames stop: with ten
+ * profiles side by side, nine were pages a script clicked while they said no one could
+ * see them (measured on the kernel: "hidden", 4 of 200 timer ticks, no frames). With
+ * this they say "visible" and run as the window in front does. Only covering is
+ * changed: a tab behind another is hidden and slowed as in any browser, which the
+ * switches libraries add (--disable-background-timer-throttling and the like) give
+ * away, since a hidden page whose timers are not slowed is a browser being driven.
+ */
+export const COVERED_IS_SHOWN = '--disable-backgrounding-occluded-windows';
+
+/**
  * What Chrome has on every system but Linux, and a kernel built for Linux therefore
  * lacks: Web Bluetooth (navigator.bluetooth and 13 interfaces), sharing
  * (navigator.share, navigator.canShare) and payment by a passkey (the
@@ -397,6 +414,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     '--no-first-run',
     '--no-default-browser-check',
     DO_NOT_DE_ELEVATE,
+    COVERED_IS_SHOWN,
     // What the browser draws with where the machine has no graphics card (graphics.ts).
     ...graphicsArgs(paths.softwareGraphics === true),
     // The window must fit the screen the profile claims to have.

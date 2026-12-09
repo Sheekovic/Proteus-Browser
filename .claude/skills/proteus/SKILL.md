@@ -176,8 +176,13 @@ Starting opens a real browser window on the user's screen and returns the status
   `defaultViewport: null` the page area becomes 800 by 600). The port changes at
   each start; an address that does not is `ws://127.0.0.1:5310/api/profiles/<id>/cdp`
   (add `?start=1` to start a stopped profile): give it to `connectOverCDP`, or to
-  Puppeteer as `browserWSEndpoint`. Read from pages; do not
-  call a page's own functions, which see the caller in their stack.
+  Puppeteer as `browserWSEndpoint`. Prefer that address: the library's clicks and
+  typing go through it a hand's way (the pointer travels, the button is held, keys
+  and filled text come at a person's pace), which takes longer; `?hand=0` turns it
+  off. On a kernel of 0.1.10 or later, code you run in a page is not in the stack or
+  the `caller` of the page's functions; on an older one it is, so read from pages
+  rather than calling into them. Profiles side by side stay real: a window under
+  another stays shown, at full speed, with the focus.
 - `proxyExit` - the address the proxy comes out on, with `exitSeenAt`. With
   `matchProxy` on it is always there and the browser was matched to it; with it off
   nobody is asked at a start, and it is what the last proxy check found, if anything.

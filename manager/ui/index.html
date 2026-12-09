@@ -339,6 +339,14 @@
         (routes are listed at <code>/api</code>), and AI assistants can connect to the MCP endpoint at <code id="mcp-address"></code>.
         Each running profile also has a DevTools address for Puppeteer, Playwright or Selenium — see “Copy DevTools address” on a running profile.</p>
     </div>
+    <div class="panel">
+      <h2>AI assistant</h2>
+      <p class="hint">Paste this into an AI assistant (Claude, ChatGPT, Cursor, …) to have it drive Proteus: it says where the Proteus
+        skill is on this computer, how to reach the manager, and what Proteus gives a script that drives a profile.</p>
+      <p class="hint" id="skill-path"></p>
+      <textarea id="ai-prompt" readonly rows="14" spellcheck="false" style="width:100%;font:12px/1.45 ui-monospace,Consolas,monospace;resize:vertical"></textarea>
+      <div class="row"><button class="button primary" type="button" id="copy-ai-prompt">Copy the prompt</button></div>
+    </div>
   </section>
 </main>
 
@@ -1203,6 +1211,24 @@ $('settings').addEventListener('submit', async (event) => {
 });
 $('api-address').textContent = location.origin + '/api';
 $('mcp-address').textContent = location.origin + '/mcp';
+async function loadAiPrompt() {
+  try {
+    const answer = await api('GET', '/api/ai-prompt');
+    $('ai-prompt').value = answer.prompt;
+    $('skill-path').textContent = answer.skillPath ? `The skill: ${answer.skillPath}` : 'The skill is not in this Proteus folder; the prompt says where to find it.';
+  } catch (error) {
+    $('ai-prompt').value = error.message;
+  }
+}
+$('copy-ai-prompt').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('ai-prompt').value);
+    toast('Copied. Paste it into your AI assistant.');
+  } catch {
+    $('ai-prompt').select();
+    toast('Select all and copy it by hand.', true);
+  }
+});
 
 $('details-close').addEventListener('click', () => $('details').close());
 $('reads-close').addEventListener('click', () => $('reads-dialog').close());
@@ -1214,7 +1240,7 @@ $('reads-clear').addEventListener('click', async () => {
 });
 
 show(['profiles', 'devices', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'profiles');
-Promise.all([loadProfiles(), loadSettings(), loadFingerprints()]).catch((error) => toast(error.message, true));
+Promise.all([loadProfiles(), loadSettings(), loadFingerprints(), loadAiPrompt()]).catch((error) => toast(error.message, true));
 api('GET', '/api/health').then((health) => { $('proteus-version').textContent = health.version || 'not a release (from source)'; })
     .catch(() => { $('proteus-version').textContent = '?'; });
 setInterval(() => loadProfiles().catch(() => {}), 4000);

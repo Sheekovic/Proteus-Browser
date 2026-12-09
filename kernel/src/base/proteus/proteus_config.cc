@@ -393,6 +393,7 @@ Config LoadConfig() {
   config.audio_noise = dict->FindBool("audioNoise").value_or(false);
   config.canvas_block = dict->FindBool("canvasBlock").value_or(false);
   config.audio_block = dict->FindBool("audioBlock").value_or(false);
+  config.keep_focus = dict->FindBool("keepFocus").value_or(false);
   config.canvas_noise = config.canvas_noise || config.canvas_block;
   config.audio_noise = config.audio_noise || config.audio_block;
   if (const DictValue* webgpu = dict->FindDict("webgpu")) {

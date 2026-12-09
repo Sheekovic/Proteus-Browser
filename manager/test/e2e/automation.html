@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <title>What a page can tell about automation</title>
 <button id="target" style="position:absolute;left:300px;top:200px;width:160px;height:60px">target</button>
+<input id="field" autocomplete="off">
 <script>
 // What a detection script looks at to tell a browser driven by a program from one
 // driven by a person. Everything is collected into window.signals, which the test
@@ -48,6 +49,19 @@ document.getElementById('target').addEventListener('click', (event) => {
 });
 let moves = 0;
 document.addEventListener('mousemove', () => { signals.moves = ++moves; });
+// How long the button was down, and the pace of keys typed into the field.
+let downAt = 0;
+document.addEventListener('mousedown', (event) => { downAt = event.timeStamp; });
+document.addEventListener('mouseup', (event) => { signals.held = Math.round(event.timeStamp - downAt); });
+let keyAt = 0;
+signals.keys = 0;
+document.addEventListener('keydown', (event) => {
+  if (keyAt > 0) signals.shortestGap = Math.min(signals.shortestGap ?? 1e9, Math.round(event.timeStamp - keyAt));
+  keyAt = event.timeStamp;
+  signals.keys++;
+});
+// Whether the page had the focus while it was clicked.
+document.addEventListener('mousedown', () => { signals.focusedAtClick = document.hasFocus(); });
 
 const view = () => ({ inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], ratio: devicePixelRatio,
                       screen: [screen.width, screen.height], touch: navigator.maxTouchPoints, agent: navigator.userAgent });

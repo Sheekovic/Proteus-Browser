@@ -51,6 +51,8 @@ common() {  # common <bundle dir>
   mkdir -p "$dir/manager" "$dir/kernel" "$dir/node" "$dir/licenses"
   cp -r "$STAGE/manager/src" "$STAGE/manager/ui" "$STAGE/manager/package.json" "$dir/manager/"
   cp "$STAGE/LICENSE" "$dir/LICENSE.txt"
+  # The skill that teaches an AI assistant to drive Proteus; Settings shows where it is.
+  mkdir -p "$dir/skill" && cp -r "$STAGE/.claude/skills/proteus" "$dir/skill/proteus"
   sed "s/@VERSION@/$VERSION/g" "$STAGE/release/README.txt" > "$dir/README.txt"
   cp "$SRC/LICENSE" "$dir/licenses/Chromium-LICENSE.txt"
   # Licences of what the manager includes (the readings its identities are drawn from).

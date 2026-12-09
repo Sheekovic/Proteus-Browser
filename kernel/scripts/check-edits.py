@@ -49,7 +49,7 @@ for overlay in OVERLAYS:
 # 1. Copies of the files the edits name, edited.
 named = set()
 for script in EDITS:
-    named.update(re.findall(r'"([a-z_0-9/]+/(?:[a-z_0-9]+\.(?:cc|h|mm|css)|BUILD\.gn))"', script.read_text(encoding="utf-8")))
+    named.update(re.findall(r'"([a-z_0-9/-]+/(?:[a-z_0-9-]+\.(?:cc|h|mm|css)|BUILD\.gn))"', script.read_text(encoding="utf-8")))
 for rel in sorted(named - overlaid):
     if (SRC / rel).is_file():
         (SCRATCH / rel).parent.mkdir(parents=True, exist_ok=True)

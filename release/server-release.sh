@@ -39,6 +39,9 @@ BORINGSSL_BASE=ea9f3a34c3
 # So is ANGLE, which draws WebGL (third_party/angle): patch 0037 changes it.
 ANGLE=third_party/angle
 ANGLE_BASE=5325970247
+# And V8, which runs a page's scripts (v8): patch 0080 changes it.
+V8=v8
+V8_BASE=87d7094b57e
 TOOLCHAIN_UPSTREAM=3bfcb536c8
 TOOLCHAIN_OURS=e1fc4eb033
 
@@ -70,8 +73,8 @@ cd "$SRC"
 G="git -c user.name=Proteus -c user.email=proteus@localhost"
 git add -A -- $(cd "$ROOT/stage/src" && find . -type f | sed 's|^\./||')
 # Not BoringSSL's pointer: its changes are commits in its own repository, exported below.
-git add -u -- . ":(exclude)$BORINGSSL"
-for inner in "$BORINGSSL" "$ANGLE"; do
+git add -u -- . ":(exclude)$BORINGSSL" ":(exclude)$V8"
+for inner in "$BORINGSSL" "$ANGLE" "$V8"; do
   if [ -n "$(git -C "$inner" status --short --untracked-files=no)" ]; then
     [ -n "$MESSAGE" ] || { echo "$inner has uncommitted changes: give a commit message"; exit 1; }
     git -C "$inner" add -u
@@ -83,12 +86,13 @@ if ! git diff --cached --quiet; then
   $G commit -q -m "proteus: $MESSAGE"
 fi
 git log --oneline -3
-rm -rf "$ROOT/patches" && mkdir -p "$ROOT/patches/boringssl" "$ROOT/patches/angle"
+rm -rf "$ROOT/patches" && mkdir -p "$ROOT/patches/boringssl" "$ROOT/patches/angle" "$ROOT/patches/v8"
 $G format-patch -q "$BASE_COMMIT" -o "$ROOT/patches"
 $G -C "$BORINGSSL" format-patch -q "$BORINGSSL_BASE" -o "$ROOT/patches/boringssl"
 $G -C "$ANGLE" format-patch -q "$ANGLE_BASE" -o "$ROOT/patches/angle"
+$G -C "$V8" format-patch -q "$V8_BASE" -o "$ROOT/patches/v8"
 tar -cf "$ROOT/patches.tar" -C "$ROOT/patches" .
-echo "patches: $(ls "$ROOT/patches"/*.patch | wc -l), for BoringSSL: $(ls "$ROOT/patches/boringssl" | wc -l), for ANGLE: $(ls "$ROOT/patches/angle" | wc -l)"
+echo "patches: $(ls "$ROOT/patches"/*.patch | wc -l), for BoringSSL: $(ls "$ROOT/patches/boringssl" | wc -l), for ANGLE: $(ls "$ROOT/patches/angle" | wc -l), for V8: $(ls "$ROOT/patches/v8" | wc -l)"
 
 echo "== 3. Windows kernel  $(date -u +%FT%TZ)"
 cd "$ROOT"

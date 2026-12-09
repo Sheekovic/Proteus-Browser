@@ -257,6 +257,13 @@ struct BASE_EXPORT Config {
   bool canvas_block = false;
   bool audio_block = false;
 
+  // Whether a page keeps the focus while it is shown, whether or not its window
+  // has the system's focus (patch 0079). A profile driven by a script, or one of
+  // many side by side, would otherwise be a page that is clicked and typed into
+  // while it says it has no focus. A hidden page (a tab behind another) still
+  // loses it, as it does in any browser.
+  bool keep_focus = false;
+
   // WEBGL_debug_renderer_info strings. Empty means "report the real GPU".
   std::string webgl_vendor;
   std::string webgl_renderer;

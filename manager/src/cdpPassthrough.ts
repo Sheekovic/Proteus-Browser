@@ -10,13 +10,16 @@
 // for as long as the profile exists: a script needs the profile's id and nothing else.
 // With ?start=1 a stopped profile is started first.
 //
-// Nothing of the protocol is read or changed here. The opening request is sent on to
-// the browser and the two connections are joined, so a library speaks to the browser
-// itself and what a page can tell is what it can tell of `debuggerUrl`.
+// The opening request is sent on to the browser and the two connections are joined,
+// so a library speaks to the browser itself and what a page can tell is what it can
+// tell of `debuggerUrl`. Only the script's input is read, and given a hand's way
+// (cdpHand.ts): the pointer travels, keys come at a person's pace. With ?hand=0 the two
+// connections are joined unread.
 
 import type { IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
 import type { Duplex } from 'node:stream';
+import { FrameReader, frame, Hand } from './cdpHand.ts';
 
 export const CDP_ROUTE = /^\/api\/profiles\/([^/]+)\/cdp(\/.*)?$/;
 
@@ -84,13 +87,15 @@ export function refuse(socket: Duplex, status: number, message: string): void {
  * goes on as it came, but for two lines: Host names the browser, and Origin is left
  * out (the caller has checked it; the browser refuses any it was not started with).
  */
-export async function join(request: IncomingMessage, socket: Duplex, head: Buffer, debuggerUrl: string, rest: string | undefined): Promise<void> {
+export async function join(request: IncomingMessage, socket: Duplex, head: Buffer, debuggerUrl: string, rest: string | undefined, hand = true): Promise<void> {
   const path = await endpointOf(debuggerUrl, rest);
   const browser = new URL(debuggerUrl);
   const lines = [`GET ${path} HTTP/1.1`, `Host: ${browser.host}`];
   for (let i = 0; i + 1 < request.rawHeaders.length; i += 2) {
     const name = request.rawHeaders[i];
     if (/^(host|origin)$/i.test(name)) continue;
+    // The hand reads the script's messages, so they must not come compressed.
+    if (hand && /^sec-websocket-extensions$/i.test(name)) continue;
     lines.push(`${name}: ${request.rawHeaders[i + 1]}`);
   }
   const upstream = connect(Number(browser.port), browser.hostname);
@@ -115,8 +120,40 @@ export async function join(request: IncomingMessage, socket: Duplex, head: Buffe
     joined = true;
     upstream.setNoDelay(true);
     upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
-    if (head.length > 0) upstream.write(head);
-    upstream.pipe(socket);
-    socket.pipe(upstream);
+    if (!hand) {
+      if (head.length > 0) upstream.write(head);
+      upstream.pipe(socket);
+      socket.pipe(upstream);
+      return;
+    }
+    handed(socket, upstream, head);
   });
+}
+
+/**
+ * The joined connections with a hand between them: the script's messages go through
+ * the hand, the browser's come back but for the answers to the hand's own commands.
+ * Until the browser has answered the opening request its bytes pass as they are.
+ */
+function handed(socket: Duplex, upstream: ReturnType<typeof connect>, head: Buffer): void {
+  const hand = new Hand((text) => upstream.write(frame(1, Buffer.from(text), true)), (raw) => upstream.write(raw));
+  const fromScript = new FrameReader(
+      (opcode, payload) => opcode === 1 ? hand.take(payload.toString('utf8')) : hand.takeRaw(frame(opcode, payload, true)),
+      (raw) => hand.takeRaw(raw));
+  const fromBrowser = new FrameReader(
+      (opcode, payload) => { if (opcode !== 1 || !hand.isOwnAnswer(payload)) socket.write(frame(opcode, payload, false)); },
+      (raw) => socket.write(raw));
+  let opening: Buffer | undefined = Buffer.alloc(0);
+  upstream.on('data', (chunk: Buffer) => {
+    if (opening === undefined) return fromBrowser.push(chunk);
+    opening = Buffer.concat([opening, chunk]);
+    const end = opening.indexOf('\r\n\r\n');
+    if (end < 0) return;
+    socket.write(opening.subarray(0, end + 4));
+    const after = opening.subarray(end + 4);
+    opening = undefined;
+    if (after.length > 0) fromBrowser.push(after);
+  });
+  if (head.length > 0) fromScript.push(head);
+  socket.on('data', (chunk: Buffer) => fromScript.push(chunk));
 }

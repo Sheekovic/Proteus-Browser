@@ -12,6 +12,7 @@ import type { Duplex } from 'node:stream';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { FrameReader } from '../src/cdpHand.ts';
 import { Launcher } from '../src/launcher.ts';
 import { createApiServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -28,6 +29,8 @@ let server: Server;
 let browser: Server;
 let host: string;
 const sockets = new Set<Duplex>();
+/** What the stand-in browser was sent, with when, by the connection's path. */
+const received: { path: string; at: number; message: { id: number; method: string; params: Record<string, unknown> } }[] = [];
 
 /** One unmasked text frame, as a server sends it. */
 function frame(text: string): Buffer {
@@ -53,6 +56,13 @@ before(async () => {
     socket.write(frame(JSON.stringify({ path: request.url, host: request.headers.host, origin: request.headers.origin ?? null })));
     socket.on('error', () => {});
     sockets.add(socket);
+    // Every command is answered at once, as the browser answers an input event.
+    const reader = new FrameReader((_opcode, payload) => {
+      const message = JSON.parse(payload.toString('utf8'));
+      received.push({ path: request.url ?? '', at: Date.now(), message });
+      socket.write(frame(JSON.stringify({ id: message.id, result: {} })));
+    }, () => {});
+    socket.on('data', (chunk: Buffer) => reader.push(chunk));
   });
   await new Promise<void>((resolve) => browser.listen(BROWSER_PORT, '127.0.0.1', resolve));
 
@@ -156,4 +166,70 @@ test('a web page cannot connect: its Origin and a foreign Host are refused', asy
   assert.equal((await refused(`/api/profiles/${id}/cdp`, { Host: 'evil.example:80' })).status, 403);
   assert.equal((await refused(`/api/profiles/${id}/cdp/devtools/other/0123456789abcdef`)).status, 404);
   assert.equal((await refused('/api/health')).status, 404);
+});
+
+/** Sends commands one after another, as a library does, each when the one before is answered. */
+async function drive(path: string, commands: { method: string; params: Record<string, unknown> }[]): Promise<number[]> {
+  const socket = new WebSocket(`ws://${host}${path}`);
+  const answered: number[] = [];
+  let next: (() => void) | undefined;
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data)) as { id?: number };
+    if (typeof message.id === 'number') {
+      answered.push(message.id);
+      next?.();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve);
+    socket.addEventListener('error', reject);
+  });
+  for (let i = 0; i < commands.length; i++) {
+    const done = new Promise<void>((resolve) => { next = resolve; });
+    socket.send(JSON.stringify({ id: i + 1, sessionId: 'S1', ...commands[i] }));
+    await done;
+  }
+  socket.close();
+  return answered;
+}
+
+const CLICK_AND_TYPE = [
+  { method: 'Input.dispatchMouseEvent', params: { type: 'mouseMoved', x: 500, y: 300, button: 'none', buttons: 0 } },
+  { method: 'Input.dispatchMouseEvent', params: { type: 'mousePressed', x: 500, y: 300, button: 'left', buttons: 1, clickCount: 1 } },
+  { method: 'Input.dispatchMouseEvent', params: { type: 'mouseReleased', x: 500, y: 300, button: 'left', buttons: 0, clickCount: 1 } },
+  { method: 'Runtime.evaluate', params: { expression: '1' } },
+  { method: 'Input.insertText', params: { text: 'Hié' } },
+];
+
+test("a script's click and typing reach the browser a hand's way, and only its own answers come back", async () => {
+  const id = await newProfile();
+  await fetch(`http://${host}/api/profiles/${id}/start`, { method: 'POST' });
+  received.length = 0;
+  const answered = await drive(`/api/profiles/${id}/cdp`, CLICK_AND_TYPE);
+  assert.deepEqual(answered, [1, 2, 3, 4, 5]);
+  const sent = received.filter((entry) => entry.path === ENDPOINT).map((entry) => ({ ...entry.message, at: entry.at }));
+  // The pointer travelled: many moves before the script's own, which ends the way.
+  const moves = sent.filter((m) => m.params.type === 'mouseMoved');
+  assert.ok(moves.length >= 4, `${moves.length} moves`);
+  assert.equal(moves.at(-1)!.id, 1);
+  assert.deepEqual([moves.at(-1)!.params.x, moves.at(-1)!.params.y], [500, 300]);
+  assert.ok(moves.every((m) => (m as unknown as { sessionId: string }).sessionId === 'S1'));
+  // The button was held, and nothing came out of its turn.
+  const pressed = sent.find((m) => m.id === 2)!, released = sent.find((m) => m.id === 3)!;
+  assert.ok(released.at - pressed.at >= 30, `held ${released.at - pressed.at} ms`);
+  assert.deepEqual(sent.filter((m) => m.id <= 5).map((m) => m.id), [1, 2, 3, 4, 5]);
+  // The text was typed: H with Shift, i, and the e with an accent put in alone, last,
+  // under the script's own number.
+  const typed = sent.filter((m) => sent.indexOf(m) > sent.findIndex((x) => x.id === 4));
+  assert.deepEqual(typed.filter((m) => m.params.type === 'keyDown').map((m) => m.params.key), ['H', 'i']);
+  assert.deepEqual(typed.filter((m) => m.params.key === 'Shift').map((m) => m.params.type), ['rawKeyDown', 'keyUp']);
+  assert.deepEqual(typed.at(-1), { ...typed.at(-1)!, id: 5, method: 'Input.insertText', params: { text: 'é' } });
+});
+
+test('?hand=0 joins the two ends unread', async () => {
+  const id = await newProfile();
+  await fetch(`http://${host}/api/profiles/${id}/start`, { method: 'POST' });
+  received.length = 0;
+  assert.deepEqual(await drive(`/api/profiles/${id}/cdp?hand=0`, CLICK_AND_TYPE), [1, 2, 3, 4, 5]);
+  assert.deepEqual(received.filter((entry) => entry.path === ENDPOINT).map((entry) => entry.message.id), [1, 2, 3, 4, 5]);
 });
