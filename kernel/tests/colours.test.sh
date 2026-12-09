@@ -27,6 +27,14 @@ check "a Windows computer's screen: the usual colours, the usual range" "$(field
 check "a Linux computer's the same"                                     "$(field "$LINUX" gamut)/$(field "$LINUX" range)" "100/10"
 check "a Mac's shows P3"                                                "$(field "$MAC" gamut)/$(field "$MAC" range)" "110/10"
 check "an iPhone's shows P3 and a high range"                           "$(field "$IPHONE" gamut)/$(field "$IPHONE" range)" "110/11"
+# Patch 0078: a read screen says what it shows, before the system's rule: two Galaxy
+# phones read a high range on the sRGB gamut, and a Mac's may say it has no P3.
+echo '{"seed": "1", "platform": "Linux armv81", "mobile": {"viewWidth": 384, "viewHeight": 832, "deviceScaleFactor": 2.8125, "maxTouchPoints": 5}, "uaData": {"platform": "Android"}, "screen": {"width": 384, "height": 832, "availWidth": 384, "availHeight": 832, "dynamicRange": "high", "colorGamut": "srgb"}}' > "$WORK/col-phone.json"
+echo "{\"seed\": \"1\", \"platform\": \"MacIntel\", \"screen\": {\"width\": 1536, \"height\": 864, \"availWidth\": 1536, \"availHeight\": 824, \"dynamicRange\": \"standard\", \"colorGamut\": \"srgb\"}}" > "$WORK/col-mac-srgb.json"
+PHONE=$(run colours.html --proteus-config="$WORK/col-phone.json")
+MAC_SRGB=$(run colours.html --proteus-config="$WORK/col-mac-srgb.json" --window-size=1000,700)
+check "a read phone's screen: a high range on the sRGB gamut"          "$(field "$PHONE" gamut)/$(field "$PHONE" range)" "100/11"
+check "a screen that says it has no P3 comes before a Mac's rule"      "$(field "$MAC_SRGB" gamut)/$(field "$MAC_SRGB" range)" "100/10"
 differ "control: without a window the frame is not a window's"          "$(field "$BARE" bars)" "16x95"
 check "a profile without a window has a window's bars"                  "$(field "$WIN" bars)" "16x95"
 check "and those of its scale"                                          "$(field "$SCALED" bars)" "14x94"

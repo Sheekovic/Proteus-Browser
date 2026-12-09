@@ -49,6 +49,15 @@ function fromReadingPage(page, file) {
     hardwareConcurrency: page.navigator.hardwareConcurrency, deviceMemory: page.navigator.deviceMemory,
     webgl: { vendor: page.machine.webgl.vendor, renderer: page.machine.webgl.renderer },
     webglCaps: page.webglCaps, webgpu,
+    screenColours: screenColoursOf(page.media),
+  };
+}
+// What the screen shows, from the media features: kernel patch 0078 answers them so.
+function screenColoursOf(media) {
+  if (!media || typeof media['(dynamic-range: high)'] !== 'boolean') return null;
+  return {
+    dynamicRange: media['(dynamic-range: high)'] ? 'high' : 'standard',
+    colorGamut: media['(color-gamut: rec2020)'] ? 'rec2020' : media['(color-gamut: p3)'] ? 'p3' : 'srgb',
   };
 }
 
@@ -72,6 +81,7 @@ for (const file of files) {
       width: reading.screen.width, height: reading.screen.height, pixelRatio: reading.devicePixelRatio,
       cores: reading.hardwareConcurrency, memory: reading.deviceMemory,
       webgl: card, webglCaps: reading.webglCaps, webgpu: reading.webgpu ?? { vendor: '', architecture: '' },
+      ...(reading.screenColours ? reading.screenColours : {}),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

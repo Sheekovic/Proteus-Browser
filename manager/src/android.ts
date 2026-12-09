@@ -31,7 +31,11 @@ interface Device {
    * itself, what the card can do, and its WebGPU names. A phone from the list below
    * has none of these and reports the limits of the machine it runs on.
    */
-  read?: { webgl: { vendor: string; renderer: string }; webglCaps: WebGLCaps | null; webgpu: { vendor: string; architecture: string } };
+  read?: {
+    webgl: { vendor: string; renderer: string }; webglCaps: WebGLCaps | null; webgpu: { vendor: string; architecture: string };
+    /** What its screen showed, when the reading said (kernel patch 0078). */
+    screenColours?: { dynamicRange: 'high' | 'standard'; colorGamut: 'srgb' | 'p3' | 'rec2020' };
+  };
 }
 
 // All of these use ARM Mali GPUs, whose WebGPU family names (Bifrost, Valhall) are
@@ -48,6 +52,7 @@ const DEVICES: readonly Device[] = [
 interface ReadPhone {
   model: string; width: number; height: number; pixelRatio: number; cores: number; memory: number;
   webgl: { vendor: string; renderer: string }; webglCaps: unknown; webgpu: { vendor: string; architecture: string };
+  dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020';
 }
 /** The phones that were read, as devices a profile can be. */
 const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
@@ -55,7 +60,10 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   model: phone.model, width: phone.width, height: phone.height, pixelRatio: phone.pixelRatio,
   gpu: /ANGLE \([^,]+, ([^,]+),/.exec(phone.webgl.renderer)?.[1] ?? phone.webgl.renderer, gpuFamily: phone.webgpu.architecture,
   cores: phone.cores, memory: Math.min(8, phone.memory),
-  read: { webgl: phone.webgl, webglCaps: cleanWebGLCaps(phone.webglCaps), webgpu: phone.webgpu },
+  read: {
+    webgl: phone.webgl, webglCaps: cleanWebGLCaps(phone.webglCaps), webgpu: phone.webgpu,
+    ...(phone.dynamicRange && phone.colorGamut ? { screenColours: { dynamicRange: phone.dynamicRange, colorGamut: phone.colorGamut } } : {}),
+  },
 }));
 
 /** Every phone a generated identity can be: the ones that were read, and the listed ones. */
@@ -114,7 +122,10 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     },
     hardwareConcurrency: device.cores,
     deviceMemory: device.memory,
-    screen: { width: device.width, height: device.height, availWidth: device.width, availHeight: device.height, colorDepth: 24 },
+    screen: {
+      width: device.width, height: device.height, availWidth: device.width, availHeight: device.height, colorDepth: 24,
+      ...device.read?.screenColours,
+    },
     webgl: device.read?.webgl ?? { vendor: 'Google Inc. (ARM)', renderer: `ANGLE (ARM, ${device.gpu}, OpenGL ES 3.2)` },
     webglCaps: device.read?.webglCaps ?? null,
     webgpu: device.read?.webgpu ?? { vendor: 'arm', architecture: device.gpuFamily },

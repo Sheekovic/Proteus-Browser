@@ -141,6 +141,12 @@ struct BASE_EXPORT ScreenData {
   // still drawn at the machine's scale. 0 means the machine's. Not for phone
   // profiles, whose page area is emulated with a ratio of its own.
   double pixel_ratio = 0;
+  // What the screen shows, for the dynamic-range and color-gamut media features:
+  // 1 a high dynamic range, 0 not, and the gamut 0 sRGB, 1 P3, 2 Rec. 2020. -1
+  // means the system the profile claims decides (patch 0042), as for a phone
+  // whose screen was not read.
+  int dynamic_range = -1;
+  int color_gamut = -1;
 };
 
 // Per-profile identity settings. Every field is optional; an absent field means

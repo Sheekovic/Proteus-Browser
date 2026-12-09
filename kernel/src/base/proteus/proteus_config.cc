@@ -288,6 +288,15 @@ Config LoadConfig() {
     if (pixel_ratio >= 0.5 && pixel_ratio <= 5) {
       data.pixel_ratio = pixel_ratio;
     }
+    const std::string dynamic_range = StringOrEmpty(*screen, "dynamicRange");
+    data.dynamic_range = dynamic_range == "high"       ? 1
+                         : dynamic_range == "standard" ? 0
+                                                       : -1;
+    const std::string color_gamut = StringOrEmpty(*screen, "colorGamut");
+    data.color_gamut = color_gamut == "srgb"      ? 0
+                       : color_gamut == "p3"      ? 1
+                       : color_gamut == "rec2020" ? 2
+                                                  : -1;
     if (data.width > 0 && data.height > 0) {
       config.screen = data;
     }

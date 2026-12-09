@@ -68,6 +68,13 @@ export interface ScreenInfo {
   devicePixelRatio?: number;
   /** Where the work area starts from the top: the height of a Mac's menu bar. Absent means 0. */
   availTop?: number;
+  /**
+   * What the screen shows, for the dynamic-range and color-gamut media features, as a
+   * phone that was read answered them. Absent means what the profile's system shows
+   * (kernel patches 0042 and 0078).
+   */
+  dynamicRange?: 'high' | 'standard';
+  colorGamut?: 'srgb' | 'p3' | 'rec2020';
 }
 
 export interface ProxySettings {
@@ -384,6 +391,12 @@ export function validateProfile(profile: Profile, chosen: { deviceMemory?: boole
   }
   if (s.availTop !== undefined && !isIntInRange(s.availTop, 0, s.height - s.availHeight)) {
     fail('screen.availTop must fit between the work area and the screen');
+  }
+  if (s.dynamicRange !== undefined && s.dynamicRange !== 'high' && s.dynamicRange !== 'standard') {
+    fail('screen.dynamicRange must be "high" or "standard"');
+  }
+  if (s.colorGamut !== undefined && !['srgb', 'p3', 'rec2020'].includes(s.colorGamut)) {
+    fail('screen.colorGamut must be "srgb", "p3" or "rec2020"');
   }
   if (profile.mobile !== null) {
     const m = profile.mobile;
