@@ -338,6 +338,17 @@ window.read = async () => {
       'ActiveBorder', 'ActiveCaption', 'AppWorkspace', 'Background', 'ButtonHighlight', 'ButtonShadow', 'CaptionText', 'InactiveBorder', 'InactiveCaption', 'InactiveCaptionText', 'InfoBackground', 'InfoText', 'Menu', 'MenuText', 'Scrollbar', 'ThreeDDarkShadow', 'ThreeDFace', 'ThreeDHighlight', 'ThreeDLightShadow', 'ThreeDShadow', 'Window', 'WindowFrame', 'WindowText']) {
       probe.style.color = ''; probe.style.color = name; answers[name] = getComputedStyle(probe).color; }
     probe.remove(); return answers; });
+  // How wide a text field is when only its font says so, with the numbers it is made
+  // from: the letter x, the digit zero and the font's ascent, at 16px, regular and bold.
+  await safe('fieldWidths', () => { const answers = {}; const canvas = document.createElement('canvas').getContext('2d');
+    const families = ['', 'Helvetica', 'Helvetica Neue', 'Times', 'Times New Roman', 'Courier', 'Courier New', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Menlo', 'Monaco', 'Geneva', 'Lucida Grande', 'Avenir', 'Avenir Next', 'Futura', 'Gill Sans', 'Optima', 'Palatino', 'Baskerville', 'Didot', 'American Typewriter', 'Andale Mono', 'Comic Sans MS', 'Impact', 'SF Pro', 'system-ui', '-apple-system', 'serif', 'sans-serif', 'monospace'];
+    for (const family of families) { for (const weight of [400, 700]) {
+      const font = family === '' ? '' : `${weight} 16px ${/^(serif|sans-serif|monospace|system-ui|-apple-system)$/.test(family) ? family : JSON.stringify(family)}`;
+      const width = (tag) => { const field = document.createElement(tag); field.style.cssText = 'padding:0;border:0;overflow:hidden;' + (font ? 'font:' + font : ''); document.body.appendChild(field); const wide = field.getBoundingClientRect().width; field.remove(); return Math.round(wide * 100) / 100; };
+      canvas.font = font || '13.333px Arial'; const x = canvas.measureText('x'); const zero = canvas.measureText('0');
+      answers[(family || '(none)') + '/' + weight] = [width('input'), width('textarea'), Math.round(x.width * 1000) / 1000, Math.round(zero.width * 1000) / 1000, Math.round(x.fontBoundingBoxAscent * 1000) / 1000].join(' ');
+      if (family === '') break; } }
+    return answers; });
   await safe('rtcVideo', () => RTCRtpSender.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcAudio', () => RTCRtpSender.getCapabilities('audio').codecs.map((c) => c.mimeType + ' ' + c.clockRate + ' ' + (c.channels ?? '') + ' ' + (c.sdpFmtpLine ?? '')));
   await safe('rtcVideoReceive', () => RTCRtpReceiver.getCapabilities('video').codecs.map((c) => c.mimeType + ' ' + (c.sdpFmtpLine ?? '')));
