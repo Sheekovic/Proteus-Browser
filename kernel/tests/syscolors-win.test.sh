@@ -71,3 +71,13 @@ show "Mac profile" "$MAC"
 check  "a Mac profile has a Mac's colours"            "$(decode "$(field "$MAC" light)")" '255,0,0|0,0,238|85,26,139|239,239,239|239,239,239|239,239,239|239,239,239|128,128,128|128,188,254,0.6|255,255,255|0,0,0'
 check  "and a Mac's highlighted and selected text"    "$(decode "$(field "$MAC" more)")" '0,0,0|179,215,255|0,0,0'
 check  "in the dark scheme it keeps the machine's"    "$(field "$MAC" dark)" "$(field "$PLAIN" dark)"
+
+# Patch 0084: a Mac profile has a Mac's system fonts: the default ones for menus, small
+# captions and the status bar, and BlinkMacSystemFont is its system-ui.
+FMAC=$(run sysfont.html --proteus-config="$WORK/wcolmac.json")
+show "Mac profile's fonts" "$FMAC"
+check  "a Mac profile's menu font is the default one"  "$(decode "$(field "$FMAC" menu)")" "Arial/16px"
+check  "its small caption font"                        "$(decode "$(field "$FMAC" smallCaption)")" "Arial/16px"
+check  "its status bar font"                           "$(decode "$(field "$FMAC" statusBar)")" "Arial/16px"
+check  "BlinkMacSystemFont is its system-ui"           "$(field "$FMAC" blinkMac)" "$(field "$FMAC" systemUi)"
+differ "control: not so without a Mac profile"         "$(field "$FPLAIN" blinkMac)" "$(field "$FPLAIN" systemUi)"
