@@ -88,8 +88,8 @@ edit(
 )
 edit(
     WINDOW_CC,
-    "    page->GetChromeClient().MoveWindowTo(gfx::Point(x, y), *frame);\n",
-    "    page->GetChromeClient().MoveWindowTo(ProteusMachinePoint(x, y), *frame);\n",
+    "    chrome_client.MoveWindowTo(gfx::Point(x, y), *frame);\n",
+    "    chrome_client.MoveWindowTo(ProteusMachinePoint(x, y), *frame);\n",
 )
 edit(
     WINDOW_CC,

@@ -153,13 +153,9 @@ edit(
 # --- The TLS connection -------------------------------------------------------------
 edit(SOCKET, '#include "base/feature_list.h"\n', '#include "base/feature_list.h"\n' + CONFIG)
 
-# 5. No made-up signature algorithm: Safari has none.
-edit(
-    SOCKET,
-    "    if (base::FeatureList::IsEnabled(features::kTlsGreaseSigalgs)) {\n",
-    "    if (base::FeatureList::IsEnabled(features::kTlsGreaseSigalgs) &&\n"
-    "        !base::proteus::GetConfig().safari_transport) {\n",
-)
+# 5. No made-up signature algorithm: Safari has none. From Chrome 159 the fake one is
+#    BoringSSL's own (no kTlsGreaseSigalgs feature any more), and a ClientHello given its
+#    signature algorithms (SSL_set_proteus_client_hello, below) sends none.
 
 # 6. The groups: Safari also offers P-521. The key shares sent are the same two.
 edit(

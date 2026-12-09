@@ -101,10 +101,10 @@ edit(
 
 edit(
     LAYOUT_CC,
-    "  DCHECK_EQ(keyboard_layout_index, 0U);\n"
+    "  CHECK_EQ(keyboard_layout_index, 0U, base::NotFatalUntil::M163);\n"
     "\n"
     "  ui::KeyboardLayoutEngine* const keyboard_layout_engine =\n",
-    "  DCHECK_EQ(keyboard_layout_index, 0U);\n"
+    "  CHECK_EQ(keyboard_layout_index, 0U, base::NotFatalUntil::M163);\n"
     "\n"
     "  // Patch 0051: Windows gives a US keyboard no yen key, and a backslash for\n"
     "  // the key beside the left Shift.\n"

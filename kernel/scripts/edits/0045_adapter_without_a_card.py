@@ -75,9 +75,7 @@ edit(
     DECODER,
     "    if (use_blocklist() && IsWebGPUAdapterBlocklisted(adapter).blocked) {\n"
     "      return false;\n"
-    "    }\n"
-    "\n"
-    "    const bool is_swiftshader =\n",
+    "    }\n",
     "    // Proteus: see patch 0045.\n"
     "    if (proteus_software_adapter_) {\n"
     "      WebGPUBlocklistOptions software_options;\n"
@@ -90,9 +88,7 @@ edit(
     "    } else if (use_blocklist() &&\n"
     "               IsWebGPUAdapterBlocklisted(adapter).blocked) {\n"
     "      return false;\n"
-    "    }\n"
-    "\n"
-    "    const bool is_swiftshader =\n",
+    "    }\n",
 )
 
 # That adapter splits a shader's work into groups of 4, where a card's are of 8 to 64

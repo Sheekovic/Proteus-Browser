@@ -69,7 +69,7 @@ export interface Reference {
 
 /** Stock Chrome on a computer, the first connection of a new profile (no session to resume). */
 const CHROME_157: Reference = {
-  measuredFrom: 'Chrome 157.0.8103.79 and 158.0.8127.89, Windows 11',
+  measuredFrom: 'Chrome 157.0.8103.79, 158.0.8127.89 and 159.0.8154.59, Windows 11',
   ja4: 't13d1517h2_8daaf6152771_cb7bf5808d99',
   http2: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p',
   extensions: ['0000', '0005', '000a', '000b', '000d', '0010', '0012', '0017', '001b', '0023', '002b', '002d', '0033',
@@ -94,16 +94,17 @@ const SAFARI_REFERENCE = 27;
 
 /** The oldest and newest Chrome major that was measured as a stock browser. */
 const CHROME_REFERENCE_FROM = 157;
-const CHROME_MEASURED_TO = 158;
+const CHROME_MEASURED_TO = 159;
 /** The newest the reference is taken to hold for: the version after, not measured. */
-const CHROME_REFERENCE_TO = 159;
+const CHROME_REFERENCE_TO = 160;
 
 /**
  * The shape the claimed browser makes, when one has been measured for it. Chrome 157
  * was measured as a stock browser, and Chrome 158 (158.0.8127.89, Windows 11) after
  * it: the same fingerprints, extension for extension. 158 puts a fake entry before
  * its signature algorithms where 157 did so only by a trial; a JA4 fingerprint leaves
- * fake entries out, so it does not show there.
+ * fake entries out, so it does not show there. Chrome 159 (159.0.8154.59, Windows 11,
+ * 2026-12-09) made the same fingerprint and HTTP/2 settings again, extension for extension.
  */
 export function referenceFor(claim: Claim): Reference | null {
   if (claim.browser === 'Chrome' && claim.major !== null &&

@@ -37,6 +37,7 @@ edit(
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_Object = window.Object;"\n'
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_Promise = window.Promise;"\n'
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_Proxy = window.Proxy;"\n'
+    '        "window.cdc_adoQpoasnfa76pfcZLmcfl_ShadowRoot = window.ShadowRoot;"\n'
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol = window.Symbol;"\n'
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_JSON = window.JSON;"\n'
     '        "window.cdc_adoQpoasnfa76pfcZLmcfl_Window = window.Window;"\n'
@@ -54,7 +55,7 @@ edit(
     "      return status;\n"
     "  }\n",
     "    // Proteus: stock chromedriver keeps copies of Array, Object, Promise, Proxy,\n"
-    "    // Symbol, JSON and Window on the page here, under fixed names a page can\n"
+    "    // ShadowRoot, Symbol, JSON and Window on the page here, under fixed names a page can\n"
     '    // look for ("cdc_..."). They are not made: the scripts in js/ use the page\'s\n'
     "    // own when the copies are missing.\n"
     "  }\n",

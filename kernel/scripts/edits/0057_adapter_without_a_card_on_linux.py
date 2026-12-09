@@ -95,8 +95,8 @@ edit(
 edit(
     DECODER,
     "  const bool allow_fallback_adapter =\n"
-    "      safety_level_ == webgpu::SafetyLevel::kUnsafe;\n",
-    "  bool allow_fallback_adapter = safety_level_ == webgpu::SafetyLevel::kUnsafe;\n"
+    "      safety_level() == webgpu::SafetyLevel::kUnsafe;\n",
+    "  bool allow_fallback_adapter = safety_level() == webgpu::SafetyLevel::kUnsafe;\n"
     "#if BUILDFLAG(IS_LINUX)\n"
     "  // Proteus: see patch 0057.\n"
     "  allow_fallback_adapter |= proteus_software_adapter_;\n"
