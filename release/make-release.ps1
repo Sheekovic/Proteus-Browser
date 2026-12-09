@@ -1,8 +1,9 @@
 # Makes the release bundles from this working tree with one command.
 #
 # Sends the kernel sources, the manager and the release files to the build server and
-# starts server-release.sh there: Linux kernel and all its tests, patch series, Windows
-# kernel, bundles. That takes from half an hour (nothing in the kernel changed) to
+# starts server-release.sh there: Proteus sources and edits, patch series, Windows
+# kernel, bundle (Proteus is released for Windows only; run kernel\scripts\win-test.sh
+# on the new kernel before publishing). That takes from half an hour (nothing in the kernel changed) to
 # several hours (a full rebuild); the run continues on the server if this window is
 # closed.
 #
@@ -65,13 +66,13 @@ if (-not $Fetch) {
   if ($LASTEXITCODE -ne 0) { throw 'upload failed' }
   scp @ssh -q $bundleTar "${h}:/opt/proteus/release-stage.tar"
   if ($LASTEXITCODE -ne 0) { throw 'upload failed' }
-  foreach ($script in 'kernel\scripts\server-test.sh', 'kernel\scripts\server-build.sh', 'release\server-release.sh') {
+  foreach ($script in 'kernel\scripts\server-apply.sh', 'kernel\scripts\server-test.sh', 'kernel\scripts\server-build.sh', 'release\server-release.sh') {
     scp @ssh -q "$repo\$script" "${h}:/opt/proteus/"
     if ($LASTEXITCODE -ne 0) { throw "upload of $script failed" }
   }
   Invoke-Remote ("cd /opt/proteus && rm -rf stage release-stage && mkdir stage release-stage && " +
       "tar -xf stage.tar -C stage && tar -xf release-stage.tar -C release-stage && " +
-      "sed -i 's/\r`$//' server-test.sh server-build.sh server-release.sh && chmod +x server-*.sh && rm -f release.done && " +
+      "sed -i 's/\r`$//' server-apply.sh server-test.sh server-build.sh server-release.sh && chmod +x server-*.sh && rm -f release.done && " +
       "(nohup setsid ./server-release.sh '$Version' $Jobs '$Message' $(if ($Official) { 'official' }) > release.log 2>&1 < /dev/null &) ; echo started") | Out-Null
   Write-Host "Release $Version started on the build server."
   if ($NoWait) {
@@ -81,7 +82,7 @@ if (-not $Fetch) {
   $shown = 0
   while ($true) {
     Start-Sleep -Seconds 60
-    $lines = @(ssh @ssh $h "grep -a '^== \|RELEASE-OK\| ok=\|^FAIL\|no release' /opt/proteus/release.log; test -f /opt/proteus/release.done && echo exit=`$(cat /opt/proteus/release.done)")
+    $lines = @(ssh @ssh $h "grep -a '^== \|RELEASE-OK\|^FAIL\|EDIT-FAILED' /opt/proteus/release.log; test -f /opt/proteus/release.done && echo exit=`$(cat /opt/proteus/release.done)")
     if ($lines.Count -gt $shown) { $lines[$shown..($lines.Count - 1)] | ForEach-Object { Write-Host $_ }; $shown = $lines.Count }
     if ($lines -match '^exit=') { break }
   }

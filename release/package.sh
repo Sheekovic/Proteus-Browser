@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Assembles the release bundles on the build server from kernels that are already
-# built (out/Win and out/Linux) and from the staged repository files.
+# built (out/Win) and from the staged repository files. Proteus is released for
+# Windows only.
 #
-# Each bundle is one folder that runs as it is: the kernel, the manager, and the
+# The bundle is one folder that runs as it is: the kernel, the manager, and the
 # Node.js runtime the manager needs.
 #
 #   Proteus-<version>-win-x64.zip
-#   Proteus-<version>-linux-x64.tar.xz
 #   SHA256SUMS.txt
 #
 # usage: package.sh <version> <stage dir> <output dir> [official]
 #   <stage dir> holds manager/, release/ and LICENSE from the repository.
-#   official    take the optimised kernels (out/WinOfficial and out/LinuxOfficial, see
-#               server-build.sh) instead of the fast ones
+#   official    take the optimised kernel (out/WinOfficial, see server-build.sh)
+#               instead of the fast one
 set -euo pipefail
 
 VERSION=$1
@@ -21,12 +21,12 @@ OUT=$(realpath -m "$3")
 FLAVOUR=${4:-}
 SRC=/opt/proteus/chromium/src
 case "$FLAVOUR" in
-  "")       KERNEL_WIN="$SRC/out/Win";         KERNEL_LIN="$SRC/out/Linux" ;;
-  official) KERNEL_WIN="$SRC/out/WinOfficial"; KERNEL_LIN="$SRC/out/LinuxOfficial" ;;
+  "")       KERNEL_WIN="$SRC/out/Win" ;;
+  official) KERNEL_WIN="$SRC/out/WinOfficial" ;;
   *) echo "unknown flavour $FLAVOUR" >&2; exit 2 ;;
 esac
-[ -f "$KERNEL_WIN/chrome.exe" ] && [ -f "$KERNEL_LIN/chrome" ] && [ -f "$KERNEL_WIN/chromedriver.exe" ] && [ -f "$KERNEL_LIN/chromedriver" ] || { echo "there is no built kernel in $KERNEL_WIN and $KERNEL_LIN" >&2; exit 1; }
-echo "kernels: $KERNEL_WIN, $KERNEL_LIN"
+[ -f "$KERNEL_WIN/chrome.exe" ] && [ -f "$KERNEL_WIN/chromedriver.exe" ] || { echo "there is no built kernel in $KERNEL_WIN" >&2; exit 1; }
+echo "kernel: $KERNEL_WIN"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
@@ -45,7 +45,7 @@ node_file() {  # node_file <suffix>  -> downloads and verifies, prints the path
   echo "$WORK/$name"
 }
 
-# --- What both bundles share.
+# --- What the bundle holds besides the kernel.
 common() {  # common <bundle dir>
   local dir=$1
   mkdir -p "$dir/manager" "$dir/kernel" "$dir/node" "$dir/licenses"
@@ -86,24 +86,5 @@ sed 's/\r$//; s/$/\r/' "$STAGE/release/install.ps1" > "$WIN/install.ps1"
 # The icon of the shortcuts an install makes.
 cp "$STAGE/branding/proteus.ico" "$WIN/proteus.ico"
 (cd "$WORK/win" && zip -q -r -9 "$OUT/Proteus-$VERSION-win-x64.zip" Proteus)
-
-# --- Linux
-LIN="$WORK/linux/Proteus"
-common "$LIN"
-(cd "$KERNEL_LIN" && cp --parents chrome chromedriver chrome_crashpad_handler ./*.pak icudtl.dat v8_context_snapshot.bin \
-    libEGL.so libGLESv2.so libvk_swiftshader.so vk_swiftshader_icd.json libvulkan.so.1 \
-    locales/*.pak "$LIN/kernel/")
-[ -d "$KERNEL_LIN/MEIPreload" ] && cp -r "$KERNEL_LIN/MEIPreload" "$LIN/kernel/"
-rm -f "$LIN/kernel/headless_command_resources.pak"
-strip --strip-unneeded "$LIN/kernel/chrome" "$LIN/kernel/chromedriver" "$LIN/kernel/chrome_crashpad_handler" "$LIN"/kernel/*.so "$LIN/kernel/libvulkan.so.1"
-NODE_LIN=$(node_file "linux-x64.tar.xz")
-mkdir "$WORK/node-linux"
-tar -xJf "$NODE_LIN" -C "$WORK/node-linux"
-cp "$WORK"/node-linux/node-*/bin/node "$LIN/node/"
-cp "$WORK"/node-linux/node-*/LICENSE "$LIN/licenses/Node.js-LICENSE.txt"
-sed 's/\r$//' "$STAGE/release/start-proteus.sh" > "$LIN/start-proteus.sh"
-sed 's/\r$//' "$STAGE/release/linux-sandbox.sh" > "$LIN/linux-sandbox.sh"
-chmod +x "$LIN/start-proteus.sh" "$LIN/linux-sandbox.sh" "$LIN/kernel/chrome" "$LIN/kernel/chromedriver" "$LIN/kernel/chrome_crashpad_handler" "$LIN/node/node"
-(cd "$WORK/linux" && tar -cf - Proteus | xz -T0 -6 > "$OUT/Proteus-$VERSION-linux-x64.tar.xz")
 
 (cd "$OUT" && sha256sum Proteus-"$VERSION"-* > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -la)

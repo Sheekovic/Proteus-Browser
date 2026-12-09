@@ -2,23 +2,23 @@
 # Runs on the Linux build server, started by make-release.ps1. Turns the staged
 # repository into release bundles in one go:
 #
-#   1. applies the staged kernel sources and edits, rebuilds the Linux kernel and
-#      runs every kernel test on it;
+#   1. applies the staged kernel sources and edits to the Chromium checkout;
 #   2. records kernel changes that are not committed yet as one commit in the Chromium
 #      checkout and exports the whole patch series;
-#   3. builds the Windows kernel;
-#   4. assembles the bundles (package.sh).
+#   3. builds the Windows kernel (the optimised one for an official release);
+#   4. assembles the Windows bundle (package.sh).
 #
-# A failing step stops the run: no bundle is made from a kernel that failed a test.
+# Proteus is released for Windows only. The kernel tests are run on the Windows kernel
+# (kernel/scripts/win-test.sh) before a release is published.
+#
+# A failing step stops the run.
 #
 # usage: server-release.sh <version> <jobs> [commit message for uncommitted kernel changes] [official]
-#   official   the bundles hold the optimised kernels: after the steps above, both are
-#              built in folders of their own (many hours when the kernel changed) and
-#              the bundles are made from those. The tests of step 1 ran on the fast
-#              Linux build of the same sources.
+#   official   the bundle holds the optimised kernel, built in a folder of its own
+#              (many hours when the kernel changed).
 #   /opt/proteus/stage          kernel src/, tests/, edits/  (as push-and-test.ps1 stages them)
 #   /opt/proteus/release-stage  manager/, release/, LICENSE
-# Writes /opt/proteus/release.log (by its caller), release-tests.log and, when
+# Writes /opt/proteus/release.log (by its caller), release-apply.log and, when
 # finished, release.done holding the exit code. Bundles land in /opt/proteus/release-out.
 set -uo pipefail
 
@@ -50,23 +50,13 @@ trap 'echo $? > "$ROOT/release.done"' EXIT
 set -e
 cd "$ROOT"
 
-echo "== 1. Linux kernel and its tests  $(date -u +%FT%TZ)"
-: > release-tests.log
-FAILED=0
-for file in stage/tests/*.test.sh; do
-  name=$(basename "$file" .test.sh)
-  case "$name" in *-win) continue ;; esac       # Tests for the Windows kernel.
-  # The first run applies the sources and rebuilds; the others find nothing to build.
-  if ./server-test.sh "$name" "$JOBS" > "release-test-$name.log" 2>&1; then result=ok; else result=FAILED; FAILED=1; fi
-  echo "$name $result ok=$(grep -ac '^ok' "release-test-$name.log") fail=$(grep -ac '^FAIL' "release-test-$name.log")" | tee -a release-tests.log
-  grep -a '^FAIL\|EDIT-FAILED' "release-test-$name.log" | cut -c1-200 | tee -a release-tests.log || true
-  if grep -aq 'EDIT-FAILED\|^FAILED:' "release-test-$name.log"; then
-    # The kernel itself did not build: the remaining tests would only repeat that.
-    grep -a -A20 '^FAILED:' "release-test-$name.log" | cut -c1-400 | head -60
-    exit 1
-  fi
-done
-[ $FAILED -eq 0 ] || { echo "kernel tests failed: no release"; exit 1; }
+echo "== 1. Proteus sources and edits  $(date -u +%FT%TZ)"
+# The kernel tests run on the Windows kernel itself (kernel/scripts/win-test.sh), on
+# a Windows machine before the release is published: there is no Linux kernel any more.
+if ! bash ./server-apply.sh > release-apply.log 2>&1; then
+  tail -n 40 release-apply.log
+  exit 1
+fi
 
 echo "== 2. patch series  $(date -u +%FT%TZ)"
 cd "$SRC"
@@ -96,22 +86,12 @@ echo "patches: $(ls "$ROOT/patches"/*.patch | wc -l), for BoringSSL: $(ls "$ROOT
 
 echo "== 3. Windows kernel  $(date -u +%FT%TZ)"
 cd "$ROOT"
-bash ./server-build.sh win "$JOBS" "$TOOLCHAIN_UPSTREAM" "$TOOLCHAIN_OURS" > build-win.log 2>&1 || true
-if [ "$(cat build-win.done)" != "0" ]; then
-  grep -a -A14 'FAILED' build-win.log | cut -c1-500 | head -60
+# The optimised kernel when the release is official, the fast one otherwise.
+LOG="build-win${FLAVOUR:+-$FLAVOUR}"
+bash ./server-build.sh win "$JOBS" "$TOOLCHAIN_UPSTREAM" "$TOOLCHAIN_OURS" $FLAVOUR > "$LOG.log" 2>&1 || true
+if [ "$(cat "$LOG.done")" != "0" ]; then
+  grep -a -A14 'FAILED' "$LOG.log" | cut -c1-500 | head -60
   exit 1
-fi
-
-if [ "$FLAVOUR" = official ]; then
-  # Windows first: it is the kernel most of the people who use this run.
-  for target in win linux; do
-    echo "== 3b. official $target kernel  $(date -u +%FT%TZ)"
-    bash ./server-build.sh "$target" "$JOBS" "$TOOLCHAIN_UPSTREAM" "$TOOLCHAIN_OURS" official > "build-$target-official.log" 2>&1 || true
-    if [ "$(cat "build-$target-official.done")" != "0" ]; then
-      grep -a -A14 'FAILED' "build-$target-official.log" | cut -c1-500 | head -60
-      exit 1
-    fi
-  done
 fi
 
 echo "== 4. bundles  $(date -u +%FT%TZ)"
