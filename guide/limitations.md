@@ -230,7 +230,11 @@ Worth knowing before relying on it:
   Galaxy Z Fold7, "x" and "0" are its widths to the thousandth in both fonts and
   both weights. A text field's width follows the phone's from the kernel after 0.1.12
   (edit 0088); before, it was sized as on Windows (182 pixels where the phone has
-  221). So does the height of text (edit 0089): a line in Roboto was set with the
+  221). It is the phone's to a 64th of a pixel, not exactly: the phone counts device
+  pixels (579, which is 220.5714 at its 2.625) and a profile here CSS pixels in
+  64ths (220.578), on any screen scale from the kernel after 0.1.13 (edit 0095; with
+  0.1.13's own kernel the field was narrower on a screen above 100%, 219.97 at 150%
+  for a Galaxy S26 Ultra profile where the phone has 222.58). So does the height of text (edit 0089): a line in Roboto was set with the
   Windows ascent of the font, taller than the phone's (a canvas's
   fontBoundingBoxAscent 17 at 16px, the phone 15). A phone lays a page out in its
   own, smaller pixels, and rounds there: a field's width is now worked out in them

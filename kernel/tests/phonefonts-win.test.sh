@@ -39,8 +39,15 @@ check "bold Roboto is a face of its own, as on the phone" "$(glyphs roboto700)" 
 check "Noto Serif, Android's own"                        "$(glyphs notoSerif400)" "9.25/8.945"
 check "bold Noto Serif"                                  "$(glyphs notoSerif700)" "10.336/8.945"
 check "Arial answered as Roboto, in bold too"            "$(glyphs arial700)" "$(glyphs roboto700)"
-check "a text field in Roboto as wide as on the phone (patch 0088)"      "$(fieldwidth roboto400)" "220.57"
-check "and in bold, as wide again: one file serves every weight there"  "$(fieldwidth roboto700)" "220.57"
+# The phone lays out in device pixels: 579 of them, 220.5714 at 2.625 (220.57). A profile
+# here lays out in CSS pixels, in 64ths: the nearest it holds is 14117/64, 220.578 (220.58).
+check "a text field in Roboto as wide as on the phone (patch 0088)"      "$(fieldwidth roboto400)" "220.58"
+check "and in bold, as wide again: one file serves every weight there"  "$(fieldwidth roboto700)" "220.58"
 check "Roboto as tall as on the phone: hhea, not Windows' ascent (patch 0089)" "$(ascent roboto400)" "15"
 check "Noto Serif as tall"                                "$(ascent notoSerif400)" "15"
 check "a pixel moves to the descent, as on the phone (13.333px)" "$(field "$FONTS_READ" small)" "11"
+
+# Patch 0095: the same on a screen at 150%, where a page is laid out at 1.5 layout pixels
+# a CSS pixel (before, the font was taken half again too large: 219.97 for the S26 Ultra).
+FONTS_ZOOMED=$(run fontgeneric.html --proteus-config="$WORK/phone-fonts.json" --touch-events=enabled --force-device-scale-factor=1.5)
+check "and on a screen at 150%, as wide as on the phone (patch 0095)"   "$(field "$FONTS_ZOOMED" roboto400 | cut -d/ -f3)" "220.57"
