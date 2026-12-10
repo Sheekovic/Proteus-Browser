@@ -1,7 +1,7 @@
 From 7f065a694055601b1399839e6a60237704bc9794 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 22:10:24 +0000
-Subject: [PATCH 76/76] proteus: A Mac profile has the bars of a Mac's window
+Subject: [PATCH 76/79] proteus: A Mac profile has the bars of a Mac's window
  in a window too
 
 ---

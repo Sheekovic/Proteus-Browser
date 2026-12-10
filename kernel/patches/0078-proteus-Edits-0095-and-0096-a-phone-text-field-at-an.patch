@@ -1,0 +1,73 @@
+From 8e1c855a7d2f1851a21ff31ba1c1ec982482affa Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 10 Dec 2026 03:01:10 +0000
+Subject: [PATCH 78/79] proteus: Edits 0095 and 0096: a phone text field at any
+ screen scale; an Android window as wide as its screen
+
+---
+ .../renderer/core/frame/screen_metrics_emulator.cc     |  7 ++++++-
+ .../renderer/core/layout/forms/layout_text_control.cc  | 10 +++++++---
+ 2 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
+index c6a5a58c15..3d19237fe4 100644
+--- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
++++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
+@@ -92,7 +92,12 @@ void ScreenMetricsEmulator::Apply(
+       base::proteus::GetConfig().ua_data &&
+       base::proteus::GetConfig().ua_data->platform == "Android" &&
+       emulation_params_.screen_size.height() > widget_size.height()) {
+-    window_size = gfx::Size(widget_size.width(),
++    // Proteus: see patch 0096. As wide as the screen where the page is
++    // narrower (a Galaxy Z Fold7: a page of 749 on a screen of 750).
++    const int proteus_screen_width = emulation_params_.screen_size.width();
++    window_size = gfx::Size(proteus_screen_width > widget_size.width()
++                                ? proteus_screen_width
++                                : widget_size.width(),
+                             emulation_params_.screen_size.height());
+   }
+ 
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index 59adc2088b..c3e6f770cd 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -578,6 +578,9 @@ bool ProteusPhoneFieldWidth(const ComputedStyle& style,
+   }
+   // Device pixels to a layout pixel: a phone lays a page out in device pixels.
+   const float scale = proteus.mobile_device_scale_factor;
++  // Proteus: see patch 0095. Layout pixels per CSS pixel here: this machine's
++  // screen scale, which the phone's numbers must not take.
++  const float zoom = style.EffectiveZoom() > 0 ? style.EffectiveZoom() : 1.0f;
+   const Font* font = style.GetFont();
+   const SimpleFontData* primary = font ? font->PrimaryFont() : nullptr;
+   if (!primary) {
+@@ -600,7 +603,8 @@ bool ProteusPhoneFieldWidth(const ComputedStyle& style,
+       const int x_max = static_cast<int16_t>((head[40] << 8) | head[41]);
+       const int avg = static_cast<int16_t>((os2[2] << 8) | os2[3]);
+       if (units > 0 && avg > 0 && x_max > x_min) {
+-        const float size = style.GetFontDescription().ComputedSize() * scale;
++        const float size =
++            style.GetFontDescription().ComputedSize() / zoom * scale;
+         average = size * avg / units;
+         average = std::max(average, roundf(average));
+         largest = roundf(static_cast<float>(x_max - x_min) * roundf(size) /
+@@ -611,14 +615,14 @@ bool ProteusPhoneFieldWidth(const ComputedStyle& style,
+   }
+   if (!from_tables) {
+     // The width of "0" (or the machine's own average), and no largest.
+-    average = GetAvgCharWidth(style) * scale;
++    average = GetAvgCharWidth(style) / zoom * scale;
+     largest = 0;
+   }
+   float device = average * characters;
+   if (input && largest > average) {
+     device += largest - average;
+   }
+-  *width = LayoutUnit::FromFloatRound(ceilf(device) / scale);
++  *width = LayoutUnit::FromFloatRound(ceilf(device) / scale * zoom);
+   return true;
+ }
+ 
+-- 
+2.43.0
+

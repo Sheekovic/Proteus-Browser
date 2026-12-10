@@ -1,0 +1,28 @@
+From 0fe24344d08306e7f939b1d9fa17b0a03143b009 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 10 Dec 2026 03:52:04 +0000
+Subject: [PATCH 79/79] proteus: Edit 0097: a phone input at a fractional text
+ size; Android Cutive Mono
+
+---
+ .../blink/renderer/core/layout/forms/layout_text_control.cc   | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index c3e6f770cd..f5e194515a 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -607,8 +607,8 @@ bool ProteusPhoneFieldWidth(const ComputedStyle& style,
+             style.GetFontDescription().ComputedSize() / zoom * scale;
+         average = size * avg / units;
+         average = std::max(average, roundf(average));
+-        largest = roundf(static_cast<float>(x_max - x_min) * roundf(size) /
+-                         units);
++        // Proteus: see patch 0097. At the size as it is, not rounded.
++        largest = roundf(static_cast<float>(x_max - x_min) * size / units);
+         from_tables = true;
+       }
+     }
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
 From f234e94a0119e4f5dbbd3880109ce4506560ed7c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 34/76] proteus: The sizes and places a page gives a window are
+Subject: [PATCH 34/79] proteus: The sizes and places a page gives a window are
  in the page's own pixels
 
 ---

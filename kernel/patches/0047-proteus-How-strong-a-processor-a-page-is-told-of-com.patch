@@ -1,7 +1,7 @@
 From 486e5ce592c71bdec797840132741ca29f629668 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 47/76] proteus: How strong a processor a page is told of comes
+Subject: [PATCH 47/79] proteus: How strong a processor a page is told of comes
  from the profile
 
 ---

@@ -1,0 +1,853 @@
+From f0c4761d005058676b35a3dbdb84ea671a9fa0fe Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 10 Dec 2026 01:27:05 +0000
+Subject: [PATCH 77/79] proteus: Edits 0083 to 0094: Android fonts, line
+ heights, field widths, keyboard, WebGPU limits, ICU data, NFC, pen; Mac
+ fallback field widths
+
+---
+ base/i18n/icu_util.cc                         | 31 ++++++-
+ base/proteus/proteus_config.cc                | 14 ++++
+ base/proteus/proteus_config.h                 | 13 +++
+ chrome/browser/ai/ai_manager.cc               |  5 +-
+ .../browser/chrome_content_browser_client.cc  |  9 ++
+ .../contexts/nfc_permission_context.cc        | 22 ++++-
+ .../keyboard_lock_service_impl.cc             |  8 ++
+ .../native_extension_bindings_system.cc       |  8 ++
+ third_party/angle                             |  2 +-
+ .../blink/renderer/core/css/media_values.cc   |  6 ++
+ .../css/resolver/style_builder_converter.cc   | 18 ++++
+ .../core/frame/screen_metrics_emulator.cc     | 12 +++
+ .../core/layout/forms/layout_text_control.cc  | 83 ++++++++++++++++++-
+ .../core/layout/forms/layout_text_control.h   |  8 ++
+ .../blink/renderer/core/layout/layout_box.cc  |  9 ++
+ .../layout/layout_theme_font_provider_win.cc  |  9 +-
+ .../blink/renderer/core/timing/memory_info.cc |  6 ++
+ .../core/timing/window_performance.cc         |  9 +-
+ .../blink/renderer/modules/ai/availability.cc |  5 +-
+ .../modules/permissions/permission_utils.cc   | 19 +++++
+ .../modules/webgpu/gpu_adapter_info.cc        |  4 +
+ .../modules/webgpu/gpu_supported_limits.cc    | 21 +++++
+ .../renderer/platform/fonts/font_metrics.cc   | 41 +++++++++
+ .../renderer/platform/fonts/font_metrics.h    |  6 ++
+ .../platform/fonts/simple_font_data.cc        |  3 +
+ 25 files changed, 360 insertions(+), 11 deletions(-)
+
+diff --git a/base/i18n/icu_util.cc b/base/i18n/icu_util.cc
+index ebcbcaade9..9bf7e65351 100644
+--- a/base/i18n/icu_util.cc
++++ b/base/i18n/icu_util.cc
+@@ -17,6 +17,7 @@
+ #include <memory>
+ #include <string>
+ 
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/containers/span.h"
+ #include "base/debug/alias.h"
+@@ -141,6 +142,28 @@ MemoryMappedFile::Region g_icudtl_region;
+ const char* g_icu_time_zone_data_dir = kIcuTimeZoneDataDir;
+ #endif  // BUILDFLAG(IS_FUCHSIA)
+ 
++// Proteus: see patch 0091. The ICU data file a profile names on the command
++// line, in the kernel's folder; |fallback| where it names none, or none that
++// is a bare file name ending in .dat.
++std::string ProteusIcuDataFileName(const char* fallback) {
++  if (!CommandLine::InitializedForCurrentProcess()) {
++    return fallback;
++  }
++  const std::string name =
++      CommandLine::ForCurrentProcess()->GetSwitchValueASCII("proteus-icu-data");
++  if (name.size() < 5 || name.size() > 64 ||
++      name.compare(name.size() - 4, 4, ".dat") != 0) {
++    return fallback;
++  }
++  for (const char c : name) {
++    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
++          c == '_' || c == '.')) {
++      return fallback;
++    }
++  }
++  return name;
++}
++
+ void LazyInitIcuDataFile() {
+   if (g_icudtl_pf != kInvalidPlatformFile) {
+     return;
+@@ -166,7 +189,13 @@ void LazyInitIcuDataFile() {
+   UNSAFE_TODO(wcscpy_s(tmp_buffer, data_path.value().c_str()));
+   debug::Alias(tmp_buffer);
+ #endif
+-  data_path = data_path.AppendASCII(kIcuDataFileName);
++  // Proteus: see patch 0091.
++  {
++    const FilePath named =
++        data_path.AppendASCII(ProteusIcuDataFileName(kIcuDataFileName));
++    data_path = PathExists(named) ? named
++                                  : data_path.AppendASCII(kIcuDataFileName);
++  }
+ 
+ #if BUILDFLAG(IS_WIN)
+   // TODO(brucedawson): http://crbug.com/445616
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 033b6c57a1..164aedd8de 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -266,6 +266,19 @@ Config LoadConfig() {
+       value && *value > 0) {
+     config.device_memory = *value;
+   }
++  if (std::optional<double> value = dict->FindDouble("jsHeapSizeLimit");
++      value && *value >= 1 && *value < 1e15) {
++    config.js_heap_size_limit = static_cast<uint64_t>(*value);
++  }
++  if (const DictValue* limits = dict->FindDict("webgpuLimits")) {
++    for (const auto [name, value] : *limits) {
++      if (!name.empty() && (value.is_int() || value.is_double()) &&
++          value.GetDouble() >= 0 && value.GetDouble() < 1e15) {
++        config.webgpu_limits.emplace_back(
++            name, static_cast<uint64_t>(value.GetDouble()));
++      }
++    }
++  }
+   config.user_agent = StringOrEmpty(*dict, "userAgent");
+   config.navigator_platform = StringOrEmpty(*dict, "platform");
+   if (const DictValue* ua_data = dict->FindDict("uaData")) {
+@@ -413,6 +426,7 @@ Config LoadConfig() {
+       config.mobile_device_scale_factor = scale;
+       config.mobile_max_touch_points = touch;
+       config.mobile_pdf_viewer = mobile->FindBool("pdfViewer").value_or(false);
++      config.mobile_pen = mobile->FindBool("pen").value_or(false);
+     }
+   }
+   if (const DictValue* caps = dict->FindDict("webglCaps")) {
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index 7cc5a0780a..eda4e95f7b 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -169,6 +169,16 @@ struct BASE_EXPORT Config {
+   // navigator.deviceMemory, in GiB.
+   std::optional<double> device_memory;
+ 
++  // performance.memory.jsHeapSizeLimit, in bytes: what V8 sets aside for a page's
++  // script on the profile's device (an Android phone's, from its memory; patch 0086).
++  // Absent means the machine's.
++  std::optional<uint64_t> js_heap_size_limit;
++
++  // WebGPU limits of the profile's card, by their names in GPUSupportedLimits
++  // (maxInterStageShaderVariables, ...): an adapter states the smaller of each and
++  // the machine's (patch 0090). A phone's, as it was read. Empty means the machine's.
++  std::vector<std::pair<std::string, uint64_t>> webgpu_limits;
++
+   // navigator.userAgent and the User-Agent request header. Empty means real.
+   std::string user_agent;
+ 
+@@ -309,6 +319,9 @@ struct BASE_EXPORT Config {
+   int mobile_view_height = 0;
+   // Phones other than Android ones keep the built-in PDF viewer plugins.
+   bool mobile_pdf_viewer = false;
++  // The phone has a pen besides its touch screen (a Galaxy S Ultra's S Pen):
++  // (any-pointer: fine) matches (patch 0093).
++  bool mobile_pen = false;
+ 
+   // Identity of a browser from another vendor. |vendor| replaces
+   // navigator.vendor when not empty. |hidden_members| lists, per interface
+diff --git a/chrome/browser/ai/ai_manager.cc b/chrome/browser/ai/ai_manager.cc
+index e04e456feb..40566a127b 100644
+--- a/chrome/browser/ai/ai_manager.cc
++++ b/chrome/browser/ai/ai_manager.cc
+@@ -831,7 +831,10 @@ void AIManager::AddReceiver(
+ // Proteus: see patch 0050.
+ static bool ProteusAnswersAsChrome() {
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+-  return proteus.active && !proteus.mobile && proteus.chrome_object;
++  // And an Android phone's, since patch 0085.
++  return proteus.active && proteus.chrome_object &&
++         (!proteus.mobile ||
++          (proteus.ua_data && proteus.ua_data->platform == "Android"));
+ }
+ 
+ // A fetch that a page started: its request is kept, unanswered, and the profile
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index bc208aa1e2..9c2e7e5ee9 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -3116,6 +3116,15 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+     command_line->AppendSwitchASCII(base::proteus::kConfigDataSwitch,
+                                     proteus_config.serialized);
+   }
++  // Proteus: see patch 0091. Every process loads the profile's ICU data.
++  if (const base::CommandLine& browser_command_line =
++          *base::CommandLine::ForCurrentProcess();
++      browser_command_line.HasSwitch("proteus-icu-data") &&
++      !command_line->HasSwitch("proteus-icu-data")) {
++    command_line->AppendSwitchASCII(
++        "proteus-icu-data",
++        browser_command_line.GetSwitchValueASCII("proteus-icu-data"));
++  }
+   // Proteus: see patch 0043.
+   if (const std::string place = base::proteus::PlaceSwitchValue();
+       !place.empty() &&
+diff --git a/components/permissions/contexts/nfc_permission_context.cc b/components/permissions/contexts/nfc_permission_context.cc
+index 2eb2982156..e99dc40751 100644
+--- a/components/permissions/contexts/nfc_permission_context.cc
++++ b/components/permissions/contexts/nfc_permission_context.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "components/permissions/contexts/nfc_permission_context.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include "build/build_config.h"
+ #include "components/content_settings/browser/page_specific_content_settings.h"
+ #include "components/permissions/permission_decision.h"
+@@ -24,6 +26,13 @@ NfcPermissionContext::NfcPermissionContext(
+ 
+ NfcPermissionContext::~NfcPermissionContext() = default;
+ 
++// Proteus: see patch 0092. Whether the profile is an Android phone's.
++static bool ProteusAndroidProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && proteus.ua_data &&
++         proteus.ua_data->platform == "Android";
++}
++
+ ContentSetting NfcPermissionContext::GetContentSettingStatusInternal(
+     content::RenderFrameHost* render_frame_host,
+     const GURL& requesting_origin,
+@@ -36,6 +45,16 @@ ContentSetting NfcPermissionContext::GetContentSettingStatusInternal(
+   return ContentSettingPermissionContextBase::GetContentSettingStatusInternal(
+       render_frame_host, requesting_origin, embedding_origin);
+ #else
++  // Proteus: see patch 0092. As on Android.
++  if (ProteusAndroidProfile()) {
++    if (!render_frame_host || !render_frame_host->IsInPrimaryMainFrame() ||
++        render_frame_host->GetLastCommittedOrigin().opaque()) {
++      return CONTENT_SETTING_BLOCK;
++    }
++    return ContentSettingPermissionContextBase::
++        GetContentSettingStatusInternal(render_frame_host,
++                                        requesting_origin, embedding_origin);
++  }
+   return CONTENT_SETTING_BLOCK;
+ #endif
+ }
+@@ -43,7 +62,8 @@ ContentSetting NfcPermissionContext::GetContentSettingStatusInternal(
+ void NfcPermissionContext::DecidePermission(
+     std::unique_ptr<PermissionRequestData> request_data,
+     BrowserPermissionCallback callback) {
+-  if (!request_data->user_gesture) {
++  // Proteus: see patch 0092. Refused, and nothing kept.
++  if (!request_data->user_gesture || ProteusAndroidProfile()) {
+     std::move(callback).Run(content::PermissionResult(
+         blink::mojom::PermissionStatus::DENIED,
+         content::PermissionStatusSource::UNSPECIFIED));
+diff --git a/content/browser/keyboard_lock/keyboard_lock_service_impl.cc b/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
+index 7c46656dbd..06dcef6d40 100644
+--- a/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
++++ b/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
+@@ -13,6 +13,7 @@
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/proteus/proteus_config.h"
+ #include "content/browser/keyboard_lock/keyboard_lock_metrics.h"
+ #include "content/browser/renderer_host/render_frame_host_impl.h"
+ #include "content/browser/renderer_host/render_widget_host_impl.h"
+@@ -152,6 +153,13 @@ void KeyboardLockServiceImpl::GetKeyboardLayoutMap(
+     return;
+   }
+   response->status = blink::mojom::GetKeyboardLayoutMapStatus::kSuccess;
++  // Proteus: see patch 0087. Chrome on Android answers with no keys.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.active && proteus.mobile && proteus.ua_data &&
++      proteus.ua_data->platform == "Android") {
++    std::move(callback).Run(std::move(response));
++    return;
++  }
+   response->layout_map = frame_host_impl.GetPage().GetKeyboardLayoutMap();
+ 
+   std::move(callback).Run(std::move(response));
+diff --git a/extensions/renderer/native_extension_bindings_system.cc b/extensions/renderer/native_extension_bindings_system.cc
+index e10caa23e2..ccefcc51fb 100644
+--- a/extensions/renderer/native_extension_bindings_system.cc
++++ b/extensions/renderer/native_extension_bindings_system.cc
+@@ -732,7 +732,15 @@ void NativeExtensionBindingsSystem::UpdateBindingsForContext(
+     // context types, especially on a given platform. Something to think about
+     // for when we generate features.
+     bool is_any_feature_available_to_page = false;
++    // Proteus: see patch 0085. Chrome on Android has no chrome.app.
++    const base::proteus::Config& proteus = base::proteus::GetConfig();
++    const bool proteus_android =
++        proteus.active && proteus.mobile && proteus.ua_data &&
++        proteus.ua_data->platform == "Android";
+     for (std::string_view feature_name : kWebAvailableFeatures) {
++      if (proteus_android && feature_name == "app") {
++        continue;
++      }
+       if (context->GetAvailability(feature_name).is_available()) {
+         // chrome.app is exposed to all webpages, we ignore it for this check.
+         if (feature_name != "app") {
+diff --git a/third_party/angle b/third_party/angle
+index 2ec7b6db14..1e0ddc2d54 160000
+--- a/third_party/angle
++++ b/third_party/angle
+@@ -1 +1 @@
+-Subproject commit 2ec7b6db14f29fe82a4e69f8037811717b9cd92f
++Subproject commit 1e0ddc2d543c1ae9a0bed6d093677f626f56e1eb
+diff --git a/third_party/blink/renderer/core/css/media_values.cc b/third_party/blink/renderer/core/css/media_values.cc
+index 8579f4f93f..47b7753bd7 100644
+--- a/third_party/blink/renderer/core/css/media_values.cc
++++ b/third_party/blink/renderer/core/css/media_values.cc
+@@ -395,6 +395,12 @@ mojom::blink::PointerType MediaValues::CalculatePrimaryPointerType(
+ int MediaValues::CalculateAvailablePointerTypes(LocalFrame* frame) {
+   DCHECK(frame);
+   DCHECK(frame->GetSettings());
++  // Proteus: see patch 0093. A phone's pen is a fine pointer.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (proteus.active && proteus.mobile && proteus.mobile_pen) {
++    return frame->GetSettings()->GetAvailablePointerTypes() |
++           static_cast<int>(mojom::blink::PointerType::kPointerFineType);
++  }
+   return frame->GetSettings()->GetAvailablePointerTypes();
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 27ea09f19a..2e259b0cfc 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -32,6 +32,7 @@
+ #include <utility>
+ 
+ #include "base/notreached.h"
++#include "base/proteus/proteus_config.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/core/css/basic_shape_functions.h"
+ #include "third_party/blink/renderer/core/css/css_alpha_color_value.h"
+@@ -505,6 +506,15 @@ static bool ConvertFontFamilyName(
+   return !family_name.IsNull();
+ }
+ 
++#if !BUILDFLAG(IS_MAC)
++// Proteus: see patch 0084. Whether the profile is a Mac computer's.
++static bool ProteusMacProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && !proteus.mobile && proteus.ua_data &&
++         proteus.ua_data->platform == "macOS";
++}
++#endif
++
+ FontDescription::FamilyDescription StyleBuilderConverterBase::ConvertFontFamily(
+     const CSSValue& value,
+     FontBuilder* font_builder,
+@@ -563,6 +573,14 @@ FontDescription::FamilyDescription StyleBuilderConverterBase::ConvertFontFamily(
+       // If system-ui comes before BlinkMacSystemFont don't use-count.
+       count_blink_mac_system_font = false;
+     }
++#else
++    // Proteus: see patch 0084. A Mac's BlinkMacSystemFont is its system-ui,
++    // as Chrome on a Mac takes it above.
++    if (IsA<CSSFontFamilyValue>(*family) &&
++        family_name == font_family_names::kBlinkMacSystemFont &&
++        ProteusMacProfile()) {
++      family_name = font_family_names::kSystemUi;
++    }
+ #endif
+ 
+     if (desc.generic_family == FontDescription::GenericFamilyType::kNoFamily) {
+diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
+index 9f0a1a816b..c6a5a58c15 100644
+--- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
++++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "third_party/blink/renderer/core/frame/screen_metrics_emulator.h"
+ 
++#include "base/proteus/proteus_config.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "third_party/blink/public/common/widget/visual_properties.h"
+ #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
+@@ -83,6 +84,17 @@ void ScreenMetricsEmulator::Apply(
+   // as there are no window decorations around the widget.
+   if (!emulating_desktop())
+     window_size = widget_size;
++  // Proteus: Chrome on an Android phone has the whole screen for its window,
++  // the status bar and its toolbar above the page in it (a Galaxy read a
++  // window of 384 by 832, its screen, around a page of 384 by 721).
++  if (!emulating_desktop() && !emulation_params_.screen_size.IsEmpty() &&
++      base::proteus::GetConfig().mobile &&
++      base::proteus::GetConfig().ua_data &&
++      base::proteus::GetConfig().ua_data->platform == "Android" &&
++      emulation_params_.screen_size.height() > widget_size.height()) {
++    window_size = gfx::Size(widget_size.width(),
++                            emulation_params_.screen_size.height());
++  }
+ 
+   gfx::Point widget_pos = original_view_rect().origin();
+   gfx::Point window_pos = original_window_rect().origin();
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index c29715ceea..59adc2088b 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -33,6 +33,7 @@
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
+ #include "base/proteus/proteus_config.h"
++#include "third_party/skia/include/core/SkTypeface.h"
+ #include "base/strings/string_util.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
+@@ -335,7 +336,30 @@ bool ProteusMacCharWidths(const ComputedStyle& style,
+   } else if (family == "monospace" || family == "-webkit-monospace") {
+     family = "menlo";
+   } else if (ProteusIsFontFamilyHidden(first)) {
+-    return false;
++    // Proteus: see patch 0094. The first family of the list the profile has,
++    // as the Mac draws with; none, the Mac's standard font, Times.
++    family = "(serif)";
++    for (const FontFamily* item = description.Family().Next(); item;
++         item = item->Next()) {
++      const AtomicString& name = item->FamilyName();
++      if (name.empty() || ProteusIsFontFamilyHidden(name)) {
++        continue;
++      }
++      const std::string next = base::ToLowerASCII(name.Utf8());
++      if (next == "sans-serif" || next == "-webkit-sans-serif") {
++        family = "(sans-serif)";
++      } else if (next == "serif" || next == "-webkit-serif") {
++        family = "(serif)";
++      } else if (next == "monospace" || next == "-webkit-monospace") {
++        family = "menlo";
++      } else if (next == "system-ui") {
++        // Its numbers change with the size, as above: left to the machine.
++        return false;
++      } else {
++        family = next;
++      }
++      break;
++    }
+   }
+   for (const ProteusMacFieldWidths& widths : kProteusMacFieldWidths) {
+     if (family != widths.family) {
+@@ -541,6 +565,63 @@ bool HasValidAvgCharWidth(const Font& font) {
+   return !font_families_with_invalid_char_width_map->Contains(family);
+ }
+ 
++bool ProteusPhoneFieldWidth(const ComputedStyle& style,
++                            int characters,
++                            bool input,
++                            LayoutUnit* width) {
++  // Proteus: see patch 0088.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "Android" ||
++      proteus.mobile_device_scale_factor <= 0) {
++    return false;
++  }
++  // Device pixels to a layout pixel: a phone lays a page out in device pixels.
++  const float scale = proteus.mobile_device_scale_factor;
++  const Font* font = style.GetFont();
++  const SimpleFontData* primary = font ? font->PrimaryFont() : nullptr;
++  if (!primary) {
++    return false;
++  }
++  float average = 0;
++  float largest = 0;
++  bool from_tables = false;
++  if (HasValidAvgCharWidth(*font)) {
++    SkTypeface* typeface = primary->PlatformData().Typeface();
++    uint8_t head[54];
++    uint8_t os2[4];
++    if (typeface &&
++        typeface->getTableData(SkSetFourByteTag('h', 'e', 'a', 'd'), 0,
++                               sizeof(head), head) == sizeof(head) &&
++        typeface->getTableData(SkSetFourByteTag('O', 'S', '/', '2'), 0,
++                               sizeof(os2), os2) == sizeof(os2)) {
++      const int units = (head[18] << 8) | head[19];
++      const int x_min = static_cast<int16_t>((head[36] << 8) | head[37]);
++      const int x_max = static_cast<int16_t>((head[40] << 8) | head[41]);
++      const int avg = static_cast<int16_t>((os2[2] << 8) | os2[3]);
++      if (units > 0 && avg > 0 && x_max > x_min) {
++        const float size = style.GetFontDescription().ComputedSize() * scale;
++        average = size * avg / units;
++        average = std::max(average, roundf(average));
++        largest = roundf(static_cast<float>(x_max - x_min) * roundf(size) /
++                         units);
++        from_tables = true;
++      }
++    }
++  }
++  if (!from_tables) {
++    // The width of "0" (or the machine's own average), and no largest.
++    average = GetAvgCharWidth(style) * scale;
++    largest = 0;
++  }
++  float device = average * characters;
++  if (input && largest > average) {
++    device += largest - average;
++  }
++  *width = LayoutUnit::FromFloatRound(ceilf(device) / scale);
++  return true;
++}
++
+ float GetAvgCharWidth(const ComputedStyle& style) {
+   // Proteus: see patch 0060.
+   float proteus_average = 0;
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.h b/third_party/blink/renderer/core/layout/forms/layout_text_control.h
+index 518dba5658..e484ed049e 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.h
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.h
+@@ -48,6 +48,14 @@ bool ProteusWindowsCharWidths(const ComputedStyle& style,
+                               float* average,
+                               float* largest);
+ bool HasValidAvgCharWidth(const Font& font);
++// Proteus: see patch 0088. In an Android profile, sets |width| to the width
++// Chrome on Android gives a text field of |characters| (an <input> when
++// |input|, else a <textarea>'s columns) in the page's layout units, and
++// returns true. False, and |width| untouched, in any other profile.
++bool ProteusPhoneFieldWidth(const ComputedStyle& style,
++                            int characters,
++                            bool input,
++                            LayoutUnit* width);
+ 
+ void HitInnerEditorElement(const LayoutBox& box,
+                            HTMLElement& inner_editor,
+diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
+index 9e6fceb5fb..2bf4297b70 100644
+--- a/third_party/blink/renderer/core/layout/layout_box.cc
++++ b/third_party/blink/renderer/core/layout/layout_box.cc
+@@ -177,6 +177,12 @@ LayoutUnit TextAreaIntrinsicInlineSize(const HTMLTextAreaElement& textarea,
+     scrollbar_thickness = layout_text_control::ScrollbarThickness(box);
+   }
+ 
++  // Proteus: see patch 0088.
++  LayoutUnit proteus_width;
++  if (layout_text_control::ProteusPhoneFieldWidth(style, textarea.cols(),
++                                                  false, &proteus_width)) {
++    return proteus_width + scrollbar_thickness;
++  }
+   return LayoutUnit(ceilf(layout_text_control::GetAvgCharWidth(style) *
+                           textarea.cols())) +
+          scrollbar_thickness;
+@@ -210,6 +216,9 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
+     float_result += max_char_width - char_width;
+ 
+   LayoutUnit result(ceilf(float_result));
++  // Proteus: see patch 0088.
++  layout_text_control::ProteusPhoneFieldWidth(box.Style(), factor, true,
++                                              &result);
+   if (includes_decoration) {
+     const auto* spin_button =
+         To<HTMLElement>(input.UserAgentShadowRoot()->getElementById(
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+index 272b972ea5..0a1207218f 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+@@ -33,16 +33,17 @@
+ 
+ namespace blink {
+ 
+-// Proteus: see patch 0062. Whether the profile is a Linux computer's or an
+-// Android phone's, which have no fonts of their own for menus, small captions
+-// and the status bar.
++// Proteus: see patches 0062 and 0084. Whether the profile is a Linux or Mac
++// computer's or an Android phone's, which have no fonts of their own for
++// menus, small captions and the status bar.
+ static bool ProteusLinuxProfile() {
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+   if (!proteus.active || !proteus.ua_data) {
+     return false;
+   }
+   return proteus.ua_data->platform == "Android" ||
+-         (!proteus.mobile && proteus.ua_data->platform == "Linux");
++         (!proteus.mobile && (proteus.ua_data->platform == "Linux" ||
++                              proteus.ua_data->platform == "macOS"));
+ }
+ 
+ // Converts |points| to pixels. One point is 1/72 of an inch.
+diff --git a/third_party/blink/renderer/core/timing/memory_info.cc b/third_party/blink/renderer/core/timing/memory_info.cc
+index 2c2ecad0b6..7b5791f4a6 100644
+--- a/third_party/blink/renderer/core/timing/memory_info.cc
++++ b/third_party/blink/renderer/core/timing/memory_info.cc
+@@ -33,6 +33,7 @@
+ #include <limits>
+ 
+ #include "base/memory/raw_ptr_exclusion.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/time/default_tick_clock.h"
+ #include "base/time/time.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+@@ -53,6 +54,11 @@ static void GetHeapSize(HeapInfo& info) {
+   info.total_js_heap_size =
+       heap_statistics.total_physical_size() + heap_statistics.external_memory();
+   info.js_heap_size_limit = heap_statistics.heap_size_limit();
++  // Proteus: see patch 0086. The profile's device's.
++  if (const std::optional<uint64_t>& limit =
++          base::proteus::GetConfig().js_heap_size_limit) {
++    info.js_heap_size_limit = static_cast<size_t>(*limit);
++  }
+ }
+ 
+ class HeapSizeCache {
+diff --git a/third_party/blink/renderer/core/timing/window_performance.cc b/third_party/blink/renderer/core/timing/window_performance.cc
+index 41c58cf4a9..06b266ba77 100644
+--- a/third_party/blink/renderer/core/timing/window_performance.cc
++++ b/third_party/blink/renderer/core/timing/window_performance.cc
+@@ -36,6 +36,7 @@
+ #include <string>
+ 
+ #include "base/containers/span.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -361,7 +362,13 @@ MemoryInfo* WindowPerformance::memory(ScriptState* script_state) const {
+   // course over time about what changes would be implemented) can be found at
+   // https://groups.google.com/a/chromium.org/forum/#!topic/blink-dev/no00RdMnGio,
+   // and the relevant bug is https://crbug.com/807651.
+-  const bool is_locked_to_site = Platform::Current()->IsLockedToSite();
++  // Proteus: see patch 0086. Chrome on Android locks few sites to a process.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  const bool proteus_android = proteus.active && proteus.mobile &&
++                               proteus.ua_data &&
++                               proteus.ua_data->platform == "Android";
++  const bool is_locked_to_site =
++      Platform::Current()->IsLockedToSite() && !proteus_android;
+   auto* memory_info = MakeGarbageCollected<MemoryInfo>(
+       is_locked_to_site ? MemoryInfo::Precision::kPrecise
+                         : MemoryInfo::Precision::kBucketized);
+diff --git a/third_party/blink/renderer/modules/ai/availability.cc b/third_party/blink/renderer/modules/ai/availability.cc
+index edd756f849..1d63912a6c 100644
+--- a/third_party/blink/renderer/modules/ai/availability.cc
++++ b/third_party/blink/renderer/modules/ai/availability.cc
+@@ -21,7 +21,10 @@ using mojom::blink::ModelAvailabilityCheckResult;
+ // Proteus: see patch 0050.
+ bool ProteusDetectorIsDownloadable() {
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+-  return proteus.active && !proteus.mobile && proteus.chrome_object;
++  // And an Android phone's, since patch 0085.
++  return proteus.active && proteus.chrome_object &&
++         (!proteus.mobile ||
++          (proteus.ua_data && proteus.ua_data->platform == "Android"));
+ }
+ 
+ bool ProteusModelIsDownloadable(ModelAvailabilityCheckResult result) {
+diff --git a/third_party/blink/renderer/modules/permissions/permission_utils.cc b/third_party/blink/renderer/modules/permissions/permission_utils.cc
+index 877e3525fa..dac9a1df76 100644
+--- a/third_party/blink/renderer/modules/permissions/permission_utils.cc
++++ b/third_party/blink/renderer/modules/permissions/permission_utils.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <utility>
+ 
++#include "base/proteus/proteus_config.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/mojom/permissions/permission.mojom-blink.h"
+ #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink-forward.h"
+@@ -32,6 +33,13 @@
+ 
+ namespace blink {
+ 
++// Proteus: see patch 0085. Whether the profile is an Android phone's.
++[[maybe_unused]] static bool ProteusAndroidProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && proteus.ua_data &&
++         proteus.ua_data->platform == "Android";
++}
++
+ namespace {
+ 
+ constexpr V8PermissionState::Enum ToPermissionStateEnum(
+@@ -428,6 +436,12 @@ PermissionDescriptorPtr ParsePermissionDescriptor(
+ 
+     case V8PermissionName::Enum::kKeyboardLock: {
+ #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
++      // Proteus: see patch 0085. As Chrome on Android answers.
++      if (ProteusAndroidProfile()) {
++        exception_state.ThrowTypeError(
++            "The Keyboard Lock permission isn't available on this platform.");
++        return nullptr;
++      }
+       return CreatePermissionDescriptor(PermissionName::KEYBOARD_LOCK);
+ #else
+       exception_state.ThrowTypeError(
+@@ -438,6 +452,11 @@ PermissionDescriptorPtr ParsePermissionDescriptor(
+ 
+     case V8PermissionName::Enum::kPointerLock: {
+ #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
++      if (ProteusAndroidProfile()) {
++        exception_state.ThrowTypeError(
++            "The Pointer Lock permission isn't available on this platform.");
++        return nullptr;
++      }
+       return CreatePermissionDescriptor(PermissionName::POINTER_LOCK);
+ #else
+       exception_state.ThrowTypeError(
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+index b519deee1f..50c2bcc67d 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -24,6 +24,10 @@ static uint32_t ProteusSubgroupSize(uint32_t real, bool largest) {
+   if (vendor == "amd") {
+     return 64;
+   }
++  // Proteus: see patch 0090. Adreno 830 and 840, as read.
++  if (vendor == "qualcomm") {
++    return 64;
++  }
+   if (vendor == "intel") {
+     return largest ? 32 : 8;
+   }
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+index 1804a0ca28..ef300ce261 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h"
+ 
++#include "base/proteus/proteus_config.h"
++
+ #include <algorithm>
+ 
+ #include "base/numerics/checked_math.h"
+@@ -72,6 +74,25 @@ constexpr uint64_t UndefinedLimitValue<uint64_t>() {
+ 
+ GPUSupportedLimits::GPUSupportedLimits(const ComboLimits& limits) {
+   limits.UnlinkedCopyTo(&limits_);
++  // Proteus: see patch 0090. The smaller of each limit of the profile's card
++  // and the machine's.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active) {
++    return;
++  }
++  for (const auto& [limit_name, card_value] : proteus.webgpu_limits) {
++#define X(name)                                                    \
++  if (limit_name == #name) {                                       \
++    using T = decltype(limits_.name);                              \
++    if (limits_.name != UndefinedLimitValue<T>() &&                \
++        static_cast<uint64_t>(limits_.name) > card_value) {        \
++      limits_.name = static_cast<T>(card_value);                   \
++    }                                                              \
++    continue;                                                      \
++  }
++    SUPPORTED_LIMITS(X)
++#undef X
++  }
+ }
+ 
+ // static
+diff --git a/third_party/blink/renderer/platform/fonts/font_metrics.cc b/third_party/blink/renderer/platform/fonts/font_metrics.cc
+index 76b58297ea..d3d41a3127 100644
+--- a/third_party/blink/renderer/platform/fonts/font_metrics.cc
++++ b/third_party/blink/renderer/platform/fonts/font_metrics.cc
+@@ -32,6 +32,7 @@
+ #include "base/compiler_specific.h"
+ #include "base/containers/span.h"
+ #include "build/build_config.h"
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
+ #include "third_party/blink/renderer/platform/fonts/vdmx_parser.h"
+ #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+@@ -47,6 +48,37 @@ namespace blink {
+ static const size_t kMaxVDMXTableSize = 1024 * 1024;  // 1 MB
+ #endif
+ 
++bool FontMetrics::ProteusAndroidMetrics(const SkFont& font,
++                                        SkFontMetrics& metrics) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "Android") {
++    return false;
++  }
++  SkTypeface* face = font.getTypeface();
++  uint8_t head[20];
++  uint8_t hhea[10];
++  if (!face ||
++      face->getTableData(SkSetFourByteTag('h', 'e', 'a', 'd'), 0,
++                         sizeof(head), head) != sizeof(head) ||
++      face->getTableData(SkSetFourByteTag('h', 'h', 'e', 'a'), 0,
++                         sizeof(hhea), hhea) != sizeof(hhea)) {
++    return false;
++  }
++  const int units = (head[18] << 8) | head[19];
++  const int ascender = static_cast<int16_t>((hhea[4] << 8) | hhea[5]);
++  const int descender = static_cast<int16_t>((hhea[6] << 8) | hhea[7]);
++  const int line_gap = static_cast<int16_t>((hhea[8] << 8) | hhea[9]);
++  if (units <= 0 || (ascender == 0 && descender == 0)) {
++    return false;
++  }
++  const float scale = font.getSize() / units;
++  metrics.fAscent = -ascender * scale;
++  metrics.fDescent = -descender * scale;
++  metrics.fLeading = line_gap * scale;
++  return true;
++}
++
+ void FontMetrics::AscentDescentWithHacks(
+     float& ascent,
+     float& descent,
+@@ -60,6 +92,9 @@ void FontMetrics::AscentDescentWithHacks(
+ 
+   SkFontMetrics metrics;
+   font.getMetrics(&metrics);
++  // Proteus: see patch 0089.
++  [[maybe_unused]] const bool proteus_android =
++      ProteusAndroidMetrics(font, metrics);
+ 
+   if (ascent_override)
+     metrics.fAscent = -platform_data.size() * ascent_override.value();
+@@ -132,6 +167,12 @@ void FontMetrics::AscentDescentWithHacks(
+       ++descent;
+       --ascent;
+     }
++#else
++    // Proteus: see patch 0089. Chrome on Android positions text by subpixels.
++    if (proteus_android && descent < metrics.fDescent && ascent >= 1) {
++      ++descent;
++      --ascent;
++    }
+ #endif
+   }
+ 
+diff --git a/third_party/blink/renderer/platform/fonts/font_metrics.h b/third_party/blink/renderer/platform/fonts/font_metrics.h
+index 2a72b805c7..a0b696d370 100644
+--- a/third_party/blink/renderer/platform/fonts/font_metrics.h
++++ b/third_party/blink/renderer/platform/fonts/font_metrics.h
+@@ -31,6 +31,7 @@
+ #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+ 
+ class SkFont;
++struct SkFontMetrics;
+ 
+ namespace blink {
+ 
+@@ -214,6 +215,11 @@ class PLATFORM_EXPORT FontMetrics {
+   // fonts, see crbug.com/445830. Also, a potentially better solution for the
+   // subpixel_ascent_descent flag would be to move line layout to LayoutUnit
+   // instead of int boundaries, see crbug.com/707807 and crbug.com/706298.
++  // Proteus: see patch 0089. In an Android profile, sets the ascent, descent
++  // and line gap of |metrics| to the font's hhea table, as Chrome on Android
++  // reads them. True when it did.
++  static bool ProteusAndroidMetrics(const SkFont&, SkFontMetrics&);
++
+   static void AscentDescentWithHacks(
+       float& ascent,
+       float& descent,
+diff --git a/third_party/blink/renderer/platform/fonts/simple_font_data.cc b/third_party/blink/renderer/platform/fonts/simple_font_data.cc
+index 17727d4e7b..ce19479976 100644
+--- a/third_party/blink/renderer/platform/fonts/simple_font_data.cc
++++ b/third_party/blink/renderer/platform/fonts/simple_font_data.cc
+@@ -126,6 +126,9 @@ void SimpleFontData::PlatformInit(bool subpixel_ascent_descent,
+   SkFontMetrics metrics;
+ 
+   font_.getMetrics(&metrics);
++  // Proteus: see patch 0089 (the line gap; the ascent and descent are set in
++  // AscentDescentWithHacks).
++  FontMetrics::ProteusAndroidMetrics(font_, metrics);
+ 
+   float ascent;
+   float descent;
+-- 
+2.43.0
+

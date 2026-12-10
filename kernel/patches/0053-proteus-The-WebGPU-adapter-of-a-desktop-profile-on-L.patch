@@ -1,7 +1,7 @@
 From cf372fbb9ed0c57c83160464d261d02e249ae516 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 53/76] proteus: The WebGPU adapter of a desktop profile on
+Subject: [PATCH 53/79] proteus: The WebGPU adapter of a desktop profile on
  Linux reads less like the software device it is
 
 ---

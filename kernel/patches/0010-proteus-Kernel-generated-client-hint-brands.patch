@@ -1,7 +1,7 @@
 From 795dbbb7e8d0e317a04e2470e458358b94cf50ed Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 10/76] proteus: Kernel-generated client hint brands
+Subject: [PATCH 10/79] proteus: Kernel-generated client hint brands
 
 ---
  .../embedder_support/user_agent_utils.cc      | 33 ++++++++++++++++---
