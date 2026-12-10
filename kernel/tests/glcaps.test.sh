@@ -31,6 +31,11 @@ CAPS=$(run glcaps.html --proteus-config="$WORK/caps.json")
 # one fewer than WebGL 2 asks of a browser.
 echo '{"seed": "1", "webglCaps": {"2": {"p": {"35375": 23}}}}' > "$WORK/bindings.json"
 BINDINGS=$(run glcaps.html --proteus-config="$WORK/bindings.json")
+# Patch 0103: a phone's list names its card's texture compression in its own order.
+echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5},
+       "uaData": {"platform": "Android"},
+       "webglCaps": {"1": {"e": ["WEBGL_compressed_texture_astc", "EXT_texture_filter_anisotropic", "WEBGL_debug_renderer_info"]}}}' > "$WORK/phonecaps.json"
+PHONECAPS=$(run glcaps.html --proteus-config="$WORK/phonecaps.json")
 GPU_FLAGS="--disable-gpu"
 show "plain" "$PLAIN"
 show "profile" "$CAPS"
@@ -57,6 +62,10 @@ check  "WebGL 1: only the card's extensions are listed" "$(field "$CAPS" gl1ExtC
 check  "WebGL 1: a listed extension works"         "$(field "$CAPS" gl1_EXT_texture_filter_anisotropic)" "true/true"
 check  "WebGL 1: an unlisted one is gone"          "$(field "$CAPS" gl1_OES_element_index_uint)" "false/false"
 check  "WebGL 1: one the real GPU lacks is not invented" "$(field "$CAPS" gl1_NOT_A_real_extension)" "false/false"
+check  "a phone lists its card's ASTC, in its own order" "$(field "$PHONECAPS" gl1ExtFirst)" "WEBGL_compressed_texture_astc"
+check  "and its other extensions as a computer's would" "$(field "$PHONECAPS" gl1_EXT_texture_filter_anisotropic)" "true/true"
+check  "a phone lists three, as its capabilities do"   "$(field "$PHONECAPS" gl1ExtCount)" "3"
+check  "control: a computer's list has no ASTC it lacks" "$(field "$CAPS" gl1_WEBGL_compressed_texture_astc)" "false/false"
 check  "WebGL 1: vertex high float precision"      "$(field "$CAPS" gl1VertexHighFloat)" "107/108/109"
 check  "WebGL 1: fragment low int precision"       "$(field "$CAPS" gl1FragmentLowInt)" "210/211/212"
 check  "WebGL 1: getParameter is still native"     "$(field "$CAPS" gl1Native)" "true"

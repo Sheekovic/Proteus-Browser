@@ -36,6 +36,8 @@ document.body.innerText = 'RESULT ' + [
   'dark=' + encodeURIComponent(dark),
   'more=' + encodeURIComponent(read('light', MORE)),
   'phone=' + encodeURIComponent(read('light', PHONE)),
+  'moredark=' + encodeURIComponent(read('dark', MORE)),
+  'phonedark=' + encodeURIComponent(read('dark', PHONE)),
   'select=' + select,
   'slider=' + slider,
 ].join(' ');

@@ -53,6 +53,11 @@ check  "and its highlighted and selected text"               "$(decode "$(field 
 check  "its accent and borders are a phone's"                "$(decode "$(field "$PHONE" phone)")" '238,238,238|238,238,238|118,118,118|118,118,118|118,118,118|118,118,118'
 check  "an Android profile's menu font is the default one"    "$(decode "$(field "$FPHONE" menu)")" "Arial/16px"
 
+# Patch 0101: and the colours three phones were read to have in the dark scheme.
+check  "in the dark scheme its highlight is a phone's"         "$(decode "$(field "$PHONE" dark)" | cut -d'|' -f9)" "85,163,254,0.6"
+check  "its dark accent and borders are a phone's"             "$(decode "$(field "$PHONE" phonedark)")" '238,238,238|238,238,238|107,107,107|107,107,107|107,107,107|107,107,107'
+check  "and its dark highlighted text"                         "$(decode "$(field "$PHONE" moredark)" | cut -d'|' -f1)" "59,59,59"
+
 # Patch 0063: an Android profile's system-ui is Roboto, drawn here with Courier New,
 # which every Windows has and which is not Segoe UI.
 echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}, "uaData": {"platform": "Android"}, "fonts": ["Roboto", "Arial"], "fontAliases": {"Roboto": ["Courier New"]}}' > "$WORK/wuiphone.json"
@@ -81,3 +86,26 @@ check  "its small caption font"                        "$(decode "$(field "$FMAC
 check  "its status bar font"                           "$(decode "$(field "$FMAC" statusBar)")" "Arial/16px"
 check  "BlinkMacSystemFont is its system-ui"           "$(field "$FMAC" blinkMac)" "$(field "$FMAC" systemUi)"
 differ "control: not so without a Mac profile"         "$(field "$FPLAIN" blinkMac)" "$(field "$FPLAIN" systemUi)"
+
+# Patch 0102: an iPhone profile (a phone's, no client hints, an iPhone's user agent) has
+# the colours Safari on an iPhone was read to give.
+IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1'
+echo "{\"seed\": \"1\", \"mobile\": {\"viewWidth\": 440, \"viewHeight\": 956, \"deviceScaleFactor\": 3, \"maxTouchPoints\": 5}, \"userAgent\": \"$IPHONE_UA\"}" > "$WORK/wcoliphone.json"
+IPH=$(run syscolors.html --proteus-config="$WORK/wcoliphone.json")
+show "iPhone profile" "$IPH"
+check  "an iPhone profile has Safari's colours"        "$(decode "$(field "$IPH" light)" | cut -d'|' -f1-9)" '255,0,0|0,0,238|85,26,139|192,192,192|192,192,192|192,192,192|192,192,192|128,128,128|181,213,255'
+check  "Safari's accent and borders"                   "$(decode "$(field "$IPH" phone)")" '0,122,255|0,0,0|255,255,255|255,255,255|255,255,255|255,255,255'
+check  "Safari's highlighted text and selected item"   "$(decode "$(field "$IPH" more)" | cut -d'|' -f1-2)" '0,0,0|192,192,192'
+check  "in the dark scheme Safari's active text"       "$(decode "$(field "$IPH" dark)" | cut -d'|' -f1)" '255,158,158'
+check  "and a black canvas"                            "$(decode "$(field "$IPH" dark)" | cut -d'|' -f10)" '0,0,0'
+differ "control: an Android profile's are not"         "$(field "$PHONE" phone)" "$(field "$IPH" phone)"
+
+# Patch 0105: an iPhone profile's system font keywords are Safari's.
+FIPH=$(run sysfont.html --proteus-config="$WORK/wcoliphone.json")
+show "iPhone profile's fonts" "$FIPH"
+check  "an iPhone profile's caption is system-ui at 13px"  "$(decode "$(field "$FIPH" caption)")" "system-ui/13px"
+check  "its message box too"                               "$(decode "$(field "$FIPH" messageBox)")" "system-ui/13px"
+check  "its small caption at 12px"                         "$(decode "$(field "$FIPH" smallCaption)")" "system-ui/12px"
+check  "its menu font is -apple-menu at 14px"              "$(decode "$(field "$FIPH" menu)")" "-apple-menu/14px"
+check  "its status bar font is -apple-status-bar at 17px"  "$(decode "$(field "$FIPH" statusBar)")" "-apple-status-bar/17px"
+check  "a Windows profile keeps Windows' caption"          "$(field "$FWIN" caption)" "$(field "$FPLAIN" caption)"

@@ -73,6 +73,16 @@ GPROF=$(run voices.html --proteus-config="$WORK/voices.json")
 echo '{"seed": "1", "webgpu": {"vendor": "qualcomm", "architecture": "adreno-8xx"},
        "webgpuLimits": {"maxInterStageShaderVariables": 3, "maxTextureDimension2D": 999999999}}' > "$WORK/adreno.json"
 GADRENO=$(run voices.html --proteus-config="$WORK/adreno.json")
+# Patch 0104: a phone's card lists only its own features and asks the larger alignment,
+# and an iPhone's names its card as Safari does.
+echo '{"seed": "1", "webgpu": {"vendor": "qualcomm", "architecture": "adreno-8xx"},
+       "webgpuFeatures": ["depth-clip-control", "texture-compression-etc2"],
+       "webgpuLimits": {"minStorageBufferOffsetAlignment": 4096}}' > "$WORK/adrenofeat.json"
+GFEAT=$(run voices.html --proteus-config="$WORK/adrenofeat.json")
+echo '{"seed": "1", "mobile": {"viewWidth": 440, "viewHeight": 956, "deviceScaleFactor": 3, "maxTouchPoints": 5},
+       "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
+       "webgpu": {"vendor": "apple", "architecture": "apple"}}' > "$WORK/iphonegpu.json"
+GIPH=$(run voices.html --proteus-config="$WORK/iphonegpu.json")
 GPU_FLAGS="--disable-gpu"
 echo "plain   webgpu: $(decode "$(field "$GPLAIN" webgpu)")"
 echo "profile webgpu: $(decode "$(field "$GPROF" webgpu)")"
@@ -96,6 +106,14 @@ case "$(decode "$(field "$GPLAIN" webgpu)")" in
     REAL_TEX=$(field "$GPLAIN" webgpuLimits | cut -d- -f2)
     check "a phone's card states the smaller limit, not a larger one" "$(field "$GADRENO" webgpuLimits)" "3-$REAL_TEX"
     check "an Adreno's subgroups are of 64" "$(field "$GADRENO" webgpuSubgroups)" "64-64"
+    echo "phone card's features: $(field "$GFEAT" webgpuFeatures)"
+    differ "control: the machine lists features the phone's card does not" "$(field "$GPLAIN" webgpuFeatures)" "$(field "$GFEAT" webgpuFeatures)"
+    case "$(field "$GFEAT" webgpuFeatures)" in
+      empty|depth-clip-control|depth-clip-control,texture-compression-etc2|texture-compression-etc2) echo "ok   a phone's card lists only the features it was read to have" ;;
+      *) echo "FAIL a phone's card's features ($(field "$GFEAT" webgpuFeatures))"; FAIL=1 ;;
+    esac
+    check "a phone's card asks the larger storage alignment" "$(field "$GFEAT" webgpuMinAlign)" "4096"
+    check "an iPhone's card is named as Safari names it" "$(decode "$(field "$GIPH" webgpu)")" "apple|apple|apple|apple"
     ;;
   *) echo "SKIP WebGPU adapter info: no adapter available on this machine ($(decode "$(field "$GPLAIN" webgpu)"))" ;;
 esac

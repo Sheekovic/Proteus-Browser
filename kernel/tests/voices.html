@@ -43,6 +43,9 @@ async function gpu() {
     // Features only a phone's card and Apple's have (patch 0058).
     window.adapterPhone = [...adapter.features].filter((f) => /astc|etc2/.test(f)).length;
     window.adapterFormat = navigator.gpu.getPreferredCanvasFormat();
+    // The features listed, and an alignment a card asks more of (patch 0104).
+    window.adapterFeatures = [...adapter.features].sort().join(',') || 'empty';
+    window.adapterMinAlign = adapter.limits.minStorageBufferOffsetAlignment;
     return `${i.vendor}|${i.architecture}|${i.device}|${i.description}`;
   } catch (e) {
     return 'error:' + e.name;
@@ -77,6 +80,8 @@ async function video() {
     'webgpuLimits=' + (window.adapterLimits ?? 'none'),
     'webgpuPhone=' + (window.adapterPhone ?? 'none'),
     'webgpuFormat=' + (window.adapterFormat ?? 'none'),
+    'webgpuFeatures=' + (window.adapterFeatures ?? 'none'),
+    'webgpuMinAlign=' + (window.adapterMinAlign ?? 'none'),
     'vp9=' + vp9,
   ].join(' ');
 })();

@@ -75,3 +75,21 @@ STANDIN=$(run standin.html --proteus-config="$WORK/mac-standin.json")
 show "a Mac's fonts, drawn with Roboto" "$STANDIN"
 check "a Mac profile's Helvetica Neue in Roboto has the Mac's ascent"  "$(field "$STANDIN" HelveticaNeue)" "173/166/15"
 check "and its Avenir"                                                 "$(field "$STANDIN" Avenir)" "168/160/15"
+
+# Patch 0100: an Android profile answers to the font names a phone does. A phone's
+# Chrome finds no Android font by name, Noto Color Emoji among them, and no "Arial
+# Black" where Windows' Arial is claimed.
+WAYS_PAGE="fontways.html?candidates=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' 'Arial|Arial Black|Noto Color Emoji|Proteus Missing Font')"
+cat > "$WORK/phone-names.json" <<EOF2
+{"seed": "1", "fontDir": "$PHONE_FONTS", "fonts": ["Arial", "Noto Color Emoji"],
+ "uaData": {"platform": "Android", "mobile": true},
+ "mobile": {"viewWidth": 412, "viewHeight": 804, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}}
+EOF2
+cat > "$WORK/desk-names.json" <<EOF2
+{"seed": "1", "fonts": ["Arial"], "uaData": {"platform": "Windows"}}
+EOF2
+NAMES=$(run "$WAYS_PAGE" --proteus-config="$WORK/phone-names.json")
+DESKNAMES=$(run "$WAYS_PAGE" --proteus-config="$WORK/desk-names.json")
+show "a phone's font names" "$NAMES"
+check  "a phone finds no Arial Black and no Noto Color Emoji by name" "$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$(field "$NAMES" noWay)")" "Arial Black|Noto Color Emoji|Proteus Missing Font"
+differ "control: a computer's Arial brings Arial Black"               "$(field "$DESKNAMES" noWay)" "$(field "$NAMES" noWay)"
