@@ -33,9 +33,13 @@ WIN = "third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc"
 def edit(rel, old, new):
     path = SRC / rel
     text = path.read_text(encoding="utf-8")
+    if new in text:
+        print("already applied:", rel)
+        return
     if text.count(old) != 1:
         sys.exit(f"{rel}: expected exactly one anchor, found {text.count(old)}")
     path.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
+    print("edited:", rel)
 
 
 edit(
