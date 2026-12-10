@@ -26,14 +26,14 @@ Worth knowing before relying on it:
   extensions. From the manager after 0.1.12 a generated Android identity is one of
   the phones that were read, a Galaxy S26 Ultra, a Galaxy Z Fold7 (whose card
   agreed with the S26's Adreno in every limit, extension and precision its reading
-  has, and takes the rest from it) or, from the manager after 0.1.13, a Galaxy S25
+  has, and takes the rest from it) or, from the manager of 0.1.14, a Galaxy S25
   Ultra; the others remain as the `pixel-8` and
   `galaxy-a34` setups, with that flaw. Its WebGPU adapter states the phone's limits
   where this machine's are larger, and an Adreno's subgroups of 64, from the kernel
   after 0.1.12 (edit 0090; before, `maxInterStageShaderVariables` was this machine's
   28 where the phones read 16). The texture compression a phone's card has (ASTC,
   ETC) is not offered, in WebGL or WebGPU: this machine's card cannot decode it. From
-  the kernel after 0.1.13 (edit 0103) a phone profile's list of WebGL extensions
+  the kernel of 0.1.14 (edit 0103) a phone profile's list of WebGL extensions
   names them as the phone's does, but asking for one still gives nothing, so a page
   that tries to enable one can tell. A Galaxy draws emoji with Samsung's own font,
   which cannot come with Proteus: a phone profile draws Noto Color Emoji, which is
@@ -197,13 +197,13 @@ Worth knowing before relying on it:
   0056). Read against Google Chrome 159 on two Windows machines (donated 2026-12-10),
   what differs is each machine's own (its Bluetooth, devices, time zone, Office's
   fonts, the hardware of its protected video) and the language detector (edit 0099,
-  in the next kernel). Google Chrome itself is not the same everywhere: Google
+  in 0.1.14). Google Chrome itself is not the same everywhere: Google
   switches some of what it has on and off per machine. Chrome 158 on a Windows
   server in the United States had no Topics API, attribution reporting or fenced
   frames and had `navigator.globalPrivacyControl`, where Chrome 158 on the desktop
   the readings were made on had the first three and not the last. Every Chrome 159
   read has fenced frames off and Global Privacy Control on, and from the manager
-  after 0.1.13 so does a Chrome profile.
+  of 0.1.14 so does a Chrome profile.
 - **Chrome's built-in AI is answered for, not there.** A page that asks a computer
   profile whether the language model, the summarizer or the language detector can
   be had is told "downloadable", as a Google Chrome that never used them says, and
@@ -223,7 +223,7 @@ Worth knowing before relying on it:
   "unavailable", as no Google Chrome does). Two Galaxies read said "available":
   the phone's Chrome fetches the small model by itself, and a profile, having none
   to offer, says "downloadable" as one that has not yet done so. From the kernel
-  after 0.1.13 the language detector is there (edit 0099): the release brings
+  of 0.1.14 the language detector is there (edits 0099 and 0106): the release brings
   Chromium's own language detection model, the one its tests use, and a Chrome
   profile's detector, a computer's or an Android phone's, says "available", is made
   without a click and detects a text's language with it, as every Chrome read does.
@@ -292,7 +292,7 @@ Worth knowing before relying on it:
   the 67 fields read are the Mac's to the pixel on 0.1.13. The other eight are of
   American Typewriter, Geneva, Gill Sans and Lucida Grande, which Chrome measures by
   the digit zero: the stand-ins' zeros made them 193, 180, 163 and 163 where the Mac
-  has 204, 214, 160 and 203, and from the kernel after 0.1.13 they take the Mac's own
+  has 204, 214, 160 and 203, and from the kernel of 0.1.14 they take the Mac's own
   (edit 0098). Android's Roboto and Noto Serif, which
   come with Proteus from the release after 0.1.12, keep the Windows ascent and descent
   of the builds before them, so a claimed font drawn with one (a Mac profile's
