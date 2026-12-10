@@ -99,7 +99,9 @@ Worth knowing before relying on it:
   page, with no bars at all. Its screen and page leave to the system's bars and
   Chrome's toolbar what that phone was read to leave (the S26 Ultra 53 and 111, the
   Z Fold7 47 and 145 and a page a point narrower than the screen, from the manager
-  after 0.1.12; before, every phone took the S26's); an iPhone's page leaves
+  after 0.1.12; before, every phone took the S26's), the window as wide as the screen
+  around that narrower page from the kernel after 0.1.13 (edit 0096; with 0.1.13's
+  own it was the page's 749, where the Fold7 reads 750); an iPhone's page leaves
   160 to the status bar and Safari's bars, as an iPhone 17 Pro Max read (190 before).
 - **A profile's page has the profile's scale, its window the machine's.** A screen
   comes with the pixel ratio it was read at (1536 by 864 is a 1920 by 1080 panel at

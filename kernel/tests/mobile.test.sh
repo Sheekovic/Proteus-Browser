@@ -94,3 +94,9 @@ PEN_PHONE=$(run phonechrome.html $QUIET --proteus-config="$WORK/pen.json" --touc
 check  "control: a phone without a pen has no fine pointer" "$(field "$NFC_PHONE" anyFine)/$(field "$NFC_PHONE" fine)" "false/false"
 check  "a phone with a pen has one, its screen the primary"  "$(field "$PEN_PHONE" anyFine)/$(field "$PEN_PHONE" fine)" "true/false"
 VT_FLAGS=""
+# Patch 0096: a page narrower than the screen (a Galaxy Z Fold7: 749 on 750) sits in a
+# window as wide as the screen.
+python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["screen"].update(width=750, height=832, availWidth=750, availHeight=785); c["mobile"].update(viewWidth=749, viewHeight=687); json.dump(c, open(sys.argv[2], "w"))' \
+  "$WORK/phone.json" "$WORK/fold.json"
+FOLD=$(run mobile.html --proteus-config="$WORK/fold.json" --touch-events=enabled)
+check  "a page narrower than the screen is in a window as wide as the screen" "$(field "$FOLD" outer)/$(field "$FOLD" inner | cut -dx -f1)" "750x832/749"
