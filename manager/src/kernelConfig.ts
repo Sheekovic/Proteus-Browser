@@ -2,7 +2,7 @@
 // through --proteus-config, and the command line for the browser process.
 
 import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
-import { androidHeapLimitFor } from './android.ts';
+import { androidHeapLimitFor, androidWebgpuLimitsFor } from './android.ts';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 
@@ -220,6 +220,11 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   if (profile.os === 'android' && profile.mobile !== null && !real.hardware) {
     config.jsHeapSizeLimit = androidHeapLimitFor(profile.uaData?.model, profile.deviceMemory);
   }
+  // A phone that was read states its WebGPU adapter's limits, each where the machine's
+  // is larger (kernel patch 0090).
+  const webgpuLimits = profile.os === 'android' && profile.mobile !== null && !real.webgl
+    ? androidWebgpuLimitsFor(profile.uaData?.model) : undefined;
+  if (webgpuLimits) config.webgpuLimits = webgpuLimits;
   if (real.screen && profile.mobile === null) delete config.screen;
   if (real.battery) delete config.battery;
   if (real.connection) delete config.connection;

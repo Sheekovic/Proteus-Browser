@@ -39,6 +39,7 @@ async function gpu() {
     window.adapterFallback = i.isFallbackAdapter ?? adapter.isFallbackAdapter;
     // The sizes of a shader's subgroups the adapter states (patch 0045).
     window.adapterSubgroups = i.subgroupMinSize + '-' + i.subgroupMaxSize;
+    window.adapterLimits = adapter.limits.maxInterStageShaderVariables + '-' + adapter.limits.maxTextureDimension2D;
     // Features only a phone's card and Apple's have (patch 0058).
     window.adapterPhone = [...adapter.features].filter((f) => /astc|etc2/.test(f)).length;
     window.adapterFormat = navigator.gpu.getPreferredCanvasFormat();
@@ -73,6 +74,7 @@ async function video() {
     'webgpu=' + enc(adapter),
     'webgpuFallback=' + (window.adapterFallback ?? 'none'),
     'webgpuSubgroups=' + (window.adapterSubgroups ?? 'none'),
+    'webgpuLimits=' + (window.adapterLimits ?? 'none'),
     'webgpuPhone=' + (window.adapterPhone ?? 'none'),
     'webgpuFormat=' + (window.adapterFormat ?? 'none'),
     'vp9=' + vp9,

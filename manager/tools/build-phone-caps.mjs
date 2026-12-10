@@ -103,7 +103,18 @@ function fromReadingPage(page, file) {
     screenColours: screenColoursOf(page.media),
     heapLimit: page.memory?.limit,
     bars: barsOf(page.speed?.screen),
+    webgpuLimits: webgpuLimitsOf(page.machine?.gpuLimits),
   };
+}
+// The WebGPU adapter's limits, as the reading page reads them ("name=value ...").
+function webgpuLimitsOf(text) {
+  if (typeof text !== 'string') return null;
+  const limits = {};
+  for (const item of text.split(' ')) {
+    const [name, value] = item.split('=');
+    if (/^max|^min/.test(name) && /^\d+$/.test(value ?? '')) limits[name] = Number(value);
+  }
+  return Object.keys(limits).length > 0 ? limits : null;
 }
 // What the system's bars and Chrome's toolbar leave of the screen, as the phone read
 // it: screen.availHeight, and the page's innerWidth and innerHeight (a Galaxy S26
@@ -146,7 +157,8 @@ for (const file of files) {
     // still tells a phone already listed what its screen shows and its Android.
     const listed = out.android.find((phone) => phone.model === androidModel);
     if (listed) {
-      Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading), reading.bars ?? {});
+      Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading), reading.bars ?? {},
+      reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {});
       continue;
     }
     // A phone not listed yet, whose card answers as one already read does.
@@ -175,6 +187,7 @@ for (const file of files) {
       ...androidOf(reading),
       ...heapOf(reading),
       ...(reading.bars ?? {}),
+      ...(reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

@@ -30,6 +30,8 @@ interface Device {
   ram?: number;
   /** performance.memory.jsHeapSizeLimit as the phone was read to report it. */
   heapLimit?: number;
+  /** Its WebGPU adapter's limits as it was read to state them (kernel patch 0090). */
+  webgpuLimits?: Record<string, number>;
   /**
    * The Android versions it runs, as major versions: the one it came with (or was read
    * on) to the last its maker gives it.
@@ -92,6 +94,7 @@ interface ReadPhone {
   dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020'; platformVersion?: string;
   heapLimit?: number;
   availHeight?: number; viewWidth?: number; viewHeight?: number;
+  webgpuLimits?: Record<string, number>;
 }
 /** The phones that were read, as devices a profile can be. */
 const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
@@ -100,6 +103,7 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   gpu: /ANGLE \([^,]+, ([^,]+),/.exec(phone.webgl.renderer)?.[1] ?? phone.webgl.renderer, gpuFamily: phone.webgpu.architecture,
   cores: phone.cores, memory: Math.min(8, phone.memory),
   ...(phone.heapLimit ? { heapLimit: phone.heapLimit } : {}),
+  ...(phone.webgpuLimits ? { webgpuLimits: phone.webgpuLimits } : {}),
   ...(phone.availHeight && phone.viewWidth && phone.viewHeight
     ? { bars: { availHeight: phone.availHeight, viewWidth: phone.viewWidth, viewHeight: phone.viewHeight } } : {}),
   // The Android it was read on, or a later one.
@@ -141,6 +145,14 @@ export function androidHeapLimitFor(model: string | undefined, deviceMemory: num
   const device = ANDROID_DEVICES.find((phone) => phone.model === model);
   if (device === undefined) return androidHeapLimit(deviceMemory);
   return device.heapLimit ?? androidHeapLimit(device.ram ?? device.memory);
+}
+
+/**
+ * The WebGPU limits an Android profile of phone `model` states, where that phone was
+ * read; undefined for any other (the machine's are stated).
+ */
+export function androidWebgpuLimitsFor(model: string | undefined): Record<string, number> | undefined {
+  return ANDROID_DEVICES.find((phone) => phone.model === model)?.webgpuLimits;
 }
 
 /** Every phone a generated identity can be: the ones that were read, and the listed ones. */

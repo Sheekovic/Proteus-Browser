@@ -174,6 +174,11 @@ struct BASE_EXPORT Config {
   // Absent means the machine's.
   std::optional<uint64_t> js_heap_size_limit;
 
+  // WebGPU limits of the profile's card, by their names in GPUSupportedLimits
+  // (maxInterStageShaderVariables, ...): an adapter states the smaller of each and
+  // the machine's (patch 0090). A phone's, as it was read. Empty means the machine's.
+  std::vector<std::pair<std::string, uint64_t>> webgpu_limits;
+
   // navigator.userAgent and the User-Agent request header. Empty means real.
   std::string user_agent;
 

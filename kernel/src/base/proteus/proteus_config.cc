@@ -270,6 +270,15 @@ Config LoadConfig() {
       value && *value >= 1 && *value < 1e15) {
     config.js_heap_size_limit = static_cast<uint64_t>(*value);
   }
+  if (const DictValue* limits = dict->FindDict("webgpuLimits")) {
+    for (const auto [name, value] : *limits) {
+      if (!name.empty() && (value.is_int() || value.is_double()) &&
+          value.GetDouble() >= 0 && value.GetDouble() < 1e15) {
+        config.webgpu_limits.emplace_back(
+            name, static_cast<uint64_t>(value.GetDouble()));
+      }
+    }
+  }
   config.user_agent = StringOrEmpty(*dict, "userAgent");
   config.navigator_platform = StringOrEmpty(*dict, "platform");
   if (const DictValue* ua_data = dict->FindDict("uaData")) {

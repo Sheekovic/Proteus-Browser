@@ -69,6 +69,10 @@ check "a profile that names a card decodes VP9 power-efficiently" "$(field "$PRO
 GPU_FLAGS="--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --use-angle=swiftshader --enable-unsafe-swiftshader --enable-features=Vulkan"
 GPLAIN=$(run voices.html)
 GPROF=$(run voices.html --proteus-config="$WORK/voices.json")
+# A phone's card (patch 0090, checked below).
+echo '{"seed": "1", "webgpu": {"vendor": "qualcomm", "architecture": "adreno-8xx"},
+       "webgpuLimits": {"maxInterStageShaderVariables": 3, "maxTextureDimension2D": 999999999}}' > "$WORK/adreno.json"
+GADRENO=$(run voices.html --proteus-config="$WORK/adreno.json")
 GPU_FLAGS="--disable-gpu"
 echo "plain   webgpu: $(decode "$(field "$GPLAIN" webgpu)")"
 echo "profile webgpu: $(decode "$(field "$GPROF" webgpu)")"
@@ -87,6 +91,11 @@ case "$(decode "$(field "$GPLAIN" webgpu)")" in
     # a card states the sizes of that vendor's cards.
     differ "control: this machine's adapter states its own subgroup sizes" "$(field "$GPLAIN" webgpuSubgroups)" "8-32"
     check "a profile's adapter states its vendor's subgroup sizes" "$(field "$GPROF" webgpuSubgroups)" "8-32"
+    # Patch 0090: a phone's card. Its limits lower the machine's, and never raise them;
+    # its subgroups are the Adreno's.
+    REAL_TEX=$(field "$GPLAIN" webgpuLimits | cut -d- -f2)
+    check "a phone's card states the smaller limit, not a larger one" "$(field "$GADRENO" webgpuLimits)" "3-$REAL_TEX"
+    check "an Adreno's subgroups are of 64" "$(field "$GADRENO" webgpuSubgroups)" "64-64"
     ;;
   *) echo "SKIP WebGPU adapter info: no adapter available on this machine ($(decode "$(field "$GPLAIN" webgpu)"))" ;;
 esac

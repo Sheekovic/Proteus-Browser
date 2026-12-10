@@ -27,7 +27,11 @@ Worth knowing before relying on it:
   the phones that were read, a Galaxy S26 Ultra or a Galaxy Z Fold7 (whose card
   agreed with the S26's Adreno in every limit, extension and precision its reading
   has, and takes the rest from it); the others remain as the `pixel-8` and
-  `galaxy-a34` setups, with that flaw.
+  `galaxy-a34` setups, with that flaw. Its WebGPU adapter states the phone's limits
+  where this machine's are larger, and an Adreno's subgroups of 64, from the kernel
+  after 0.1.12 (edit 0090; before, `maxInterStageShaderVariables` was this machine's
+  28 where the phones read 16). The texture compression a phone's card has (ASTC,
+  ETC) is not offered, in WebGL or WebGPU: this machine's card cannot decode it.
 - **A phone profile has what its browser was read to have, as far as removing goes.**
   The kernel is desktop Chrome. What it offers a page was compared, name by name, with
   what Safari on an iPhone 17 Pro Max and Chrome on a Galaxy offer

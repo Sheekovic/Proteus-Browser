@@ -379,3 +379,11 @@ test('a generated Android identity is a phone that was read, with its card\'s ow
   // A listed phone that was not read is still there for a ready-made setup.
   assert.equal(generateAndroidIdentity('159.0.8154.59', () => 0, 'Pixel 8').uaData?.model, 'Pixel 8');
 });
+
+test('a profile of a phone that was read gives the kernel that phone\'s WebGPU limits', async () => {
+  const kernel = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'galaxy-z-fold7')) as Record<string, any>;
+  assert.equal(kernel.webgpuLimits?.maxInterStageShaderVariables, 16, 'as the Fold7 read');
+  assert.equal(kernel.webgpuLimits?.maxTextureDimension2D, 16384);
+  const listed = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'pixel-8')) as Record<string, any>;
+  assert.equal(listed.webgpuLimits, undefined, 'a phone never read states the machine\'s');
+});
