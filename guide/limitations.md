@@ -188,20 +188,22 @@ Worth knowing before relying on it:
   is a slow connection to any site, whatever the browser says of itself.
 - **A profile is as new as its kernel.** A Chrome profile claims the kernel's
   version, so what a newer Chrome adds is missing until the kernel follows; the
-  kernel is Chrome 158, the one nearly everybody had when it moved there. Read
-  against Google Chrome 158 on the same machine with
+  kernel is Chrome 159 (since 0.1.13), the one most people run. Read against Google
+  Chrome 158 on the same machine with
   [the reading page](https://proteus-browser.com/reading.html)
-  (`manager/tools/compare-chrome.mjs`), 15 of 17,900 readings differ: what follows
+  (`manager/tools/compare-chrome.mjs`), 15 of 17,900 readings differed: what follows
   from a profile's own claims (its memory, processors, screen and connection), and
-  one name, a link's `hrefTranslate`, which waited for a translating service a
-  profile's browser does not start. The kernel after 0.1.7 gives that member too
-  (edit 0056), and then nothing but a profile's own claims differs. Google Chrome
-  itself is not the same everywhere: Google switches some of what it has on and off
-  per machine. Chrome 158 on a Windows server in the United States had no Topics API,
-  attribution reporting or fenced frames (some thirty names) and had
-  `navigator.globalPrivacyControl`, where Chrome 158 started fresh on the desktop the
-  readings were made on had the first three and not the last, as a computer's profile
-  has.
+  one name, a link's `hrefTranslate`, which the kernel after 0.1.7 gives too (edit
+  0056). Read against Google Chrome 159 on two Windows machines (donated 2026-12-10),
+  what differs is each machine's own (its Bluetooth, devices, time zone, Office's
+  fonts, the hardware of its protected video) and the language detector (edit 0099,
+  in the next kernel). Google Chrome itself is not the same everywhere: Google
+  switches some of what it has on and off per machine. Chrome 158 on a Windows
+  server in the United States had no Topics API, attribution reporting or fenced
+  frames and had `navigator.globalPrivacyControl`, where Chrome 158 on the desktop
+  the readings were made on had the first three and not the last. Every Chrome 159
+  read has fenced frames off and Global Privacy Control on, and from the manager
+  after 0.1.13 so does a Chrome profile.
 - **Chrome's built-in AI is answered for, not there.** A page that asks a computer
   profile whether the language model, the summarizer or the language detector can
   be had is told "downloadable", as a Google Chrome that never used them says, and
