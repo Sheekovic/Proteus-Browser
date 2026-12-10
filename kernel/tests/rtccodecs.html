@@ -9,12 +9,20 @@ const fmtp = (codec) => (codec.sdpFmtpLine || '').replace(/ /g, '');
 const high = codecs.filter((c) => c.mimeType === 'video/H264' && /profile-level-id=64/.test(fmtp(c)))
   .map((c) => fmtp(c).match(/profile-level-id=(\w+)/)[1]);
 const h265 = codecs.filter((c) => c.mimeType === 'video/H265').map(fmtp);
+// Patch 0109: VP9 profile 2 among the codecs sent, and the order and H.265 levels of
+// those received.
+const sendVp9p2 = codecs.filter((c) => c.mimeType === 'video/VP9' && /profile-id=2/.test(fmtp(c))).length;
+const received = (RTCRtpReceiver.getCapabilities('video') || { codecs: [] }).codecs;
+const receivedOrder = received.filter((c) => c.mimeType === 'video/VP9' || (c.mimeType === 'video/H264' && /profile-level-id=64/.test(fmtp(c))))
+  .map((c) => c.mimeType === 'video/VP9' ? 'vp9.' + ((fmtp(c).match(/profile-id=(\d)/) || [0, 0])[1]) : 'high').filter((v, i, a) => a.indexOf(v) === i);
+const receivedH265 = received.filter((c) => c.mimeType === 'video/H265' && /profile-id=1/.test(fmtp(c))).map(fmtp);
 const pc = new RTCPeerConnection();
 pc.addTransceiver('video');
 pc.createOffer().then((offer) => {
   const offered = offer.sdp.split('\r\n').filter((l) => /^a=fmtp:\d+ .*profile-id=2/.test(l) && /level-id/.test(l));
   document.body.textContent = 'RESULT high=' + (high.join('|') || 'none') +
-    ' h265=' + (h265.join('|') || 'none') + ' offeredmain10=' + offered.length;
+    ' h265=' + (h265.join('|') || 'none') + ' offeredmain10=' + offered.length +
+    ' sendvp9p2=' + sendVp9p2 + ' received=' + receivedOrder.join(',') + ' receivedh265=' + (receivedH265.join('|') || 'none');
 }, (error) => { document.body.textContent = 'RESULT error=' + error.name; });
 </script>
 </body>
