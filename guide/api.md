@@ -122,7 +122,7 @@ In `status`:
 
 **Ready-made setups.** `GET /api/presets` lists them (`windows-office-laptop`,
 `windows-laptop`, `windows-desktop`, `windows-gaming-desktop`, `macbook-air`,
-`macbook-pro-14`, `linux-desktop`, `galaxy-s26-ultra`, `galaxy-z-fold7`, `pixel-8`,
+`macbook-pro-14`, `linux-desktop`, `galaxy-s26-ultra`, `galaxy-s25-ultra`, `galaxy-z-fold7`, `pixel-8`,
 `galaxy-a34`, `iphone-15`). Passing
 `"preset": "<id>"` when creating a profile (or to the bulk route) fixes the screen,
 graphics card, processor and memory to that device; the noise seed is new each time,
