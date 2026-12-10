@@ -13,6 +13,7 @@
 echo '{"seed": "1", "uaData": {"platform": "Linux"}}' > "$WORK/fwlinux.json"
 echo '{"seed": "1", "uaData": {"platform": "Windows"}}' > "$WORK/fwwin.json"
 echo '{"seed": "1", "uaData": {"platform": "macOS"}}' > "$WORK/fwmac.json"
+echo '{"seed": "1", "uaData": {"platform": "macOS"}, "fonts": ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"]}' > "$WORK/fwmacfonts.json"
 
 PLAIN=$(run fieldwidth.html)
 LINUX=$(run fieldwidth.html --proteus-config="$WORK/fwlinux.json")
@@ -61,3 +62,12 @@ check  "Mac: Verdana bold: 19 x 11 + 16"                    "$(field "$MAC" verd
 check  "Mac: Helvetica Neue: 19 x 8.29 + 15"                "$(field "$MAC" helveticaNeue)" "173"
 check  "Mac: Helvetica is measured by its zero: 20 x 8.9"   "$(field "$MAC" helvetica)" "178"
 check  "Mac: system-ui: 19 x 8.38 + 15"                     "$(field "$MAC" systemUi)" "175"
+
+# Patch 0094: a family the Mac profile lacks is drawn, and sized, with the next one it
+# has, and with none, the Mac's Times: -apple-system and "SF Pro" read 166 and 160 there.
+MACFONTS=$(run fieldwidth.html --proteus-config="$WORK/fwmacfonts.json")
+show "Mac profile with its fonts" "$MACFONTS"
+check  "Mac: -apple-system, which Chrome lacks, is Times'"   "$(field "$MACFONTS" appleSystem)" "166"
+check  "Mac: a textarea in \"SF Pro\" is Times': 20 x 8"     "$(field "$MACFONTS" sfPro)" "160"
+check  "Mac: a missing font, then Georgia, is Georgia's"    "$(field "$MACFONTS" missingGeorgia)" "169"
+check  "Mac: a missing font, then monospace, is Menlo's"    "$(field "$MACFONTS" missingMono)" "205"

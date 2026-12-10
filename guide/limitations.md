@@ -256,7 +256,11 @@ Worth knowing before relying on it:
   follows a Mac with the kernel after 0.1.12 (edit 0084): `BlinkMacSystemFont` is the
   system's interface font, as `system-ui` is, and `font: menu`, `small-caption` and
   `status-bar` are Arial at 16 pixels; before, a Mac profile had Windows' Segoe UI at
-  12 for those and the default font for the other.
+  12 for those and the default font for the other. A Mac profile's text field in a
+  family it lacks (`-apple-system`, which only Safari has; `SF Pro`, which a page
+  cannot ask for) is as wide as the Mac makes it, with the next family of the list
+  the profile has, or with none the Mac's Times (edit 0094; before, 194 pixels at 16
+  where a Mac has 166).
 - **A profile's cameras show one picture.** A covered lens, or a `.y4m` video, is
   offered in the sizes a camera has, cut and scaled from the one picture: since the
   0.1.12 each camera the profile lists is a device of its own and goes up
