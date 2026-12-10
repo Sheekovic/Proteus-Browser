@@ -199,6 +199,13 @@ export const ANDROID_FONTS: readonly string[] = [
  * window is the whole screen around them (kernel patch 0083).
  */
 const SYSTEM_BARS_HEIGHT = 53;
+/**
+ * The system's bar along the bottom (the gesture bar), in CSS pixels: of the height the
+ * bars take, the status bar at the top has the rest, and the screen's work area starts
+ * below it (screen.availTop). Read alike on three Galaxies on 2026-12-10: S25 Ultra 48
+ * taken and availTop 34, S26 Ultra 53 and 39, Z Fold7 47 and 33.
+ */
+const NAVIGATION_BAR_HEIGHT = 14;
 const PAGE_BARS_HEIGHT = 111;
 
 /**
@@ -217,6 +224,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     DRAWN_ANDROID_DEVICES[rng(DRAWN_ANDROID_DEVICES.length)];
   const major = kernelVersion.split('.')[0];
   const versions = androidVersionsFor(device);
+  const availHeight = device.bars?.availHeight ?? device.height - SYSTEM_BARS_HEIGHT;
   return {
     seed: randomSeed(),
     os: 'android',
@@ -241,7 +249,8 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     hardwareConcurrency: device.cores,
     deviceMemory: device.memory,
     screen: {
-      width: device.width, height: device.height, availWidth: device.width, availHeight: device.bars?.availHeight ?? device.height - SYSTEM_BARS_HEIGHT, colorDepth: 24,
+      width: device.width, height: device.height, availWidth: device.width, availHeight, colorDepth: 24,
+      availTop: device.height - availHeight - NAVIGATION_BAR_HEIGHT,
       ...device.screenColours,
     },
     webgl: device.read?.webgl ?? { vendor: 'Google Inc. (ARM)', renderer: `ANGLE (ARM, ${device.gpu}, OpenGL ES 3.2)` },

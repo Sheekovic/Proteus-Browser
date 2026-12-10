@@ -453,6 +453,9 @@ test('an Android profile is one real phone model, consistently', async () => {
     const { pen, ...mobile } = config.mobile as Record<string, unknown>;
     assert.deepEqual(mobile, profile.mobile);
     assert.equal(pen, ['SM-S948B', 'SM-S938B'].includes(profile.uaData.model) ? true : undefined);
+    // The status bar is above the work area; the gesture bar, 14 high, below it.
+    assert.equal(profile.screen.availTop, profile.screen.height - profile.screen.availHeight - 14);
+    assert.ok(profile.screen.availTop! > 0);
     assert.ok(packedConfigLength(JSON.stringify(config)) < MAX_PACKED_CONFIG * 0.6);
   }
   // Desktop profiles are untouched, and bad phone settings are refused.
