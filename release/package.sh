@@ -77,6 +77,9 @@ common "$WIN"
 cp -r "$KERNEL_WIN/MEIPreload" "$WIN/kernel/"
 # The ICU data Chrome on Android has, for an Android profile (kernel patch 0091).
 cp "$SRC/third_party/icu/android/icudtl.dat" "$WIN/kernel/icudtl-android.dat"
+# Chromium's own language detection model, which a Chrome profile's built-in language
+# detector runs (kernel patch 0099).
+cp "$SRC/components/test/data/translate/valid_model.tflite" "$WIN/kernel/proteus_language_detection.tflite"
 NODE_WIN=$(node_file "win-x64.zip")
 unzip -q "$NODE_WIN" -d "$WORK/node-win"
 cp "$WORK"/node-win/node-*/node.exe "$WIN/node/"

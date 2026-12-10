@@ -214,7 +214,13 @@ Worth knowing before relying on it:
   kernel after 0.1.12 it is answered for in the same way (edit 0085; before, it said
   "unavailable", as no Google Chrome does). Two Galaxies read said "available":
   the phone's Chrome fetches the small model by itself, and a profile, having none
-  to offer, says "downloadable" as one that has not yet done so.
+  to offer, says "downloadable" as one that has not yet done so. From the kernel
+  after 0.1.13 the language detector is there (edit 0099): the release brings
+  Chromium's own language detection model, the one its tests use, and a Chrome
+  profile's detector, a computer's or an Android phone's, says "available", is made
+  without a click and detects a text's language with it, as every Chrome read does.
+  It is not the model Google sends Chrome now, and on a hard text the two may name
+  a language apart; the language model, the summarizer and the rest stay as above.
 - **One thing still comes from the machine a profile runs on.** A profile without a
   device reading reports the machine's graphics limits (above). Moved to another
   computer, a profile keeps everything else.

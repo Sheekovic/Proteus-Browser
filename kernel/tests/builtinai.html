@@ -37,6 +37,14 @@ async function ask(run, ms = 4000) {
     fields.push('ld=' + await ask(() => LanguageDetector.availability()));
     fields.push('ldStrange=' + await ask(() => LanguageDetector.availability({ expectedInputLanguages: ['tlh'] })));
     fields.push('ldCreate=' + await ask(() => LanguageDetector.create(), 1500));
+    // What it finds in a sentence of English and one of Arabic (patch 0099).
+    fields.push('ldDetect=' + await ask(async () => {
+      const detector = await timed(LanguageDetector.create(), 1500);
+      if (detector === 'pending') return 'pending';
+      const top = async (text) => (await detector.detect(text))[0].detectedLanguage;
+      return (await top('The quick brown fox jumps over the lazy dog before breakfast every morning.')) + '/' +
+             (await top('ذهب الولد إلى المدرسة صباحا مع أصدقائه'));
+    }, 6000));
   }
   finish(fields);
 })().catch(error => finish(['error=' + String(error).replace(/ /g, '_')]));
