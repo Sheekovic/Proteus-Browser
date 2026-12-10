@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><body><script>
+// A claimed font drawn with a stand-in: its fields and the ascent a canvas reads.
+const out = [];
+for (const fam of ['Avenir', 'Helvetica Neue']) {
+  const w = (tag) => { const f = document.createElement(tag); f.style.cssText = 'padding:0;border:0;overflow:hidden;font:400 16px "' + fam + '"'; document.body.appendChild(f); const x = f.getBoundingClientRect().width; f.remove(); return Math.round(x * 100) / 100; };
+  const c = document.createElement('canvas').getContext('2d'); c.font = '16px "' + fam + '"';
+  out.push(fam.replace(' ', '') + '=' + w('input') + '/' + w('textarea') + '/' + Math.round(c.measureText('x').fontBoundingBoxAscent));
+}
+document.body.textContent = 'RESULT ' + out.join(' ');
+</script>

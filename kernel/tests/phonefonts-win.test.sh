@@ -51,3 +51,16 @@ check "a pixel moves to the descent, as on the phone (13.333px)" "$(field "$FONT
 # a CSS pixel (before, the font was taken half again too large: 219.97 for the S26 Ultra).
 FONTS_ZOOMED=$(run fontgeneric.html --proteus-config="$WORK/phone-fonts.json" --touch-events=enabled --force-device-scale-factor=1.5)
 check "and on a screen at 150%, as wide as on the phone (patch 0095)"   "$(field "$FONTS_ZOOMED" roboto400 | cut -d/ -f3)" "220.57"
+
+# The Windows metrics of Android's Roboto are the Google Fonts build's (static-fonts.py):
+# a Mac profile drawing Helvetica Neue and Avenir with Roboto reads the Mac's ascent of
+# 15 at 16 pixels, not 17, and its fields as before.
+cat > "$WORK/mac-standin.json" <<EOF2
+{"seed": "1", "uaData": {"platform": "macOS"}, "fontDir": "$PHONE_FONTS",
+ "fonts": ["Avenir", "Helvetica Neue", "Arial", "Times New Roman"],
+ "fontAliases": {"Avenir": ["Roboto"], "Helvetica Neue": ["Roboto"]}}
+EOF2
+STANDIN=$(run standin.html --proteus-config="$WORK/mac-standin.json")
+show "a Mac's fonts, drawn with Roboto" "$STANDIN"
+check "a Mac profile's Helvetica Neue in Roboto has the Mac's ascent"  "$(field "$STANDIN" HelveticaNeue)" "173/166/15"
+check "and its Avenir"                                                 "$(field "$STANDIN" Avenir)" "168/160/15"

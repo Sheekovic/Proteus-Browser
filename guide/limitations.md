@@ -266,7 +266,13 @@ Worth knowing before relying on it:
   family it lacks (`-apple-system`, which only Safari has; `SF Pro`, which a page
   cannot ask for) is as wide as the Mac makes it, with the next family of the list
   the profile has, or with none the Mac's Times (edit 0094; before, 194 pixels at 16
-  where a Mac has 166).
+  where a Mac has 166). The Mac readings behind these widths are of a screen at a
+  ratio of 1; a Mac profile with a Retina screen (ratio 2) lays its page out at 2 and
+  its fields come out half a pixel apart from them (166.5), which no reading of a
+  Retina Mac has yet confirmed or ruled out. Android's Roboto and Noto Serif, which
+  come with Proteus from the release after 0.1.12, keep the Windows ascent and descent
+  of the builds before them, so a claimed font drawn with one (a Mac profile's
+  Helvetica Neue) stays 15 pixels high at 16 as on the Mac (0.1.13's bundle read 17).
 - **A profile's cameras show one picture.** A covered lens, or a `.y4m` video, is
   offered in the sizes a camera has, cut and scaled from the one picture: since the
   0.1.12 each camera the profile lists is a device of its own and goes up

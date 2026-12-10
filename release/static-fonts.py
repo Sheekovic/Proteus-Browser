@@ -26,6 +26,14 @@ A large font (Noto Sans JP, some 9 MB, the stand-in for Android's Chinese, Japan
 and Korean) keeps Regular and Bold only, which is what text asks of it nearly always:
 nine of it would double the size of a release.
 
+Android's Roboto and Noto Serif state a Windows ascent and descent (OS/2 usWin*) that
+Google Fonts' builds of them, which came with Proteus up to 0.1.12, do not: Roboto's
+2146 and 555 for 1946 and 512, Noto Serif's descent 600 for 797. Windows lays text out
+by those, and a profile of a computer that draws a claimed font with one of them (a Mac
+profile's Helvetica Neue and Avenir, with Roboto) read an ascent of 17 pixels at 16
+where the Mac reads 15. Each keeps the Windows metrics of the build before. A phone
+profile is not touched: Android draws by the hhea table (kernel patch 0089).
+
 usage: static-fonts.py <fonts dir>     (needs fontTools: python3-fonttools)"""
 import io
 import pathlib
@@ -105,3 +113,20 @@ for path in sorted(FOLDER.glob("*.ttf")):
         target = FOLDER / ("%s-%s.ttf" % (family.replace(" ", ""), style.replace(" ", "")))
         static.save(target)
         print("%s: %s" % (target.name, ", ".join("%s %g" % item for item in sorted(location.items()))))
+
+# The Windows ascent and descent of the build before (see above), in the font's units.
+WINDOWS_METRICS = {"Roboto": (1946, 512), "Noto Serif": (2189, 797)}
+for path in sorted(FOLDER.glob("*.ttf")):
+    font = TTFont(path)
+    family = font["name"].getDebugName(16) or font["name"].getDebugName(1)
+    if family not in WINDOWS_METRICS or "OS/2" not in font:
+        continue
+    ascent, descent = WINDOWS_METRICS[family]
+    if (font["OS/2"].usWinAscent, font["OS/2"].usWinDescent) == (ascent, descent):
+        continue
+    font["OS/2"].usWinAscent, font["OS/2"].usWinDescent = ascent, descent
+    font.recalcBBoxes = False
+    data = io.BytesIO()
+    font.save(data)
+    path.write_bytes(data.getvalue())
+    print("%s: Windows ascent %d, descent %d" % (path.name, ascent, descent))
