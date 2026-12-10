@@ -95,7 +95,7 @@ from tests.
 - [x] A Mac profile's system fonts (`caption`, `menu` and the rest) are a Mac's (edit 0084), and its window inside a window has a Mac's bars (edit 0082); in 0.1.13
 - [ ] Chrome's built-in language detector there and detecting, as in every Chrome read (two Galaxies and a Mac answered "available"): the release brings Chromium's own language detection model, and a Chrome profile's browser takes it as the model Google would have sent (edit 0099, with its checks in `builtinai`); committed, built into the next kernel
 - [x] The kernel on the Chrome most people run: moved from 157 to 158.0.8127.108 with every patch, and read beside Google Chrome 158 again (15 of 17,900 readings differ, all a profile's own claims but a link's `hrefTranslate`). What a Chromium build switches on and Chrome does not (`navigator.globalPrivacyControl` in 158) is switched off
-- [ ] The TLS handshake of a non-Chrome identity *(large: another network stack's fingerprint)*
+- [x] The TLS handshake of a non-Chrome identity: the one browser not Chrome a profile can be is Safari on an iPhone, and its TLS ClientHello and HTTP/2 opening are those measured from Safari (edit 0028), checked by the transport report (`transportClaim.ts`, the `transport_report` tool). A reading of Firefox or desktop Safari is refused, since the kernel is not their engine; their handshakes come with the item below
 - [ ] A Firefox kernel *(large: a second engine)*
 
 ## 5. Shipping
