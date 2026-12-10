@@ -19,6 +19,9 @@ more for a mobile profile whose platform is Android:
     (patch 0064), is not found by name.
 And the emoji lookup of patch 0064 is made as a generic family's font is
 (ProteusGenericFontLookupScope), so the filter does not hide the font from it.
+
+An iPhone (Safari 27.2, read the same day) did not find "Arial Black" either, so the
+first of the two holds for an iPhone profile as well.
 usage: 0100_android_font_names.py <chromium-src-dir>   (after 0064)"""
 import pathlib
 import sys

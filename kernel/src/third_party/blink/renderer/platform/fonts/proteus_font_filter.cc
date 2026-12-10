@@ -165,6 +165,15 @@ bool IsAndroidPhone() {
   return proteus.active && proteus.mobile && proteus.ua_data &&
          proteus.ua_data->platform == "Android";
 }
+
+// Whether the profile is an iPhone's (a phone's without client hints, as Safari
+// has none): Safari there did not find "Arial Black" either.
+bool IsIphone() {
+  const base::proteus::Config& proteus = base::proteus::GetConfig();
+  return proteus.active && proteus.mobile && !proteus.ua_data &&
+         (proteus.user_agent.find("iPhone") != std::string::npos ||
+          proteus.user_agent.find("iPad") != std::string::npos);
+}
 }  // namespace
 
 bool ProteusIsFontFamilyHidden(const AtomicString& family) {
@@ -183,7 +192,8 @@ bool ProteusIsFontFamilyHidden(const AtomicString& family) {
   if (AllowedFamilySet().contains(name)) {
     return false;
   }
-  if (android) {
+  // A phone does not drop a style word from a family's name.
+  if (android || IsIphone()) {
     return true;
   }
   // The browser itself accepts a family name with a weight or width word on

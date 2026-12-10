@@ -23,8 +23,21 @@ import { readFileSync } from 'node:fs';
  * reading is every iPhone profile's; without it a profile would report the limits of
  * the machine it runs on.
  */
-const READ_CAPS = cleanWebGLCaps((JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
-    { ios: { webglCaps: unknown } | null }).ios?.webglCaps);
+const READ_IPHONE = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
+    { ios: { webglCaps: unknown; webgpu?: { vendor: string; architecture: string }; webgpuLimits?: Record<string, number>; webgpuFeatures?: string[] } | null }).ios;
+const READ_CAPS = cleanWebGLCaps(READ_IPHONE?.webglCaps);
+
+/**
+ * The WebGPU adapter's limits and features Safari on an iPhone states, as one was read
+ * (2026-12-10); undefined where none was read. A profile states each limit where the
+ * machine's is larger, and those of the machine's features that are among these
+ * (kernel patches 0090 and 0104).
+ */
+export const IOS_WEBGPU_LIMITS: Record<string, number> | undefined = READ_IPHONE?.webgpuLimits;
+export const IOS_WEBGPU_FEATURES: readonly string[] | undefined = READ_IPHONE?.webgpuFeatures;
+/** How Safari's WebGPU adapter names an iPhone's card: "apple" for both, as read. */
+export const IOS_WEBGPU: { vendor: string; architecture: string } = READ_IPHONE?.webgpu?.vendor
+  ? { ...READ_IPHONE.webgpu } : { vendor: 'apple', architecture: 'apple' };
 
 /** Screens in points (CSS pixels); every one of these has three device pixels per point. */
 const SCREENS: readonly (readonly [number, number])[] = [
@@ -48,15 +61,18 @@ const VERSIONS: readonly (readonly [string, string])[] = [
 /**
  * Font families iOS ships and a page can find by name (a selection of the well-known
  * ones; iOS has more). Claimed by an iPhone profile for the reason given at
- * ANDROID_FONTS in android.ts.
+ * ANDROID_FONTS in android.ts. An iPhone read on 2026-12-10 (Safari 27.2) found all of
+ * these among the reading page's names, and five more it now claims too: Arial
+ * Rounded MT Bold, Charter, Impact, SignPainter, and Microsoft JhengHei (which it
+ * measured as PingFang SC). It did not find "Arial Black" (kernel patch 0100).
  */
 export const IOS_FONTS: readonly string[] = [
-  'American Typewriter', 'Apple Color Emoji', 'Apple SD Gothic Neo', 'Arial', 'Avenir', 'Avenir Next',
-  'Avenir Next Condensed', 'Baskerville', 'Bodoni 72', 'Bradley Hand', 'Chalkboard SE', 'Chalkduster', 'Cochin',
-  'Copperplate', 'Courier', 'Courier New', 'Didot', 'Futura', 'Geeza Pro', 'Georgia', 'Gill Sans', 'Helvetica',
-  'Helvetica Neue', 'Hiragino Sans', 'Hoefler Text', 'Marker Felt', 'Menlo', 'Noteworthy', 'Optima', 'Palatino',
-  'Papyrus', 'PingFang SC', 'Rockwell', 'Savoye LET', 'Snell Roundhand', 'Symbol', 'Times New Roman',
-  'Trebuchet MS', 'Verdana', 'Zapfino',
+  'American Typewriter', 'Apple Color Emoji', 'Apple SD Gothic Neo', 'Arial', 'Arial Rounded MT Bold', 'Avenir',
+  'Avenir Next', 'Avenir Next Condensed', 'Baskerville', 'Bodoni 72', 'Bradley Hand', 'Chalkboard SE',
+  'Chalkduster', 'Charter', 'Cochin', 'Copperplate', 'Courier', 'Courier New', 'Didot', 'Futura', 'Geeza Pro',
+  'Georgia', 'Gill Sans', 'Helvetica', 'Helvetica Neue', 'Hiragino Sans', 'Hoefler Text', 'Impact', 'Marker Felt',
+  'Menlo', 'Microsoft JhengHei', 'Noteworthy', 'Optima', 'Palatino', 'Papyrus', 'PingFang SC', 'Rockwell',
+  'Savoye LET', 'SignPainter', 'Snell Roundhand', 'Symbol', 'Times New Roman', 'Trebuchet MS', 'Verdana', 'Zapfino',
 ];
 
 /**
@@ -90,7 +106,7 @@ export function generateIosIdentity(rng: Rng, screen?: readonly [number, number]
     screen: { width, height, availWidth: width, availHeight: height, colorDepth: 24 },
     webgl: { vendor: 'Apple Inc.', renderer: 'Apple GPU' },
     webglCaps: READ_CAPS,
-    webgpu: { vendor: '', architecture: '' },
+    webgpu: { ...IOS_WEBGPU },
     noise: { canvas: true, audio: true },
     fonts: [...IOS_FONTS],
     voices: voicesFor('ios'),
