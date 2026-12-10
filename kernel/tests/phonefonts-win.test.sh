@@ -52,6 +52,14 @@ check "a pixel moves to the descent, as on the phone (13.333px)" "$(field "$FONT
 FONTS_ZOOMED=$(run fontgeneric.html --proteus-config="$WORK/phone-fonts.json" --touch-events=enabled --force-device-scale-factor=1.5)
 check "and on a screen at 150%, as wide as on the phone (patch 0095)"   "$(field "$FONTS_ZOOMED" roboto400 | cut -d/ -f3)" "220.57"
 
+# A Galaxy S26 Ultra (scale 2.8125) sizes an <input> of 13.333px, 37.5 device pixels, by
+# Roboto's glyph box at 37.5, not at 38 (patch 0097): 514 device pixels, 182.76 there,
+# 182.75 here in 64ths; 516 and 183.47 before. On the Fold7 the size is 35, whole.
+sed 's/"deviceScaleFactor": 2.625/"deviceScaleFactor": 2.8125/' "$WORK/phone-fonts.json" > "$WORK/phone-s26.json"
+FONTS_S26=$(run fontgeneric.html --proteus-config="$WORK/phone-s26.json" --touch-events=enabled)
+check "a 13.333px field on a phone of scale 2.8125 as wide as there (patch 0097)" "$(field "$FONTS_S26" plain)" "182.75"
+check "and on the Fold7, 35 device pixels"                                     "$(field "$FONTS_READ" plain)" "184"
+
 # The Windows metrics of Android's Roboto are the Google Fonts build's (static-fonts.py):
 # a Mac profile drawing Helvetica Neue and Avenir with Roboto reads the Mac's ascent of
 # 15 at 16 pixels, not 17, and its fields as before.

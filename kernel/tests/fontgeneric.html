@@ -22,6 +22,8 @@ for (const [name, family] of [['serif', 'serif'], ['sans', 'sans-serif'], ['mono
 }
 canvas.font = '13.333px Arial';
 out.push('small=' + canvas.measureText('x').fontBoundingBoxAscent);
+// A field in the size of an unstyled one (40/3 pixels, 13.333...), in Roboto.
+out.push('plain=' + field('400 calc(40px / 3) Roboto'));
 document.body.innerText = 'RESULT ' + out.join(' ');
 </script>
 </body>
