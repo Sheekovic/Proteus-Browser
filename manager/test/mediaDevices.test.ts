@@ -141,3 +141,24 @@ test('the battery and connection fit the device, and are never this machine\'s',
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('a Mac\'s devices are those of a Mac its chip comes in', () => {
+  const ultra = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)';
+  const max = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)';
+  const plain = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)';
+  // A Mac Studio, the only Mac with an Ultra chip: its speaker and nothing else, as read.
+  for (let i = 0; i < 20; i++) {
+    const studio = mediaDevicesFor('macos', undefined, ultra);
+    assert.deepEqual([studio.audioInput, studio.videoInput], [[], []]);
+    assert.deepEqual(studio.audioOutput.map((device) => device.label), ['Default - Mac Studio Speakers (Built-in)', 'Mac Studio Speakers (Built-in)']);
+    assert.match(mediaDevicesFor('macos', undefined, max).audioInput[1].label, /^MacBook Pro Microphone/, 'a Max chip: a MacBook Pro');
+  }
+  const names = new Set(Array.from({ length: 60 }, () => mediaDevicesFor('macos', undefined, plain).audioInput[1].label));
+  assert.deepEqual([...names].sort(), ['MacBook Air Microphone (Built-in)', 'MacBook Pro Microphone (Built-in)']);
+  // A new identity follows its card.
+  for (let i = 0; i < 300; i++) {
+    const identity = generateIdentity('macos', '159.0.8154.59');
+    const isUltra = / Ultra,/.test(identity.webgl.renderer);
+    assert.equal(identity.mediaDevices.videoInput.length === 0, isUltra, identity.webgl.renderer);
+  }
+});

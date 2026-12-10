@@ -532,6 +532,6 @@ export function generateDesktopIdentity(os: DesktopOs, kernelVersion: string, rn
     noise: { canvas: true, audio: true },
     fonts: fontsFor(os, uaData.platformVersion),
     voices: voicesFor(os),
-    mediaDevices: mediaDevicesFor(os, rng),
+    mediaDevices: mediaDevicesFor(os, rng, gpu.renderer),
   };
 }

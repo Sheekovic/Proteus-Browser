@@ -77,8 +77,25 @@ const LINUX_CAMERAS = [
   'Integrated_Webcam_HD: Integrate (0c45:6717)',
 ] as const;
 
-/** The devices a default installation of `os` shows, in the order its browser lists them. */
-export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng): MediaDevices {
+/**
+ * The Macs a chip comes in, as `renderer` (the WebGL renderer) names it. An Ultra chip
+ * is sold only in a Mac Studio, which has a speaker and no camera or microphone (a Mac
+ * Studio with an M3 Ultra, read in December 2026, listed one audio output and nothing
+ * else); a Max or Pro chip, among laptops, only in a MacBook Pro; a plain one in both.
+ */
+function macsFor(renderer: string | undefined): readonly { name: string; camera: string | null }[] {
+  const chip = renderer?.match(/Apple M\d( Pro| Max| Ultra)?\b/);
+  if (!chip) return MACS;
+  if (chip[1] === ' Ultra') return [{ name: 'Mac Studio', camera: null }];
+  if (chip[1]) return MACS.filter((mac) => mac.name === 'MacBook Pro');
+  return MACS;
+}
+
+/**
+ * The devices a default installation of `os` shows, in the order its browser lists them;
+ * for a Mac, those of a Mac its graphics `renderer` comes in.
+ */
+export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng, renderer?: string): MediaDevices {
   switch (os) {
     case 'windows': {
       const audio = pick(rng, WINDOWS_AUDIO);
@@ -89,11 +106,11 @@ export function mediaDevicesFor(os: OsFamily, rng: Rng = cryptoRng): MediaDevice
       };
     }
     case 'macos': {
-      const mac = pick(rng, MACS);
+      const mac = pick(rng, macsFor(renderer));
       return {
-        audioInput: [{ id: 'default', label: `Default - ${mac.name} Microphone (Built-in)` },
-                     { label: `${mac.name} Microphone (Built-in)` }],
-        videoInput: [{ label: mac.camera, ...FULL_HD }],
+        audioInput: mac.camera === null ? [] : [{ id: 'default', label: `Default - ${mac.name} Microphone (Built-in)` },
+                                                { label: `${mac.name} Microphone (Built-in)` }],
+        videoInput: mac.camera === null ? [] : [{ label: mac.camera, ...FULL_HD }],
         audioOutput: [{ id: 'default', label: `Default - ${mac.name} Speakers (Built-in)` },
                       { label: `${mac.name} Speakers (Built-in)` }],
       };

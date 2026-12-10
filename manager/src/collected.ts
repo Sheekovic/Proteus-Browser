@@ -275,7 +275,7 @@ function mediaDevicesOf(c: Collected, os: OsFamily): MediaDevices {
   const model = createHash('sha256')
       .update(`${c.platform}|${c.webgl?.renderer ?? ''}|${c.screen.width}x${c.screen.height}|${c.hardwareConcurrency}`)
       .digest().readUInt32BE(0);
-  const devices = mediaDevicesFor(os, (bound) => model % bound);
+  const devices = mediaDevicesFor(os, (bound) => model % bound, c.webgl?.renderer);
   if (c.mediaKinds === null) return devices;
   if (!c.mediaKinds.includes('audioinput')) devices.audioInput = [];
   if (!c.mediaKinds.includes('videoinput')) devices.videoInput = [];
