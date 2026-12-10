@@ -102,7 +102,19 @@ function fromReadingPage(page, file) {
     webglCaps: page.webglCaps, partialCaps: page.webglCaps ? null : partialCaps(page), webgpu,
     screenColours: screenColoursOf(page.media),
     heapLimit: page.memory?.limit,
+    bars: barsOf(page.speed?.screen),
   };
+}
+// What the system's bars and Chrome's toolbar leave of the screen, as the phone read
+// it: screen.availHeight, and the page's innerWidth and innerHeight (a Galaxy S26
+// Ultra leaves 779 and 384 by 721 of 384 by 832, a Galaxy Z Fold7 unfolded 785 and
+// 749 by 687 of 750 by 832).
+function barsOf(screen) {
+  const [width, height, , availHeight] = screen?.size ?? [];
+  const [, , viewWidth, viewHeight] = screen?.window ?? [];
+  const fits = (value, most) => Number.isInteger(value) && value > 0 && value <= most;
+  return fits(availHeight, height) && fits(viewWidth, width) && fits(viewHeight, availHeight)
+    ? { availHeight, viewWidth, viewHeight } : null;
 }
 // What the screen shows, from the media features: kernel patch 0078 answers them so.
 function screenColoursOf(media) {
@@ -134,7 +146,7 @@ for (const file of files) {
     // still tells a phone already listed what its screen shows and its Android.
     const listed = out.android.find((phone) => phone.model === androidModel);
     if (listed) {
-      Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading));
+      Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading), reading.bars ?? {});
       continue;
     }
     // A phone not listed yet, whose card answers as one already read does.
@@ -162,6 +174,7 @@ for (const file of files) {
       ...(reading.screenColours ? reading.screenColours : {}),
       ...androidOf(reading),
       ...heapOf(reading),
+      ...(reading.bars ?? {}),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

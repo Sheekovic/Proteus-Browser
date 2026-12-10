@@ -498,7 +498,10 @@
    "dynamicRange": "high",
    "colorGamut": "srgb",
    "platformVersion": "17.0.0",
-   "heapLimit": 3140000000
+   "heapLimit": 3140000000,
+   "availHeight": 785,
+   "viewWidth": 749,
+   "viewHeight": 687
   },
   {
    "model": "SM-S948B",
@@ -746,7 +749,10 @@
    "platformVersion": "17.0.0",
    "dynamicRange": "high",
    "colorGamut": "srgb",
-   "heapLimit": 3760000000
+   "heapLimit": 3760000000,
+   "availHeight": 779,
+   "viewWidth": 384,
+   "viewHeight": 721
   }
  ]
 }

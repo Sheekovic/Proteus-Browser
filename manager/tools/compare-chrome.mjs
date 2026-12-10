@@ -90,7 +90,10 @@ async function readProteus() {
     // PROTEUS_OS: a profile of another system, to set beside a reading of that system's
     // Chrome given in CHROME_READING.
     const os = process.env.PROTEUS_OS ?? (process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux');
-    const profile = await api('POST', '/api/profiles', { name: 'compare', os, languages: ['en-US', 'en'] });
+    // PROTEUS_PRESET: a ready-made setup, to set a profile of one phone beside that
+    // phone's reading (galaxy-z-fold7, …).
+    const preset = process.env.PROTEUS_PRESET ? { preset: process.env.PROTEUS_PRESET } : {};
+    const profile = await api('POST', '/api/profiles', { name: 'compare', os, languages: ['en-US', 'en'], ...preset });
     await api('POST', `/api/profiles/${profile.id}/start`);
     const tab = await api('POST', `/api/profiles/${profile.id}/tabs`, { url });
     await delay(4000);

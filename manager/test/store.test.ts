@@ -428,7 +428,10 @@ test('an Android profile is one real phone model, consistently', async () => {
     assert.equal(profile.uaData.architecture, '', 'phones report no architecture hint');
     assert.ok(profile.uaData.model.length > 0);
     assert.ok(profile.mobile, 'a phone profile has phone settings');
-    assert.equal(profile.mobile.viewWidth, profile.screen.width, 'the page spans the screen width');
+    // The page spans the screen's width, but for the fraction of a pixel Chrome drops
+    // (a Galaxy Z Fold7 read a page of 749 on a screen of 750: 1968 pixels at 2.625).
+    assert.ok(profile.screen.width - profile.mobile.viewWidth <= 1 && profile.mobile.viewWidth <= profile.screen.width,
+      'the page spans the screen width');
     assert.ok(profile.mobile.viewHeight < profile.screen.height, 'the bars take some of the height');
     assert.ok(profile.screen.height > profile.screen.width, 'portrait');
     // A listed phone names a Mali card; a phone that was read names its own, and has what it can do.

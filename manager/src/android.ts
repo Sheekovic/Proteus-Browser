@@ -48,6 +48,12 @@ interface Device {
    * has none of these and reports the limits of the machine it runs on.
    */
   read?: { webgl: { vendor: string; renderer: string }; webglCaps: WebGLCaps | null; webgpu: { vendor: string; architecture: string } };
+  /**
+   * For a phone that was read: what its system's bars and Chrome's toolbar left of the
+   * screen (screen.availHeight, the page's innerWidth and innerHeight). The others
+   * take what a Galaxy S26 Ultra left (SYSTEM_BARS_HEIGHT, PAGE_BARS_HEIGHT).
+   */
+  bars?: { availHeight: number; viewWidth: number; viewHeight: number };
 }
 
 // All of these use ARM Mali GPUs, whose WebGPU family names (Bifrost, Valhall) are
@@ -85,6 +91,7 @@ interface ReadPhone {
   webgl: { vendor: string; renderer: string }; webglCaps: unknown; webgpu: { vendor: string; architecture: string };
   dynamicRange?: 'high' | 'standard'; colorGamut?: 'srgb' | 'p3' | 'rec2020'; platformVersion?: string;
   heapLimit?: number;
+  availHeight?: number; viewWidth?: number; viewHeight?: number;
 }
 /** The phones that were read, as devices a profile can be. */
 const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phone-caps.json', import.meta.url), 'utf8')) as
@@ -93,6 +100,8 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   gpu: /ANGLE \([^,]+, ([^,]+),/.exec(phone.webgl.renderer)?.[1] ?? phone.webgl.renderer, gpuFamily: phone.webgpu.architecture,
   cores: phone.cores, memory: Math.min(8, phone.memory),
   ...(phone.heapLimit ? { heapLimit: phone.heapLimit } : {}),
+  ...(phone.availHeight && phone.viewWidth && phone.viewHeight
+    ? { bars: { availHeight: phone.availHeight, viewWidth: phone.viewWidth, viewHeight: phone.viewHeight } } : {}),
   // The Android it was read on, or a later one.
   android: [phone.platformVersion ? Number(phone.platformVersion.split('.')[0]) : ANDROID_VERSIONS[0], ANDROID_VERSIONS[ANDROID_VERSIONS.length - 1]],
   // What it showed when it was read; a reading from before the page read it, the
@@ -204,7 +213,7 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     hardwareConcurrency: device.cores,
     deviceMemory: device.memory,
     screen: {
-      width: device.width, height: device.height, availWidth: device.width, availHeight: device.height - SYSTEM_BARS_HEIGHT, colorDepth: 24,
+      width: device.width, height: device.height, availWidth: device.width, availHeight: device.bars?.availHeight ?? device.height - SYSTEM_BARS_HEIGHT, colorDepth: 24,
       ...device.screenColours,
     },
     webgl: device.read?.webgl ?? { vendor: 'Google Inc. (ARM)', renderer: `ANGLE (ARM, ${device.gpu}, OpenGL ES 3.2)` },
@@ -215,8 +224,8 @@ export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?:
     voices: voicesFor('android'),
     mediaDevices: mediaDevicesFor('android', rng),
     mobile: {
-      viewWidth: device.width,
-      viewHeight: device.height - PAGE_BARS_HEIGHT,
+      viewWidth: device.bars?.viewWidth ?? device.width,
+      viewHeight: device.bars?.viewHeight ?? device.height - PAGE_BARS_HEIGHT,
       deviceScaleFactor: device.pixelRatio,
       maxTouchPoints: 5,
     },
