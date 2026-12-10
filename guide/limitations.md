@@ -226,7 +226,11 @@ Worth knowing before relying on it:
   (edit 0088); before, it was sized as on Windows (182 pixels where the phone has
   221). So does the height of text (edit 0089): a line in Roboto was set with the
   Windows ascent of the font, taller than the phone's (a canvas's
-  fontBoundingBoxAscent 17 at 16px, the phone 15). Windows' and Apple's fonts may not be passed on. Six of them
+  fontBoundingBoxAscent 17 at 16px, the phone 15). A phone lays a page out in its
+  own, smaller pixels, and rounds there: a field's width is now worked out in them
+  (monospace 192.38 as on the phone, where a profile rounding in CSS pixels had
+  192.67), but a line of text is still rounded in CSS pixels, 19 where the phone's
+  is 18.67 (a canvas, which a phone does not zoom, agrees). Windows' and Apple's fonts may not be passed on. Six of them
   are drawn with fonts made to have their measures, so text breaks its lines where
   the real one does though the letters differ (Arial and Helvetica as Arimo, Times
   New Roman as Tinos, Courier New as Cousine, Calibri as Carlito, Cambria as Caladea,
