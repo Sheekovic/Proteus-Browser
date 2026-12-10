@@ -18,11 +18,17 @@
 what it plays, what it draws with and how fast. Nothing is sent anywhere unless you
 choose to: the reading is saved as a file on this computer, for you to pass on. It takes
 about half a minute; leave this tab in front while it runs.</p>
+<p><label><input type="checkbox" id="askDevices"> Also read the camera and microphone. The browser
+will ask you first; they are only opened to read their names and sizes, then closed at once.
+A name with a person's name in it, such as a headset called "Sam's AirPods", is kept without
+that name. You see the names here before anything is sent.</label></p>
 <p><button id="go">Read this browser</button></p>
 <p id="state"></p>
+<pre id="deviceNames" hidden></pre>
 <p id="after" hidden><button id="save">Save the reading again</button> <button id="copy">Copy it</button> <button id="donate" hidden>Donate it to Proteus</button></p>
 <p id="donating" hidden>Donating sends this reading, the file you just saved, to Proteus: what this browser
-offers, its system, languages and time zone, the graphics card, screen, memory and speed.
+offers, its system, languages and time zone, the graphics card, screen, memory and speed,
+and, if you ticked the box, the camera and microphone names shown above.
 Not your address, not a name, not what you browse. Profiles of the same browser and
 system are then made to read as yours does.</p>
 <script>
@@ -527,6 +533,39 @@ if (servedByTool) {
 }
 
 // Where a donated reading goes (services/readings-receiver); empty: no donating.
+// Only when the person ticks the box: the names, kinds and sizes of the cameras and
+// microphones, which a page sees once it may use them. Ids are not kept, only whether
+// an entry is the default or the communications one, and which entries share a device.
+const withoutPersonName = (label) => label.replace(/(^|- |\()[^-(]*?['’]s\s+/i, '$1').replace(/\s+(de|di|von|van)\s+\S.*$/i, '').replace(/\([^)]*@[^)]*\)/g, '').trim();
+async function readCameraAndMicrophone() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); }
+  catch (error) { try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return 'refused: ' + error.name; } }
+  const answer = { devices: [], cameras: [], microphones: [] };
+  try {
+    const groups = [];
+    for (const device of await navigator.mediaDevices.enumerateDevices()) {
+      if (!groups.includes(device.groupId)) groups.push(device.groupId);
+      answer.devices.push({ kind: device.kind, label: withoutPersonName(device.label),
+        id: ['default', 'communications'].includes(device.deviceId) ? device.deviceId : 'own', group: groups.indexOf(device.groupId) });
+    }
+    for (const track of stream.getTracks()) track.stop();
+    for (const device of await navigator.mediaDevices.enumerateDevices()) {
+      if (!['videoinput', 'audioinput'].includes(device.kind) || ['default', 'communications'].includes(device.deviceId)) continue;
+      const video = device.kind === 'videoinput';
+      try {
+        const one = await navigator.mediaDevices.getUserMedia(video ? { video: { deviceId: { exact: device.deviceId } } } : { audio: { deviceId: { exact: device.deviceId } } });
+        const track = one.getTracks()[0]; const caps = track.getCapabilities?.() ?? {}; const settings = track.getSettings();
+        (video ? answer.cameras : answer.microphones).push({ label: withoutPersonName(device.label), capabilities: caps,
+          settings: Object.fromEntries(Object.entries(settings).filter(([key]) => !['deviceId', 'groupId'].includes(key))) });
+        for (const each of one.getTracks()) each.stop();
+      } catch (error) { (video ? answer.cameras : answer.microphones).push({ label: withoutPersonName(device.label), failed: error.name }); }
+    }
+  } finally { for (const track of stream.getTracks()) track.stop(); }
+  for (const list of [answer.cameras, answer.microphones]) for (const entry of list) if (entry.capabilities) { delete entry.capabilities.deviceId; delete entry.capabilities.groupId; }
+  return answer;
+}
+
 const DONATE_URL = 'https://proteus-browser.com/readings/reading';
 
 // For a person who opened the page: read, then save the reading as a file.
@@ -537,7 +576,15 @@ const DONATE_URL = 'https://proteus-browser.com/readings/reading';
     link.download = 'proteus-reading-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json'; link.click(); };
   go.onclick = async () => {
     go.disabled = true; state.textContent = 'Reading… about half a minute. Keep this tab in front.';
-    try { text = await window.read(); save(); state.textContent = 'Done. The reading was saved to your downloads folder (' + Math.round(text.length / 1024) + ' KB).'; document.getElementById('after').hidden = false; }
+    try { text = await window.read();
+      if (document.getElementById('askDevices').checked) {
+        state.textContent = 'Reading the camera and microphone…';
+        const reading = JSON.parse(text); reading.cameraAndMicrophone = await readCameraAndMicrophone(); text = JSON.stringify(reading);
+        const names = document.getElementById('deviceNames'); const found = reading.cameraAndMicrophone;
+        names.textContent = typeof found === 'string' ? 'Camera and microphone: ' + found : 'Names that go with the reading:\n' + found.devices.map((d) => d.kind + ': ' + (d.label || '(no name)')).join('\n');
+        names.hidden = false;
+      }
+      save(); state.textContent = 'Done. The reading was saved to your downloads folder (' + Math.round(text.length / 1024) + ' KB).'; document.getElementById('after').hidden = false; }
     catch (error) { state.textContent = 'It failed: ' + error.message; }
     go.disabled = false;
   };
