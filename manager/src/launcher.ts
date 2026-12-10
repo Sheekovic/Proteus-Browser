@@ -14,7 +14,7 @@ import { thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
 import { prepareBrowserPreferences } from './browserPrefs.ts';
 import { startUdpRelay, type UdpRelay } from './udpRelay.ts';
-import { buildKernelArgs, buildKernelConfig, MAX_PACKED_CONFIG, packedConfigLength, withoutDisplay } from './kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig, icuDataFor, MAX_PACKED_CONFIG, packedConfigLength, withoutDisplay } from './kernelConfig.ts';
 import { alignToKernel } from './kernelVersion.ts';
 import { cameraSource, type Profile, type ProxySettings } from './profile.ts';
 import { lookupOwnAddress, lookupProxyExit, type ProxyExit, withOwnAddress, withProxyExit } from './proxyExit.ts';
@@ -512,7 +512,8 @@ export class Launcher {
     // A machine without a graphics card draws in software, in the way a page can tell least.
     const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
     const args = buildKernelArgs(profile,
-        { userDataDir, configFile, proxyServer, networkSandbox, udpRelay: udp !== undefined, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay() }, [...settings.extraArgs, ...profile.launchArgs]);
+        { userDataDir, configFile, proxyServer, networkSandbox, udpRelay: udp !== undefined, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay(),
+          icuData: icuDataFor(profile, settings.kernelPath) }, [...settings.extraArgs, ...profile.launchArgs]);
     const child = this.spawnKernel(settings.kernelPath, args);
 
     const spawned = new Promise<void>((resolve, reject) => {
@@ -707,7 +708,7 @@ export class Launcher {
       const configFile = join(dir, 'kernel.json');
       await mkdir(userDataDir, { recursive: true });
       await writeFile(configFile, JSON.stringify(buildKernelConfig(profile, Date.now(), this.fontDir)), 'utf8');
-      const args = buildKernelArgs(profile, { userDataDir, configFile, networkSandbox }, [
+      const args = buildKernelArgs(profile, { userDataDir, configFile, networkSandbox, icuData: icuDataFor(profile, settings.kernelPath) }, [
         ...settings.extraArgs,
         '--headless=new',
         // The recorder's certificate is made on the spot and signed by nobody.

@@ -1,0 +1,10 @@
+<!doctype html>
+<body>
+<script>
+// How many of each kind of value Intl offers (Intl.supportedValuesOf), and whether
+// the collation "dict" is among them: what the ICU data a browser runs on decides.
+const counts = ['calendar', 'collation', 'currency', 'numberingSystem', 'timeZone', 'unit']
+  .map((key) => key + '=' + Intl.supportedValuesOf(key).length);
+document.body.innerText = 'RESULT ' + counts.join(' ') + ' dict=' + Intl.supportedValuesOf('collation').includes('dict');
+</script>
+</body>

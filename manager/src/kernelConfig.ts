@@ -4,6 +4,8 @@
 import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
 import { androidHeapLimitFor, androidWebgpuLimitsFor } from './android.ts';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import { androidAnswers, buildFontSubstitutes } from './fontSubstitutes.ts';
@@ -271,6 +273,22 @@ export interface LaunchPaths {
   noDisplay?: boolean;
   /** Whether this machine is taken to have no graphics card a browser can draw with (graphics.ts). */
   softwareGraphics?: boolean;
+  /** The ICU data file, in the kernel's folder, the profile runs on (icuDataFor). */
+  icuData?: string;
+}
+
+/** The ICU data Chrome on Android has, beside the kernel in a release (kernel patch 0091). */
+export const ANDROID_ICU_DATA = 'icudtl-android.dat';
+
+/**
+ * The ICU data file a profile runs on, where it is not the kernel's own: an Android
+ * phone's lists 73 currencies and 11 collations, as both Galaxies read, where a
+ * computer's lists 159 and 10. Undefined where the kernel has no such file (a release
+ * up to 0.1.12, or a kernel without patch 0091, which would not take it).
+ */
+export function icuDataFor(profile: Profile, kernelPath: string): string | undefined {
+  if (profile.os !== 'android' || profile.mobile === null) return undefined;
+  return existsSync(join(dirname(kernelPath), ANDROID_ICU_DATA)) ? ANDROID_ICU_DATA : undefined;
 }
 
 /**
@@ -436,6 +454,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   const args = [
     `--user-data-dir=${paths.userDataDir}`,
     `--proteus-config=${paths.configFile}`,
+    ...(paths.icuData ? [`--proteus-icu-data=${paths.icuData}`] : []),
     // Port 0 lets the kernel choose a free port; it reports the choice in
     // <user data dir>/DevToolsActivePort, which the launcher reads back.
     '--remote-debugging-port=0',

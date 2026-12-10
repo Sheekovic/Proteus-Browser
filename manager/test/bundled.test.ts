@@ -63,3 +63,19 @@ test('the fonts folder is given to the kernel as a full path', () => {
   assert.equal(findFonts(join(root, 'Proteus', 'manager'), {}), fonts, 'the folder next to the manager');
   assert.equal(findFonts(join(root, 'nowhere', 'manager'), {}), undefined);
 });
+
+test('an Android profile runs on the ICU data Chrome on Android has, where the kernel has it', async () => {
+  const { ANDROID_ICU_DATA, icuDataFor } = await import('../src/kernelConfig.ts');
+  const kernelDir = join(root, 'icu', 'kernel');
+  mkdirSync(kernelDir, { recursive: true });
+  const kernel = join(kernelDir, 'chrome.exe');
+  const store = new Store(join(root, 'icu-data'));
+  const phone = await store.createProfile({ os: 'android' });
+  const computer = await store.createProfile({ os: 'windows' });
+  assert.equal(icuDataFor(phone, kernel), undefined, 'a kernel without the file (0.1.12 and before)');
+  writeFileSync(join(kernelDir, ANDROID_ICU_DATA), '');
+  assert.equal(icuDataFor(phone, kernel), ANDROID_ICU_DATA);
+  assert.equal(icuDataFor(computer, kernel), undefined, 'a computer keeps the kernel\'s own');
+  const args = buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', icuData: ANDROID_ICU_DATA }, []);
+  assert.ok(args.includes(`--proteus-icu-data=${ANDROID_ICU_DATA}`));
+});

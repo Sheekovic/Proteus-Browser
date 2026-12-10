@@ -70,7 +70,12 @@ Worth knowing before relying on it:
   Chrome has, is gone, and "keyboard-lock" and "pointer-lock" are no permissions,
   with the kernel after 0.1.12 (edit 0085; before it a page found them), and
   `navigator.keyboard.getLayoutMap()` answers with no keys, as the phone's on-screen
-  keyboard has none (edit 0087; before, a computer's 48). So is
+  keyboard has none (edit 0087; before, a computer's 48); NFC's permission is
+  "prompt" as on both Galaxies, not a computer's "denied" (edit 0092; asked for, it
+  is refused without a word, as there is no NFC here to give); and the ICU data is
+  Chrome on Android's own, so Intl lists 73 currencies and 11 collations as the
+  phones do, not 159 and 10 (edit 0091, with a release after 0.1.12, which has the
+  file). So is
   `performance.memory` a phone's with that kernel (edit 0086): the heap limit is the
   one V8 on Android sets aside for the phone's memory (a phone that was read: what it
   reported), and the sizes are rounded to Chrome's steps, as for a page on a phone;

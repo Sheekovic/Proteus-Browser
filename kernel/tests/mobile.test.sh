@@ -83,4 +83,9 @@ check  "the heap sizes are rounded, as on a phone"            "$(field "$PHONECH
 # Patch 0087: the phone's keyboard is on its screen, and Chrome gives it no layout map.
 check  "control: a computer's keyboard has its keys"         "$(field "$DESKCHROME" keys)" "48"
 check  "the phone's keyboard has no layout map"              "$(field "$PHONECHROME" keys)" "0"
+# Patch 0092: NFC is asked for on a phone; a computer's Chrome blocks it.
+NFC_DESK=$(run phonechrome.html $QUIET --proteus-config="$WORK/bare.json" --enable-blink-features=WebNFC)
+NFC_PHONE=$(run phonechrome.html $QUIET --proteus-config="$WORK/phone.json" --touch-events=enabled --enable-blink-features=WebNFC)
+check  "control: a computer's Chrome blocks NFC"             "$(field "$NFC_DESK" nfc)" "denied"
+check  "the phone's NFC is asked for"                        "$(field "$NFC_PHONE" nfc)" "prompt"
 VT_FLAGS=""

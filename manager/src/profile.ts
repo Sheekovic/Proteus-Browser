@@ -268,7 +268,7 @@ export const NO_REAL: SurfaceReal = {
 
 /** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */
 export const FORBIDDEN_SWITCHES = [
-  'user-data-dir', 'profile-directory', 'proteus-config', 'proxy-server', 'proxy-pac-url', 'proxy-bypass-list', 'no-proxy-server',
+  'user-data-dir', 'profile-directory', 'proteus-config', 'proteus-icu-data', 'proxy-server', 'proxy-pac-url', 'proxy-bypass-list', 'no-proxy-server',
   'remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address', 'lang', 'accept-lang', 'user-agent',
   'window-size', 'force-device-scale-factor', 'enable-features', 'disable-features', 'enable-blink-features', 'disable-blink-features',
   'use-fake-device-for-media-stream', 'use-file-for-fake-video-capture', 'use-file-for-fake-audio-capture', 'touch-events',

@@ -26,6 +26,8 @@ const state = (name) => ask(() => navigator.permissions.query({name}).then((s) =
     'policyLanguageModel=' + policy.includes('language-model'),
     'detector=' + detector,
     'keys=' + keys,
+    // Patch 0092 (with WebNFC switched on, as the manager does for a phone).
+    'nfc=' + await state('nfc'),
     // Patch 0086: the phone's heap limit, and every size rounded up to one of Chrome's
     // steps (in this range a multiple of 100000), as for a page not locked to its site.
     'heapLimit=' + performance.memory.jsHeapSizeLimit,

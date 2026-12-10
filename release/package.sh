@@ -75,6 +75,8 @@ common "$WIN"
     vk_swiftshader.dll vk_swiftshader_icd.json vulkan-1.dll msvcp140*.dll vcruntime140*.dll \
     vccorlib140.dll locales/*.pak "$WIN/kernel/")
 cp -r "$KERNEL_WIN/MEIPreload" "$WIN/kernel/"
+# The ICU data Chrome on Android has, for an Android profile (kernel patch 0091).
+cp "$SRC/third_party/icu/android/icudtl.dat" "$WIN/kernel/icudtl-android.dat"
 NODE_WIN=$(node_file "win-x64.zip")
 unzip -q "$NODE_WIN" -d "$WORK/node-win"
 cp "$WORK"/node-win/node-*/node.exe "$WIN/node/"
