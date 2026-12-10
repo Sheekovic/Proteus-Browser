@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { readKernelVersion } from './kernelVersion.ts';
 
 import { classify, type Collected, identityFromCollected, parseCollected } from './collected.ts';
-import { generateIdentity, hostOs } from './fingerprint.ts';
+import { generateIdentity, hostOs, readCapabilities, readWebgpu } from './fingerprint.ts';
 import { GRAPHICS_SETTINGS, type GraphicsSetting } from './graphics.ts';
 import { identityFromPreset } from './presets.ts';
 import { NO_BLOCK, NO_REAL, OS_FAMILIES, type Profile, type ProfileInput, type SurfaceBlock, type SurfaceReal, ValidationError, validateProfile } from './profile.ts';
@@ -425,6 +425,16 @@ export class Store {
       createdAt: current.createdAt,
       updatedAt: new Date().toISOString(),
     };
+    // Another card, named alone, brings its own capabilities and WebGPU adapter: the old
+    // card's would stay beside the new name, a mix no computer has. Without a reading
+    // of it the capabilities are the machine's (none are claimed), and the adapter
+    // stays as it was.
+    const desktop = profile.os === 'windows' || profile.os === 'macos' || profile.os === 'linux';
+    if (desktop && input.webgl !== undefined && input.webgl.renderer !== current.webgl.renderer) {
+      if (!('webglCaps' in input)) profile.webglCaps = readCapabilities(profile.os as 'windows', profile.webgl.renderer);
+      const adapter = readWebgpu(profile.os as 'windows', profile.webgl.renderer);
+      if (!('webgpu' in input) && adapter) profile.webgpu = adapter;
+    }
     // A memory value is held to its system's browser when it, or the system, is set now.
     validateProfile(profile, { deviceMemory: 'deviceMemory' in input || 'os' in input });
     await writeJson(join(this.profileDir(id), 'profile.json'), await this.sealed(profile));

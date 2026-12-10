@@ -102,3 +102,28 @@ test('no card that was read states less than a WebGL 2 context needs, but for wh
     }
   }
 });
+
+test('another card set on a profile brings its own capabilities and adapter, not the old card\'s', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { Store } = await import('../src/store.ts');
+  const dir = await mkdtemp(join(tmpdir(), 'proteus-card-'));
+  try {
+    const store = new Store(dir);
+    const made = await store.createProfile({ name: 'c', os: 'windows' });
+    const other = file.gpus.windows.find((card: any) => card.renderer !== made.webgl.renderer && card.webgpu.vendor !== made.webgpu.vendor);
+    const edited = await store.updateProfile(made.id, { webgl: { vendor: other.vendor, renderer: other.renderer } });
+    assert.deepEqual(edited.webglCaps, file.caps[other.caps], 'the new card\'s capabilities');
+    assert.deepEqual(edited.webgpu, other.webgpu, 'and its adapter');
+    // A card nobody read: no capabilities are claimed (the machine's), the adapter stays.
+    const unread = await store.updateProfile(made.id, { webgl: { vendor: 'Google Inc. (NVIDIA)', renderer: 'ANGLE (NVIDIA, NVIDIA Made Up 9999 Direct3D11 vs_5_0 ps_5_0, D3D11)' } });
+    assert.equal(unread.webglCaps, null);
+    assert.deepEqual(unread.webgpu, other.webgpu);
+    // Given together, what is given wins.
+    const both = await store.updateProfile(made.id, { webgl: { vendor: other.vendor, renderer: other.renderer }, webglCaps: null });
+    assert.equal(both.webglCaps, null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

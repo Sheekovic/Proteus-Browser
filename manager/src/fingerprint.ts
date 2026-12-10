@@ -151,6 +151,12 @@ export function readCapabilities(os: DesktopOs, renderer: string): WebGLCaps | n
   return card ? structuredClone(READINGS.caps[card.caps]) : null;
 }
 
+/** The WebGPU adapter of the card named by `renderer`, or null when no reading names it. */
+export function readWebgpu(os: DesktopOs, renderer: string): { vendor: string; architecture: string } | null {
+  const card = (READINGS.gpus[os] ?? []).find((reading) => reading.renderer === renderer);
+  return card ? { ...card.webgpu } : null;
+}
+
 /** How many cards with a reading a new identity for `os` is drawn from. */
 export function readCardCount(os: DesktopOs): number {
   return cardsFor(os).length;
