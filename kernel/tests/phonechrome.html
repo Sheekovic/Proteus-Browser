@@ -28,6 +28,12 @@ const state = (name) => ask(() => navigator.permissions.query({name}).then((s) =
     'keys=' + keys,
     // Patch 0092 (with WebNFC switched on, as the manager does for a phone).
     'nfc=' + await state('nfc'),
+    // Patch 0108: what Safari on an iPhone refuses, and how.
+    'accelerometer=' + await state('accelerometer'),
+    'midi=' + await state('midi'),
+    'clipboardWrite=' + await state('clipboard-write'),
+    'persistentStorage=' + await state('persistent-storage'),
+    'camera=' + await state('camera'),
     // Patch 0093: a pen among the pointers, the screen the primary one.
     'anyFine=' + matchMedia('(any-pointer: fine)').matches,
     'fine=' + matchMedia('(pointer: fine)').matches,

@@ -101,3 +101,17 @@ python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["screen"].upda
   "$WORK/phone.json" "$WORK/fold.json"
 FOLD=$(run mobile.html --proteus-config="$WORK/fold.json" --touch-events=enabled)
 check  "a page narrower than the screen is in a window as wide as the screen" "$(field "$FOLD" outer)/$(field "$FOLD" inner | cut -dx -f1)" "750x832/749"
+
+# Patch 0108: an iPhone profile refuses the permission names Safari on an iPhone
+# refuses, with the same kind of error, and still answers for the ones it knows.
+echo '{"seed": "1", "mobile": {"viewWidth": 440, "viewHeight": 956, "deviceScaleFactor": 3, "maxTouchPoints": 5},
+       "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"}' > "$WORK/iphoneperm.json"
+IPHONEPERM=$(run phonechrome.html $QUIET --proteus-config="$WORK/iphoneperm.json" --touch-events=enabled)
+echo "an iPhone's Safari:  $IPHONEPERM"
+check  "control: a computer's Chrome answers for the sensors" "$(field "$DESKCHROME" accelerometer)" "granted"
+check  "an iPhone refuses the sensors as unsupported"          "$(field "$IPHONEPERM" accelerometer)" "NotSupportedError"
+check  "and MIDI"                                               "$(field "$IPHONEPERM" midi)" "NotSupportedError"
+check  "it knows no clipboard-write permission"                 "$(field "$IPHONEPERM" clipboardWrite)" "TypeError"
+check  "nor persistent-storage"                                 "$(field "$IPHONEPERM" persistentStorage)" "TypeError"
+check  "nor keyboard-lock"                                      "$(field "$IPHONEPERM" keyboardLock)" "TypeError"
+check  "and answers for the camera as Safari does"              "$(field "$IPHONEPERM" camera)" "prompt"
