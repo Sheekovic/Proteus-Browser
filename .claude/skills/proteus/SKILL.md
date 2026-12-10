@@ -123,9 +123,12 @@ What matters when choosing fields:
   booleans, all `false` by default: `webgl` (the computer's graphics card), `webgpu`,
   `location` (its location services), `media` (its cameras and microphones), `screen`,
   `hardware` (processor count and memory), `fonts`, `voices`, `battery`, `connection`,
-  `focus` (a shown page loses the focus to another window) and `surface` (no
-  interfaces hidden or added for the claimed system). A surface cannot be both real
-  and blocked. Profiles on one computer share what is real, so set it only when the
+  `focus` (a shown page loses the focus to another window), `surface` (no
+  interfaces hidden or added for the claimed system), `timezone` and `languages`
+  (the computer's, even when `matchProxy` would take them from the proxy's exit;
+  the languages are then never saved in the profile). A surface cannot be both real
+  and blocked. Through the API, a bulk edit and the `update_profile` tool, only the
+  keys given change. Profiles on one computer share what is real, so set it only when the
   user asks, for example to see whether a site breaks because of one change.
 - `launchArgs` adds the user's own browser switches (`--mute-audio`,
   `--blink-settings=imagesEnabled=false`, at most 40). The switches Proteus sets for

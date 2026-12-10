@@ -213,8 +213,8 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     if (profile.mobile !== null) config.mobile = { ...profile.mobile, pdfViewer: true };
   }
   if (profile.geolocation !== null && !real.location) config.geolocation = profile.geolocation;
-  if (profile.languages.length > 0) config.languages = profile.languages;
-  if (profile.timezone !== '') config.timezone = profile.timezone;
+  if (profile.languages.length > 0 && !real.languages) config.languages = profile.languages;
+  if (profile.timezone !== '' && !real.timezone) config.timezone = profile.timezone;
   // The surfaces the owner left as they are (Profile.real): the kernel's change for
   // each is switched off by not giving it the value. A phone keeps its screen, which
   // the page is laid out in.
@@ -483,7 +483,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   if (profile.mobile === null && profile.screen.devicePixelRatio !== undefined && !real.screen) {
     args.push(`--force-device-scale-factor=${profile.screen.devicePixelRatio}`);
   }
-  if (profile.languages.length > 0) {
+  if (profile.languages.length > 0 && !profile.real?.languages) {
     // Sets the locale Intl formats with; navigator.languages comes from the config.
     args.push(`--lang=${profile.languages[0]}`);
   }

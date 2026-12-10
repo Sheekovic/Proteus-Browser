@@ -482,6 +482,12 @@
           <label>Camera and microphone
             <select name="modeMedia"><option value="protected" selected>Protected (the profile's devices)</option><option value="real">Real (this computer's)</option><option value="block">Blocked (refused to every site)</option></select>
           </label>
+          <label>Time zone
+            <select name="realTimezone"><option value="protected" selected>Protected (the proxy's, or the one set)</option><option value="real">Real (this computer's)</option></select>
+          </label>
+          <label>Languages
+            <select name="realLanguages"><option value="protected" selected>Protected (the proxy's country, or those set)</option><option value="real">Real (this computer's)</option></select>
+          </label>
           <label>Screen
             <select name="realScreen"><option value="protected" selected>Protected (the profile's screen)</option><option value="real">Real (this computer's)</option></select>
           </label>
@@ -1090,7 +1096,7 @@ for (const [value, label] of [['', 'This computer’s'], ['windows', 'Windows'],
 // The drawer's Advanced part. Two switches stand for launch arguments of their own.
 const NO_IMAGES = '--blink-settings=imagesEnabled=false', MUTE = '--mute-audio';
 // Surfaces that are protected or real only (Profile.real); each has a select named real<Key>.
-const REAL_ONLY = ['screen', 'hardware', 'fonts', 'voices', 'battery', 'connection', 'focus', 'surface'];
+const REAL_ONLY = ['timezone', 'languages', 'screen', 'hardware', 'fonts', 'voices', 'battery', 'connection', 'focus', 'surface'];
 const realField = (key) => 'real' + key[0].toUpperCase() + key.slice(1);
 function fillAdvanced(f, p) {
   for (const [select, value] of [[f.cores, p.hardwareConcurrency], [f.memory, p.deviceMemory]]) {

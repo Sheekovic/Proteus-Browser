@@ -10,7 +10,7 @@ import { describeCollected } from './collected.ts';
 import { generateIdentity } from './fingerprint.ts';
 import { entryStateOf, type Launcher, stateOf } from './launcher.ts';
 import { listPresets } from './presets.ts';
-import { type Profile, validateProxy } from './profile.ts';
+import { NO_BLOCK, NO_REAL, type Profile, validateProxy } from './profile.ts';
 import { toProfileInput } from './profileInput.ts';
 import { checkProxy } from './proxyExit.ts';
 import type { Store } from './store.ts';
@@ -66,6 +66,12 @@ const PROFILE_FIELDS: Json = {
   startUrl: text('Page opened when the profile starts.'),
   cameraFile: text('Path of a .y4m or .mjpeg video on this machine, shown to pages as the picture of the camera (the microphone is then silent), or "machine" for the camera and microphone of the machine. Empty: a covered lens and a silent microphone, or the own devices of the machine for a profile that has none of its own.'),
   colorScheme: { type: 'string', enum: ['', 'light', 'dark'], description: 'Whether pages are told the user likes a light or a dark look (prefers-color-scheme). Empty: as this machine is set, the same in every profile on it.' },
+  block: { type: 'object', additionalProperties: false,
+           properties: Object.fromEntries(Object.keys(NO_BLOCK).map((key) => [key, { type: 'boolean' }])),
+           description: 'Surfaces withheld from sites (true): canvas reads come back blank, audio renders silent, no WebGL, no WebGPU adapter, the position and the camera and microphone refused to every site. Only the surfaces given change.' },
+  real: { type: 'object', additionalProperties: false,
+          properties: Object.fromEntries(Object.keys(NO_REAL).map((key) => [key, { type: 'boolean' }])),
+          description: 'Surfaces left as this computer has them (true), the value of the profile not given to the browser: webgl, webgpu, location, media (camera and microphone), screen, hardware (processor and memory), fonts, voices, battery, connection, focus, surface (the interfaces of the browser as built), timezone, languages. A surface cannot be both real and blocked. Only the surfaces given change.' },
 };
 
 /** The DevTools address of a running profile; a clear error when it is not running. */

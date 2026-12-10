@@ -230,7 +230,11 @@ export interface Profile {
    * connection: the browser's own reading of the connection;
    * focus: a page loses the focus when another window has it (kernel patch 0079);
    * surface: the interfaces of the browser as built, with none hidden or added for
-   * the claimed system (kernel patches 0029, 0031 and 0040).
+   * the claimed system (kernel patches 0029, 0031 and 0040);
+   * timezone: this computer's time zone, whatever the profile or its proxy's exit says;
+   * languages: this computer's languages, at every start, never saved in the profile.
+   * With these two, each of the place's fields has every mode: real, from the proxy
+   * (left empty, with matchProxy), set by hand, and for the position blocked.
    */
   real: SurfaceReal;
 }
@@ -259,11 +263,14 @@ export interface SurfaceReal {
   connection: boolean;
   focus: boolean;
   surface: boolean;
+  timezone: boolean;
+  languages: boolean;
 }
 
 export const NO_REAL: SurfaceReal = {
   webgl: false, webgpu: false, location: false, media: false, screen: false, hardware: false,
   fonts: false, voices: false, battery: false, connection: false, focus: false, surface: false,
+  timezone: false, languages: false,
 };
 
 /** Switches Proteus itself sets for a profile's identity, network and data, which launchArgs may not hold. */

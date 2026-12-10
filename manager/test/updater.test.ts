@@ -177,7 +177,12 @@ test('a newer release is fetched, checked, unpacked, and put in by the script, w
     { skip: !supported, timeout: 120_000 }, async () => {
   const installed = makeFolder(join(root, 'good', 'installed'), '0.1.0', { 'installed.txt': 'an install made this', 'mine.txt': 'kept' });
   writeFileSync(join(installed, 'kernel', 'gone-in-the-new-one.pak'), 'old');
-  makeFolder(join(root, 'good', 'new'), '0.2.0', { 'README.txt': 'new readme' });
+  const fresh = makeFolder(join(root, 'good', 'new'), '0.2.0', { 'README.txt': 'new readme' });
+  // The skill folder and the fonts, which a Proteus updated from 0.1.9 did not have.
+  mkdirSync(join(fresh, 'skill', 'proteus'), { recursive: true });
+  writeFileSync(join(fresh, 'skill', 'proteus', 'SKILL.md'), 'skill of 0.2.0');
+  mkdirSync(join(fresh, 'fonts'), { recursive: true });
+  writeFileSync(join(fresh, 'fonts', 'Roboto.ttf'), 'font of 0.2.0');
   const archive = pack(join(root, 'good', 'new'), '0.2.0');
   const dataDir = join(root, 'good', 'data');
   const { fetcher, asked } = github('0.2.0', archive);
@@ -210,6 +215,8 @@ test('a newer release is fetched, checked, unpacked, and put in by the script, w
   assert.equal(readFileSync(join(installed, 'manager', 'src', 'main.ts'), 'utf8'), '// 0.2.0\n');
   assert.equal(existsSync(join(installed, 'kernel', 'gone-in-the-new-one.pak')), false, 'what the new kernel no longer has is gone');
   assert.equal(readFileSync(join(installed, 'README.txt'), 'utf8'), 'new readme');
+  assert.equal(readFileSync(join(installed, 'skill', 'proteus', 'SKILL.md'), 'utf8'), 'skill of 0.2.0', 'the skill folder comes with an update');
+  assert.equal(readFileSync(join(installed, 'fonts', 'Roboto.ttf'), 'utf8'), 'font of 0.2.0', 'and the fonts');
   assert.equal(readFileSync(join(installed, 'installed.txt'), 'utf8'), 'an install made this', "the install's note stays");
   assert.equal(readFileSync(join(installed, 'mine.txt'), 'utf8'), 'kept', "someone's own file stays");
   assert.match(log, /done: this is now 0\.2\.0/);

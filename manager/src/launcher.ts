@@ -290,7 +290,7 @@ export class Launcher {
     if (!stored?.proxy || !stored.matchProxy) return false;
     const place = placeOf(buildKernelConfig(withProxyExit(stored, exit), Date.now(), this.fontDir), entry.place);
     // As at a start: without a time zone the browser would not be in the new place.
-    if (stored.timezone === '' && exit.timezone === '') return false;
+    if (stored.timezone === '' && exit.timezone === '' && !stored.real?.timezone) return false;
     const id = randomUUID();
     const file = join(entry.profileDir, 'place.json');
     const taken = join(entry.profileDir, 'place.taken');
@@ -411,7 +411,7 @@ export class Launcher {
       }
       // Without a time zone for the exit the browser would show this machine's,
       // which is the one thing matching is there to prevent.
-      if (stored.timezone === '' && proxyExit.timezone === '') {
+      if (stored.timezone === '' && proxyExit.timezone === '' && !stored.real?.timezone) {
         throw new LaunchError('The lookup services told the address of the proxy but not its time zone, so the ' +
             'browser would show the time zone of this machine. Give the profile a time zone, add a lookup service that tells it, ' +
             'or turn "match proxy" off for this profile to start anyway.');

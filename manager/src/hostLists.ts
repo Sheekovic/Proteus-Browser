@@ -18,7 +18,8 @@ export type BorrowedList = 'languages' | 'voices';
 /** The lists `profile` takes from the machine at each start and a browser can be asked for. */
 export function borrowedLists(profile: Profile): BorrowedList[] {
   const borrowed: BorrowedList[] = [];
-  if (profile.languages.length === 0) borrowed.push('languages');
+  // Languages left real are the machine's at every start: not saved, or they would stay.
+  if (profile.languages.length === 0 && !profile.real?.languages) borrowed.push('languages');
   if (profile.voices.length === 0) borrowed.push('voices');
   return borrowed;
 }
