@@ -122,12 +122,15 @@ In `status`:
 
 **Ready-made setups.** `GET /api/presets` lists them (`windows-office-laptop`,
 `windows-laptop`, `windows-desktop`, `windows-gaming-desktop`, `macbook-air`,
-`macbook-pro-14`, `linux-desktop`, `pixel-8`, `galaxy-a34`, `iphone-15`). Passing
+`macbook-pro-14`, `linux-desktop`, `galaxy-s26-ultra`, `galaxy-z-fold7`, `pixel-8`,
+`galaxy-a34`, `iphone-15`). Passing
 `"preset": "<id>"` when creating a profile (or to the bulk route) fixes the screen,
 graphics card, processor and memory to that device; the noise seed is new each time,
 so two profiles from one preset are two devices of the same model. Without a preset
 an identity is generated as before. They are hand-written compositions of common
-configurations, not readings of real devices; for those, see
+configurations, not readings of real devices, except the two Galaxy phones, which
+are the phones that were read (`pixel-8` and `galaxy-a34` name a card whose limits
+were never read, and report this machine's); for whole readings, see
 [Device fingerprints from real devices](../README.md#identities-from-real-devices).
 
 **How a profile introduces itself.** Before any page loads, a server sees the shape of
@@ -173,11 +176,13 @@ ready-made setup claims and produces, measured on Windows 11 with kernel 158.0.8
 | `macbook-air` | Chrome 158.0.8127.108, macOS | same | same | yes |
 | `macbook-pro-14` | Chrome 158.0.8127.108, macOS | same | same | yes |
 | `linux-desktop` | Chrome 158.0.8127.108, Linux | same | same | yes |
+| `galaxy-s26-ultra` | Chrome 158.0.8127.108, Android | same | same | yes |
+| `galaxy-z-fold7` | Chrome 158.0.8127.108, Android | same | same | yes |
 | `pixel-8` | Chrome 158.0.8127.108, Android | same | same | yes |
 | `galaxy-a34` | Chrome 158.0.8127.108, Android | same | same | yes |
 | `iphone-15` | Safari 27.2, iPhone | `t13d2013h2_a09f3c656075_7f0f34a4126d` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` | yes |
 
-Nine of them claim the Chrome the kernel is, so they produce one shape: the same as
+Eleven of them claim the Chrome the kernel is, so they produce one shape: the same as
 stock Chrome 158 on the same machine (158.0.8127.89, and 157.0.8103.79 before it), byte
 for byte in what the fingerprints cover. The kernel follows the Chrome most people
 run: stable Chrome was 158.0.8127.108 for 99% of its users when the kernel moved to it,

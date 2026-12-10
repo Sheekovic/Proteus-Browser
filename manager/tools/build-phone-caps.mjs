@@ -10,7 +10,11 @@
 // card, with the card's own limits.
 //
 // A reading of the reading page (docs/reading.html, as readings donated there are) is
-// taken too, once the page reads the card's limits (its webglCaps).
+// taken too, once the page reads the card's limits (its webglCaps). One from before
+// then, of a phone not listed, is taken when a phone listed has a card of its family
+// that agrees with every limit, extension and precision it read: that phone's
+// capabilities serve it (capsFrom names it). The readings of the card's siblings
+// come first on the command line.
 //
 // usage: node build-phone-caps.mjs <fingerprint.json> [<fingerprint.json> ...]
 
@@ -28,6 +32,56 @@ const out = {
   ios: null,
   android: [],
 };
+// The WebGL enums of the limits the reading page names in its "params" (machine.webgl).
+const PARAM_ENUMS = {
+  MAX_TEXTURE_SIZE: 3379, MAX_RENDERBUFFER_SIZE: 34024, MAX_CUBE_MAP_TEXTURE_SIZE: 34076, MAX_VERTEX_ATTRIBS: 34921,
+  MAX_VERTEX_UNIFORM_VECTORS: 36347, MAX_FRAGMENT_UNIFORM_VECTORS: 36349, MAX_VARYING_VECTORS: 36348,
+  MAX_COMBINED_TEXTURE_IMAGE_UNITS: 35661, MAX_TEXTURE_IMAGE_UNITS: 34930, MAX_VERTEX_TEXTURE_IMAGE_UNITS: 35660,
+  ALIASED_LINE_WIDTH_RANGE: 33902, ALIASED_POINT_SIZE_RANGE: 33901, MAX_VIEWPORT_DIMS: 3386, MAX_3D_TEXTURE_SIZE: 32883,
+  MAX_ARRAY_TEXTURE_LAYERS: 35071, MAX_DRAW_BUFFERS: 34852, MAX_SAMPLES: 36183, MAX_UNIFORM_BUFFER_BINDINGS: 35375,
+  MAX_COLOR_ATTACHMENTS: 36063,
+};
+// What an older reading page read of the card (before it read the whole of webglCaps):
+// some limits by name, the extensions and the precision of four formats per shader.
+function partialCaps(page) {
+  const caps = {};
+  for (const [key, kind] of [['1', 'webgl'], ['2', 'webgl2']]) {
+    const gl = page.machine?.[kind];
+    if (!gl || typeof gl.params !== 'string') continue;
+    const p = {};
+    for (const item of gl.params.split(' ')) {
+      const [name, value] = item.split('=');
+      if (!(name in PARAM_ENUMS)) continue;
+      const numbers = value.split('/').map(Number);
+      p[PARAM_ENUMS[name]] = numbers.length === 1 ? numbers[0] : numbers;
+    }
+    caps[key] = { p, e: String(gl.extensions ?? '').split(' ').filter(Boolean), precision: String(gl.precision ?? '') };
+  }
+  return caps['1'] ? caps : null;
+}
+// The precision a full reading has, in the older page's form: per shader low, medium
+// and high float, then high int.
+function precisionOf(s) {
+  const at = (i) => s.slice(i * 3, i * 3 + 3).join('.');
+  return `${at(0)} ${at(1)} ${at(2)} ${at(5)} | ${at(6)} ${at(7)} ${at(8)} ${at(11)}`;
+}
+// The full capabilities of a phone already read whose card is of the same family
+// (WebGPU vendor and architecture) and which agrees with every value the older reading
+// has: Adreno 830 and 840 answer alike in every limit, extension and precision read.
+function siblingCaps(reading, partial) {
+  for (const phone of out.android) {
+    if (phone.webgpu.vendor !== reading.webgpu?.vendor || phone.webgpu.architecture !== reading.webgpu?.architecture) continue;
+    const agrees = Object.entries(partial).every(([key, part]) => {
+      const full = phone.webglCaps?.[key];
+      return full && Object.entries(part.p).every(([gl, value]) => JSON.stringify(full.p[gl]) === JSON.stringify(value)) &&
+        JSON.stringify([...full.e].sort()) === JSON.stringify([...part.e].sort()) &&
+        (!part.precision || precisionOf(full.s) === part.precision);
+    });
+    if (agrees) return { caps: phone.webglCaps, from: phone.model };
+  }
+  return null;
+}
+
 // A reading of the reading page (docs/reading.html), as donated readings are, in the
 // collector page's form. The page is served over https only; its file is named by the
 // day it was donated on.
@@ -45,7 +99,7 @@ function fromReadingPage(page, file) {
     screen: { width, height }, devicePixelRatio: pixelRatio,
     hardwareConcurrency: page.navigator.hardwareConcurrency, deviceMemory: page.navigator.deviceMemory,
     webgl: { vendor: page.machine.webgl.vendor, renderer: page.machine.webgl.renderer },
-    webglCaps: page.webglCaps, webgpu,
+    webglCaps: page.webglCaps, partialCaps: page.webglCaps ? null : partialCaps(page), webgpu,
     screenColours: screenColoursOf(page.media),
     heapLimit: page.memory?.limit,
   };
@@ -79,9 +133,15 @@ for (const file of files) {
     // A reading without the card's limits (the reading page read them only later)
     // still tells a phone already listed what its screen shows and its Android.
     const listed = out.android.find((phone) => phone.model === androidModel);
-    if (!listed) throw new Error(`${file} has no graphics capabilities: read the phone again`);
-    Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading));
-    continue;
+    if (listed) {
+      Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading));
+      continue;
+    }
+    // A phone not listed yet, whose card answers as one already read does.
+    const sibling = androidModel && reading.partialCaps ? siblingCaps(reading, reading.partialCaps) : null;
+    if (!sibling) throw new Error(`${file} has no graphics capabilities: read the phone again`);
+    reading.webglCaps = sibling.caps;
+    reading.capsFrom = sibling.from;
   }
   const card = { vendor: reading.webgl.vendor, renderer: reading.webgl.renderer };
   if (/iPhone/.test(reading.userAgent)) {
@@ -98,6 +158,7 @@ for (const file of files) {
       width: reading.screen.width, height: reading.screen.height, pixelRatio: reading.devicePixelRatio,
       cores: reading.hardwareConcurrency, memory: reading.deviceMemory,
       webgl: card, webglCaps: reading.webglCaps, webgpu: reading.webgpu ?? { vendor: '', architecture: '' },
+      ...(reading.capsFrom ? { capsFrom: reading.capsFrom } : {}),
       ...(reading.screenColours ? reading.screenColours : {}),
       ...androidOf(reading),
       ...heapOf(reading),

@@ -164,10 +164,20 @@ export const ANDROID_FONTS: readonly string[] = [
 const SYSTEM_BARS_HEIGHT = 53;
 const PAGE_BARS_HEIGHT = 111;
 
+/**
+ * The phones an identity is drawn from when none is named: the ones that were read.
+ * A listed phone that was not names a Mali card and answers with the limits of the
+ * machine's own (16384 for a texture, 4095 uniform vectors, a desktop's extensions),
+ * which no Mali has; a page that sets the name beside the limits finds a computer.
+ * It stays for a ready-made setup that names it.
+ */
+export const DRAWN_ANDROID_DEVICES: readonly Device[] = READ_DEVICES.length > 0 ? READ_DEVICES : ANDROID_DEVICES;
+
 /** A fresh Chrome-on-Android identity matching kernel version `kernelVersion`. */
 export function generateAndroidIdentity(kernelVersion: string, rng: Rng, model?: string): GeneratedIdentity {
-  // `model` picks one phone (a ready-made setup); otherwise any of them.
-  const device = ANDROID_DEVICES.find((candidate) => candidate.model === model) ?? ANDROID_DEVICES[rng(ANDROID_DEVICES.length)];
+  // `model` picks one phone (a ready-made setup); otherwise one that was read.
+  const device = ANDROID_DEVICES.find((candidate) => candidate.model === model) ??
+    DRAWN_ANDROID_DEVICES[rng(DRAWN_ANDROID_DEVICES.length)];
   const major = kernelVersion.split('.')[0];
   const versions = androidVersionsFor(device);
   return {

@@ -366,3 +366,16 @@ test("an Android profile's script heap is its phone's, as V8 on Android sets it 
     assert.equal(buildKernelConfig(await store.createProfile({ os })).jsHeapSizeLimit, undefined, `${os}: the machine's`);
   }
 });
+
+test('a generated Android identity is a phone that was read, with its card\'s own limits', async () => {
+  const { DRAWN_ANDROID_DEVICES, generateAndroidIdentity } = await import('../src/android.ts');
+  assert.ok(DRAWN_ANDROID_DEVICES.length >= 2, 'the Galaxy S26 Ultra and the Z Fold7');
+  for (let i = 0; i < 40; i++) {
+    let n = i;
+    const identity = generateAndroidIdentity('159.0.8154.59', (size) => (n++) % size);
+    assert.ok(identity.webglCaps?.['1']?.p && identity.webglCaps['2']?.p, `${identity.uaData?.model} has its card's limits`);
+    assert.match(identity.webgl.renderer, /Adreno/);
+  }
+  // A listed phone that was not read is still there for a ready-made setup.
+  assert.equal(generateAndroidIdentity('159.0.8154.59', () => 0, 'Pixel 8').uaData?.model, 'Pixel 8');
+});

@@ -20,7 +20,14 @@ Worth knowing before relying on it:
   own, and the memory and the fonts are chosen from what is common, so the whole is a
   plausible computer, not a record of one; a profile made from a device's own reading
   is. A Linux identity still names a card without its capabilities and reports the
-  machine's own: the readings have none complete for Linux.
+  machine's own: the readings have none complete for Linux. So did an Android
+  identity up to 0.1.12 on six of the eight phones it could be (Pixels and Galaxy A
+  phones with Mali cards, never read): a "Mali-G78" with a desktop card's limits and
+  extensions. From the manager after 0.1.12 a generated Android identity is one of
+  the phones that were read, a Galaxy S26 Ultra or a Galaxy Z Fold7 (whose card
+  agreed with the S26's Adreno in every limit, extension and precision its reading
+  has, and takes the rest from it); the others remain as the `pixel-8` and
+  `galaxy-a34` setups, with that flaw.
 - **A phone profile has what its browser was read to have, as far as removing goes.**
   The kernel is desktop Chrome. What it offers a page was compared, name by name, with
   what Safari on an iPhone 17 Pro Max and Chrome on a Galaxy offer
