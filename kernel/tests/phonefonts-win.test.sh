@@ -17,8 +17,8 @@ PHONE_FONTS=$(cygpath -am "$PHONE_FONTS")   # The kernel reads a full path only.
 
 cat > "$WORK/phone-fonts.json" <<EOF2
 {"seed": "1", "fontDir": "$PHONE_FONTS",
- "fonts": ["Roboto", "Noto Serif", "Droid Sans Mono", "Arial", "Times New Roman"],
- "fontAnswers": {"Arial": "Roboto", "Times New Roman": "Noto Serif"},
+ "fonts": ["Roboto", "Noto Serif", "Droid Sans Mono", "Arial", "Times New Roman", "Courier New"],
+ "fontAnswers": {"Arial": "Roboto", "Times New Roman": "Noto Serif", "Courier New": "Cutive Mono"},
  "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
  "platform": "Linux armv81",
  "uaData": {"brand": "Google Chrome", "fullVersion": "158.0.8127.37", "platform": "Android",
@@ -46,6 +46,9 @@ check "and in bold, as wide again: one file serves every weight there"  "$(field
 check "Roboto as tall as on the phone: hhea, not Windows' ascent (patch 0089)" "$(ascent roboto400)" "15"
 check "Noto Serif as tall"                                "$(ascent notoSerif400)" "15"
 check "a pixel moves to the descent, as on the phone (13.333px)" "$(field "$FONTS_READ" small)" "11"
+# Android draws Courier New with its own Cutive Mono, whose glyph box is 2552 units wide
+# (Google Fonts' build: 1573): 204.19 on the Fold7, 195.81 with Google Fonts' file.
+check "Courier New, in Android's Cutive Mono, as wide as on the phone"  "$(fieldwidth courierNew400)" "204.19"
 
 # Patch 0095: the same on a screen at 150%, where a page is laid out at 1.5 layout pixels
 # a CSS pixel (before, the font was taken half again too large: 219.97 for the S26 Ultra).

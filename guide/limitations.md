@@ -239,7 +239,9 @@ Worth knowing before relying on it:
   for a Galaxy S26 Ultra profile where the phone has 222.58), and on a phone whose
   scale puts text at a fraction of a device pixel from the kernel after that (edit
   0097; an unstyled field on the S26 Ultra, 13.33 pixels at 2.8125, was 183.47
-  where the phone has 182.76). So does the height of text (edit 0089): a line in Roboto was set with the
+  where the phone has 182.76), and in Courier New, which Android draws with its own
+  build of Cutive Mono, from the release after 0.1.13 (196 pixels at 16 with Google
+  Fonts' build, 204 on the phone). So does the height of text (edit 0089): a line in Roboto was set with the
   Windows ascent of the font, taller than the phone's (a canvas's
   fontBoundingBoxAscent 17 at 16px, the phone 15). A phone lays a page out in its
   own, smaller pixels, and rounds there: a field's width is now worked out in them

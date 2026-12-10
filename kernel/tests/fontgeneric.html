@@ -11,7 +11,8 @@ const field = (font) => { const input = document.createElement('input'); input.s
   document.body.appendChild(input); const wide = input.getBoundingClientRect().width; input.remove(); return Math.round(wide * 100) / 100; };
 const out = [];
 for (const [name, family] of [['serif', 'serif'], ['sans', 'sans-serif'], ['mono', 'monospace'], ['unknown', '"NoSuchFamily"'],
-                              ['roboto', 'Roboto'], ['notoSerif', '"Noto Serif"'], ['times', 'Times'], ['arial', 'Arial']]) {
+                              ['roboto', 'Roboto'], ['notoSerif', '"Noto Serif"'], ['times', 'Times'], ['arial', 'Arial'],
+                              ['courierNew', '"Courier New"']]) {
   for (const weight of [400, 700]) {
     const font = weight + ' 16px ' + family;
     canvas.font = font;

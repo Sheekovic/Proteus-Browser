@@ -6,10 +6,14 @@
 # From https://github.com/google/fonts at the revision below (SIL Open Font License
 # 1.1, Coming Soon under the Apache License 2.0; each family's licence text comes
 # with it), and from the Android Open Source Project: Droid Sans Mono (Apache License
-# 2.0, path "aosp/", frameworks/base/data/fonts), Roboto (Apache License 2.0) and Noto
-# Serif (SIL Open Font License 1.1), path "aosp-external/<repository>/". Those two are
-# the files a phone has, not Google Fonts' later ones: their numbers that size a text
-# field and set a line's height are Android's (kernel patch 0088). A variable font is
+# 2.0, path "aosp/", frameworks/base/data/fonts), Roboto (Apache License 2.0), Noto
+# Serif and Cutive Mono (SIL Open Font License 1.1; Cutive Mono's licence text is
+# Google Fonts'), path "aosp-external/<repository>/". Those are the files a phone has,
+# not Google Fonts' builds: their numbers that size a text field and set a line's
+# height are Android's (kernel patch 0088). Cutive Mono, what Android draws Courier New
+# with, states an average width of 1240 and a glyph box 2552 wide where Google Fonts'
+# has 1235 and 1573: a Galaxy's <input> in Courier New is 204 pixels at 16, and was 196
+# in a profile with Google Fonts' file. A variable font is
 # cut into one file per weight (release/static-fonts.py).
 #
 # sha256, size in bytes, path
@@ -24,7 +28,7 @@ d245c6187216b7e2f943431525beb29a22c2141dd1c9e4a9de14f3899e6ab699 247892 aosp-ext
 bb2ad30a8b95b367ed9576cea42bc085b7e69a6f81e6fe53ac3db6f10c7ff5f3 249748 aosp-external/noto-fonts/notoserif/NotoSerif-Italic.ttf
 e9421c1ca461ff0e5c9c3149e05a9880f92378def342dd09a567ee104330eef5 263080 aosp-external/noto-fonts/notoserif/NotoSerif-BoldItalic.ttf
 5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6 4350 aosp-external/noto-fonts/notoserif/NOTICE
-96a36a00079058684982f61ee334323f8b501d7b68dcecd6049a4f9177e3a62c 80004 ofl/cutivemono/CutiveMono-Regular.ttf
+543c74f6185531aebf6151fba7c618f5aeb43af8cb6b09d70e97e3611b351e6e 78984 aosp-external/google-fonts/cutive-mono/CutiveMono.ttf
 ca83490f9c203cdaa5437202c44cb636e0c3c11b44b6dc5318bbe5678156e3f4 4390 ofl/cutivemono/OFL.txt
 cf81388f587ff6122de1a705d1070b8f00abccdba66108509908b5d10715068c 53256 apache/comingsoon/ComingSoon-Regular.ttf
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 11358 apache/comingsoon/LICENSE.txt
