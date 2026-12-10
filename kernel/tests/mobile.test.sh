@@ -74,7 +74,8 @@ check  "no web-app-installation permission"                  "$(field "$PHONECHR
 check  "local-fonts not in the permissions policy"           "$(field "$PHONECHROME" policyLocalFonts)" "false"
 check  "compute-pressure not in the permissions policy"      "$(field "$PHONECHROME" policyComputePressure)" "false"
 check  "language-model not in the permissions policy"        "$(field "$PHONECHROME" policyLanguageModel)" "false"
-check  "the language detector answers as Google Chrome's"    "$(field "$PHONECHROME" detector)" "downloadable"
+# Patch 0099: there, as on every phone read.
+check  "the language detector answers as Google Chrome's"    "$(field "$PHONECHROME" detector)" "available"
 # Patch 0086: an 8 GB phone's heap limit (androidHeapLimit(8) in the manager), on the
 # step Chrome rounds it to, and every size rounded as on a phone.
 check  "control: a computer's sizes are exact"                "$(field "$DESKCHROME" heapRounded)" "false"
