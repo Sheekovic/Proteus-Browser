@@ -46,3 +46,14 @@ check  "a Windows profile has 48 keys"                            "$(field "$WIN
 check  "a Windows profile has no yen key"                         "$(field "$WINDOWS" yen)" "absent"
 check  "a Windows profile: a backslash beside the left Shift"     "$(field "$WINDOWS" beside)" "U5c"
 check  "a Windows profile: the letters are as they were"          "$(field "$WINDOWS" a)" "a"
+
+# Patch 0111: on a Mac's US keyboard the key beside the left Shift types the section
+# sign, where Windows' types a backslash; the other 47 keys agree.
+echo "{\"seed\": \"1\", \"platform\": \"MacIntel\", \"uaData\": {\"platform\": \"macOS\"}, $SPEAKERS}" > "$WORK/ns-mac.json"
+MAC=$(run nosound.html --proteus-config="$WORK/ns-mac.json")
+echo "mac:     $MAC"
+if [ "$(field "$WINDOWS" beside)" = "U5c" ] && [ "$(field "$WINDOWS" a)" = "a" ]; then
+  check  "a Mac profile: the section sign beside the left Shift"  "$(field "$MAC" beside)" "Ua7"
+  check  "a Mac profile: 48 keys, as on Windows"                  "$(field "$MAC" keys)" "$(field "$WINDOWS" keys)"
+  check  "a Mac profile: the letters are as they were"            "$(field "$MAC" a)" "a"
+fi
