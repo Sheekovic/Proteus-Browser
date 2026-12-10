@@ -36,6 +36,10 @@ echo '{"seed": "1", "mobile": {"viewWidth": 412, "viewHeight": 915, "deviceScale
        "uaData": {"platform": "Android"},
        "webglCaps": {"1": {"e": ["WEBGL_compressed_texture_astc", "EXT_texture_filter_anisotropic", "WEBGL_debug_renderer_info"]}}}' > "$WORK/phonecaps.json"
 PHONECAPS=$(run glcaps.html --proteus-config="$WORK/phonecaps.json")
+# Patch 0112: so does a Mac's, an Apple card having those formats too.
+echo '{"seed": "1", "platform": "MacIntel", "uaData": {"platform": "macOS"},
+       "webglCaps": {"1": {"e": ["EXT_texture_filter_anisotropic", "WEBGL_compressed_texture_pvrtc", "WEBGL_debug_renderer_info"]}}}' > "$WORK/maccaps.json"
+MACCAPS=$(run glcaps.html --proteus-config="$WORK/maccaps.json")
 GPU_FLAGS="--disable-gpu"
 show "plain" "$PLAIN"
 show "profile" "$CAPS"
@@ -66,6 +70,9 @@ check  "a phone lists its card's ASTC, in its own order" "$(field "$PHONECAPS" g
 check  "and its other extensions as a computer's would" "$(field "$PHONECAPS" gl1_EXT_texture_filter_anisotropic)" "true/true"
 check  "a phone lists three, as its capabilities do"   "$(field "$PHONECAPS" gl1ExtCount)" "3"
 check  "control: a computer's list has no ASTC it lacks" "$(field "$CAPS" gl1_WEBGL_compressed_texture_astc)" "false/false"
+check  "a Mac lists its card's PVRTC, which cannot be enabled here" "$(field "$MACCAPS" gl1_WEBGL_compressed_texture_pvrtc)" "true/false"
+check  "a Mac lists three, as its capabilities do"     "$(field "$MACCAPS" gl1ExtCount)" "3"
+check  "and its other extensions as before"            "$(field "$MACCAPS" gl1_EXT_texture_filter_anisotropic)" "true/true"
 check  "WebGL 1: vertex high float precision"      "$(field "$CAPS" gl1VertexHighFloat)" "107/108/109"
 check  "WebGL 1: fragment low int precision"       "$(field "$CAPS" gl1FragmentLowInt)" "210/211/212"
 check  "WebGL 1: getParameter is still native"     "$(field "$CAPS" gl1Native)" "true"
