@@ -1,7 +1,7 @@
 From 4053dc1623cf90707e940c7d2df79c45ea5ead89 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 07:47:19 +0000
-Subject: [PATCH 81/81] proteus: Edit 0106: the language model opened at once,
+Subject: [PATCH 81/82] proteus: Edit 0106: the language model opened at once,
  and a phone local() finds what measuring finds
 
 ---

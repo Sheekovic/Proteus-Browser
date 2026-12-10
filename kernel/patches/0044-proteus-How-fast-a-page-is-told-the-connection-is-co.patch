@@ -1,7 +1,7 @@
 From f655a7c3f9c3a50dc2f2bb8939ccd90cd95cd3d3 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 44/81] proteus: How fast a page is told the connection is
+Subject: [PATCH 44/82] proteus: How fast a page is told the connection is
  comes from the profile
 
 ---

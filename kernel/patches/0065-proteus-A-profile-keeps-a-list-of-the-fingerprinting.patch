@@ -1,7 +1,7 @@
 From d736111b01f1ce60f7c8164fe0bf60c3b7e7c8e2 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 65/81] proteus: A profile keeps a list of the fingerprinting
+Subject: [PATCH 65/82] proteus: A profile keeps a list of the fingerprinting
  interfaces each site read
 
 ---

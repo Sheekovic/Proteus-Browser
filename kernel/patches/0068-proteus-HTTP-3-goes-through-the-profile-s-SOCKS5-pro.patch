@@ -1,7 +1,7 @@
 From d28fb5cbe160ebdaca08a608780b8238c5753ddb Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 68/81] proteus: HTTP/3 goes through the profile's SOCKS5 proxy
+Subject: [PATCH 68/82] proteus: HTTP/3 goes through the profile's SOCKS5 proxy
 
 ---
  base/BUILD.gn                            |   2 +

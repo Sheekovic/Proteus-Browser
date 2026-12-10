@@ -1,7 +1,7 @@
 From f539b195be03446c1180c04e273304e2d53999b4 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 06:56:15 +0000
-Subject: [PATCH 80/81] proteus: Edits 0098 to 0105: Mac fields measured by the
+Subject: [PATCH 80/82] proteus: Edits 0098 to 0105: Mac fields measured by the
  zero, Chromium language detection model, phone font names, Android dark
  colours, iPhone colours, phone compression names, phone WebGPU features and
  alignments, iPhone system fonts

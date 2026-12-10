@@ -1,7 +1,7 @@
 From b28f6b98d849c1670b10fc655bf20ea9a6fbd808 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 42/81] proteus: A profile whose card states 23 uniform buffer
+Subject: [PATCH 42/82] proteus: A profile whose card states 23 uniform buffer
  bindings has WebGL 2
 
 ---

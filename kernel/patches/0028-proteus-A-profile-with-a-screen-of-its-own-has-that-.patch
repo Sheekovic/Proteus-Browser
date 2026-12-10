@@ -1,7 +1,7 @@
 From 28658da59b272ff90d95b2e0a9130393eb9659d3 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 28/81] proteus: A profile with a screen of its own has that
+Subject: [PATCH 28/82] proteus: A profile with a screen of its own has that
  one screen wherever a page can look
 
 ---

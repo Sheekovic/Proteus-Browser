@@ -1,0 +1,655 @@
+From 4581383faf1d1922d246c28d71a791da2c7f5cba Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 10 Dec 2026 17:48:17 +0000
+Subject: [PATCH 82/82] proteus: iPhone system font names, permissions,
+ gamepads, clocks and recorder as Safari; Android WebRTC codecs; Mac dark
+ selection colours, keyboard layout and WebGL formats
+
+---
+ .../keyboard_lock_service_impl.cc             |  14 +++
+ .../renderer/core/layout/layout_theme.cc      |  28 +++++
+ .../renderer/core/timing/time_clamper.cc      |  10 ++
+ .../modules/gamepad/navigator_gamepad.cc      |   9 ++
+ .../modules/mediarecorder/media_recorder.cc   |  29 +++++
+ .../modules/permissions/permissions.cc        | 117 ++++++++++++++++++
+ .../webgl/webgl_rendering_context_base.cc     |  45 +++++++
+ .../renderer/platform/fonts/font_cache.cc     |  17 +++
+ .../platform/fonts/proteus_font_filter.cc     |   9 ++
+ .../platform/fonts/proteus_font_filter.h      |   6 +
+ .../rtc_video_encoder_factory.cc              |  39 ++++++
+ .../peerconnection/video_codec_factory.cc     |  82 ++++++++++--
+ 12 files changed, 397 insertions(+), 8 deletions(-)
+
+diff --git a/content/browser/keyboard_lock/keyboard_lock_service_impl.cc b/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
+index 06dcef6d40..417140222a 100644
+--- a/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
++++ b/content/browser/keyboard_lock/keyboard_lock_service_impl.cc
+@@ -161,6 +161,20 @@ void KeyboardLockServiceImpl::GetKeyboardLayoutMap(
+     return;
+   }
+   response->layout_map = frame_host_impl.GetPage().GetKeyboardLayoutMap();
++  // Proteus: see patch 0111. On a Mac's US keyboard the key beside the left
++  // Shift types the section sign.
++  if (proteus.active && !proteus.mobile && proteus.ua_data &&
++      proteus.ua_data->platform == "macOS") {
++    auto& keys = response->layout_map;
++    const auto key = keys.find("IntlBackslash");
++    const auto backquote = keys.find("Backquote");
++    const auto backslash = keys.find("Backslash");
++    if (key != keys.end() && key->second == "\\" &&
++        backquote != keys.end() && backquote->second == "`" &&
++        backslash != keys.end() && backslash->second == "\\") {
++      key->second = "\xC2\xA7";  // U+00A7, in UTF-8
++    }
++  }
+ 
+   std::move(callback).Run(std::move(response));
+ }
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index 3a95d6315f..20eb49d1ca 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -729,6 +729,30 @@ static bool ProteusWindowsSystemColor(CSSValueID css_value_id,
+ // Proteus: see patch 0067. The colours Chrome on a Mac gives these names in the
+ // light scheme, where Windows or Linux give others. False when the name is not
+ // one of them, the scheme is dark or the profile is not a Mac's.
++// Proteus: see patch 0110. The selection colours Chrome on a Mac gives in the
++// dark scheme. False when the name is not one of them, the scheme is light or
++// the profile is not a Mac's.
++static bool ProteusMacDarkSystemColor(CSSValueID css_value_id,
++                                      mojom::blink::ColorScheme color_scheme,
++                                      Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "macOS" ||
++      color_scheme != mojom::blink::ColorScheme::kDark) {
++    return false;
++  }
++  switch (css_value_id) {
++    case CSSValueID::kHighlight:
++      *color = Color::FromRGBA32(0xCCB3D7FF);
++      return true;
++    case CSSValueID::kHighlighttext:
++      *color = Color::FromRGBA32(0xFF000000);
++      return true;
++    default:
++      return false;
++  }
++}
++
+ static bool ProteusMacSystemColor(CSSValueID css_value_id,
+                                   mojom::blink::ColorScheme color_scheme,
+                                   Color* color) {
+@@ -942,6 +966,10 @@ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+   }
+   {
+     Color mac_color;
++    if (ProteusMacDarkSystemColor(css_value_id, theme_info.color_scheme,
++                                  &mac_color)) {
++      return mac_color;  // Proteus: see patch 0110.
++    }
+     if (ProteusMacSystemColor(css_value_id, theme_info.color_scheme,
+                               &mac_color)) {
+       return mac_color;
+diff --git a/third_party/blink/renderer/core/timing/time_clamper.cc b/third_party/blink/renderer/core/timing/time_clamper.cc
+index 9ce8552a9d..d68262b748 100644
+--- a/third_party/blink/renderer/core/timing/time_clamper.cc
++++ b/third_party/blink/renderer/core/timing/time_clamper.cc
+@@ -7,6 +7,7 @@
+ #include <cmath>
+ 
+ #include "base/bit_cast.h"
++#include "base/proteus/proteus_config.h"
+ #include "base/rand_util.h"
+ 
+ namespace blink {
+@@ -43,6 +44,15 @@ base::TimeDelta TimeClamper::ClampTimeResolution(
+   int resolution = cross_origin_isolated_capability
+                        ? kFineResolutionMicroseconds
+                        : kCoarseResolutionMicroseconds;
++  {
++    // Proteus: see patch 0113. Safari coarsens a page's clocks to a
++    // millisecond.
++    const base::proteus::Config& proteus = base::proteus::GetConfig();
++    const bool iphone = proteus.active && proteus.mobile && !proteus.ua_data;
++    if (iphone && !cross_origin_isolated_capability) {
++      resolution = 1000;
++    }
++  }
+ 
+   // Clamped the time based on the resolution.
+   int64_t clamped_time = time_lower_digits - time_lower_digits % resolution;
+diff --git a/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc b/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc
+index 46becb0d45..340c0adac6 100644
+--- a/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc
++++ b/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc
+@@ -27,6 +27,7 @@
+ 
+ #include "base/auto_reset.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/proteus/proteus_config.h"
+ #include "device/gamepad/public/cpp/gamepads.h"
+ #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+ #include "third_party/blink/public/platform/task_type.h"
+@@ -114,6 +115,14 @@ HeapVector<Member<Gamepad>> NavigatorGamepad::getGamepads(
+ 
+   HeapVector<Member<Gamepad>> result =
+       NavigatorGamepad::From(navigator).Gamepads();
++  // Proteus: see patch 0113. Safari's list ends at the last connected gamepad.
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  const bool iphone = proteus.active && proteus.mobile && !proteus.ua_data;
++  if (iphone) {
++    while (!result.empty() && !result.back()) {
++      result.pop_back();
++    }
++  }
+   return result;
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/mediarecorder/media_recorder.cc b/third_party/blink/renderer/modules/mediarecorder/media_recorder.cc
+index 63b28bbb46..806fadadaa 100644
+--- a/third_party/blink/renderer/modules/mediarecorder/media_recorder.cc
++++ b/third_party/blink/renderer/modules/mediarecorder/media_recorder.cc
+@@ -7,6 +7,7 @@
+ #include <algorithm>
+ #include <limits>
+ 
++#include "base/proteus/proteus_config.h"
+ #include "base/time/time.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/public/platform/task_type.h"
+@@ -390,8 +391,36 @@ void MediaRecorder::requestData(ExceptionState& exception_state) {
+   WriteData(/*data=*/{}, /*last_in_slice=*/true, /*error_event=*/nullptr);
+ }
+ 
++// Proteus: see patch 0113. True for a type Safari on an iPhone does not record:
++// Matroska, and WebM with another codec than VP8, VP9 or Opus.
++static bool ProteusSafariDoesNotRecord(const ContentType& content_type) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  const bool iphone = proteus.active && proteus.mobile && !proteus.ua_data;
++  if (!iphone) {
++    return false;
++  }
++  const String type = content_type.GetType().ToAsciiLower();
++  if (type == "video/x-matroska") {
++    return true;
++  }
++  if (type != "video/webm" && type != "audio/webm") {
++    return false;
++  }
++  for (const String& codec : content_type.Parameter("codecs").Split(",")) {
++    const String name = codec.StripWhiteSpace().ToAsciiLower();
++    if (!name.empty() && !name.starts_with("vp8") && !name.starts_with("vp9") &&
++        !name.starts_with("vp09") && name != "opus") {
++      return true;
++    }
++  }
++  return false;
++}
++
+ bool MediaRecorder::isTypeSupported(ExecutionContext* context,
+                                     const String& type) {
++  if (ProteusSafariDoesNotRecord(ContentType(type))) {
++    return false;  // Proteus: see patch 0113.
++  }
+   MediaRecorderHandler* handler = MakeGarbageCollected<MediaRecorderHandler>(
+       context->GetTaskRunner(TaskType::kInternalMediaRealTime),
+       KeyFrameRequestProcessor::Configuration(),
+diff --git a/third_party/blink/renderer/modules/permissions/permissions.cc b/third_party/blink/renderer/modules/permissions/permissions.cc
+index 191c2f2a06..036643ef20 100644
+--- a/third_party/blink/renderer/modules/permissions/permissions.cc
++++ b/third_party/blink/renderer/modules/permissions/permissions.cc
+@@ -8,6 +8,7 @@
+ #include <utility>
+ 
+ #include "base/metrics/histogram_functions.h"
++#include "base/proteus/proteus_config.h"
+ #include "third_party/blink/public/common/permissions/permission_utils.h"
+ #include "third_party/blink/public/mojom/page/page.mojom-blink.h"
+ #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink.h"
+@@ -77,6 +78,75 @@ Permissions::Permissions(NavigatorBase& navigator)
+       ExecutionContextLifecycleObserver(navigator.GetExecutionContext()),
+       service_(navigator.GetExecutionContext()) {}
+ 
++// Proteus: see patch 0108. How Safari on an iPhone refuses a permission name
++// Chrome answers for: a TypeError (|*type_error| true, |*name| the name) or a
++// NotSupportedError. False when it is answered, or the profile is no iPhone's.
++static bool ProteusSafariRefuses(mojom::blink::PermissionName permission,
++                                 bool* type_error,
++                                 const char** name) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || proteus.ua_data ||
++      (proteus.user_agent.find("iPhone") == std::string::npos &&
++       proteus.user_agent.find("iPad") == std::string::npos)) {
++    return false;
++  }
++  using mojom::blink::PermissionName;
++  *type_error = false;
++  switch (permission) {
++    case PermissionName::SENSORS:
++    case PermissionName::BACKGROUND_FETCH:
++    case PermissionName::DISPLAY_CAPTURE:
++    case PermissionName::MIDI:
++      return true;
++    default:
++      break;
++  }
++  *type_error = true;
++  switch (permission) {
++    case PermissionName::BACKGROUND_SYNC:
++      *name = "background-sync";
++      return true;
++    case PermissionName::CAPTURED_SURFACE_CONTROL:
++      *name = "captured-surface-control";
++      return true;
++    case PermissionName::CLIPBOARD_READ:
++      *name = "clipboard-read";
++      return true;
++    case PermissionName::CLIPBOARD_WRITE:
++      *name = "clipboard-write";
++      return true;
++    case PermissionName::IDLE_DETECTION:
++      *name = "idle-detection";
++      return true;
++    case PermissionName::KEYBOARD_LOCK:
++      *name = "keyboard-lock";
++      return true;
++    case PermissionName::LOCAL_FONTS:
++      *name = "local-fonts";
++      return true;
++    case PermissionName::LOCAL_NETWORK_ACCESS:
++      *name = "local-network-access";
++      return true;
++    case PermissionName::PERIODIC_BACKGROUND_SYNC:
++      *name = "periodic-background-sync";
++      return true;
++    case PermissionName::PERSISTENT_STORAGE:
++      *name = "persistent-storage";
++      return true;
++    case PermissionName::POINTER_LOCK:
++      *name = "pointer-lock";
++      return true;
++    case PermissionName::WEB_APP_INSTALLATION:
++      *name = "web-app-installation";
++      return true;
++    case PermissionName::WINDOW_MANAGEMENT:
++      *name = "window-management";
++      return true;
++    default:
++      return false;
++  }
++}
++
+ ScriptPromise<PermissionStatus> Permissions::query(
+     ScriptState* script_state,
+     const ScriptValue& raw_permission,
+@@ -106,6 +176,26 @@ ScriptPromise<PermissionStatus> Permissions::query(
+   if (exception_state.HadException())
+     return EmptyPromise();
+ 
++  // Proteus: see patch 0108. What Safari on an iPhone refuses.
++  {
++    bool type_error = false;
++    const char* safari_name = "";
++    if (ProteusSafariRefuses(descriptor->name, &type_error, &safari_name)) {
++      if (type_error) {
++        exception_state.ThrowTypeError(
++            String("Failed to read the 'name' property from "
++                   "'PermissionDescriptor': The provided value '") +
++            safari_name +
++            "' is not a valid enum value of type PermissionName.");
++      } else {
++        exception_state.ThrowDOMException(
++            DOMExceptionCode::kNotSupportedError,
++            "The operation is not supported.");
++      }
++      return EmptyPromise();
++    }
++  }
++
+   auto* resolver =
+       MakeGarbageCollected<ScriptPromiseResolver<PermissionStatus>>(
+           script_state, exception_state.GetContext());
+@@ -260,6 +350,29 @@ void Permissions::ServiceConnectionError() {
+   service_.reset();
+ }
+ 
++// Proteus: see patch 0108. The state Safari on an iPhone gives a name it
++// knows, where it is not Chrome's; |status| unchanged otherwise.
++static void ProteusSafariState(mojom::blink::PermissionName permission,
++                               mojom::blink::PermissionStatus* status) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || proteus.ua_data ||
++      (proteus.user_agent.find("iPhone") == std::string::npos &&
++       proteus.user_agent.find("iPad") == std::string::npos)) {
++    return;
++  }
++  switch (permission) {
++    case mojom::blink::PermissionName::NOTIFICATIONS:
++      *status = mojom::blink::PermissionStatus::DENIED;
++      return;
++    case mojom::blink::PermissionName::SCREEN_WAKE_LOCK:
++    case mojom::blink::PermissionName::STORAGE_ACCESS:
++      *status = mojom::blink::PermissionStatus::ASK;
++      return;
++    default:
++      return;
++  }
++}
++
+ void Permissions::TaskComplete(
+     ScriptPromiseResolver<PermissionStatus>* resolver,
+     mojom::blink::PermissionDescriptorPtr descriptor,
+@@ -268,6 +381,10 @@ void Permissions::TaskComplete(
+       resolver->GetExecutionContext()->IsContextDestroyed())
+     return;
+ 
++  // Proteus: see patch 0108.
++  if (result) {
++    ProteusSafariState(descriptor->name, &result->status);
++  }
+   PermissionStatusListener* listener = GetOrCreatePermissionStatusListener(
+       std::move(result), std::move(descriptor));
+   if (listener)
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+index 4630954bce..1f71669d69 100644
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -4857,6 +4857,51 @@ WebGLRenderingContextBase::getSupportedExtensions() {
+     }
+   }
+ 
++  // Proteus: see patch 0112. A Mac's or an iPhone's list, as its capabilities
++  // have it, with the formats of an Apple card named even where the machine's
++  // card lacks them (they still cannot be enabled).
++  {
++    const base::proteus::Config& mac = base::proteus::GetConfig();
++    const base::proteus::Config::WebGLCaps& mac_caps = ProteusCaps(IsWebGL2());
++    // A Mac's profile, or an iPhone's (a phone's without client hints).
++    const bool apple =
++        mac.active && ((!mac.mobile && mac.ua_data &&
++                        mac.ua_data->platform == "macOS") ||
++                       (mac.mobile && !mac.ua_data));
++    if (apple && mac_caps.has_extensions) {
++      static constexpr const char* kAppleFormats[] = {
++          "WEBGL_compressed_texture_astc",
++          "WEBGL_compressed_texture_etc",
++          "WEBGL_compressed_texture_etc1",
++          "WEBGL_compressed_texture_pvrtc",
++          "WEBKIT_WEBGL_compressed_texture_pvrtc",
++          "WEBGL_render_shared_exponent",
++      };
++      Vector<String> listed_mac;
++      for (const std::string& offered : mac_caps.extensions) {
++        const String name = String::FromUtf8(offered);
++        bool listed = false;
++        for (const String& have : result) {
++          if (DeprecatedEqualIgnoringCase(have, name)) {
++            listed_mac.push_back(have);
++            listed = true;
++            break;
++          }
++        }
++        if (listed) {
++          continue;
++        }
++        for (const char* format : kAppleFormats) {
++          if (offered == format) {
++            listed_mac.push_back(name);
++            break;
++          }
++        }
++      }
++      return listed_mac;
++    }
++  }
++
+   // Proteus: see patch 0103. A phone's list, in its order, with the texture
+   // compression formats of a phone's card named even where the machine's card
+   // lacks them (they still cannot be enabled).
+diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
+index a258082de6..d6fec15aa8 100644
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -196,6 +196,18 @@ const SimpleFontData* FontCache::GetFontData(
+     AlternateFontName altername_font_name) {
+   const bool proteus_by_unique_name =
+       altername_font_name == AlternateFontName::kLocalUniqueFace;
++  // Proteus: see patch 0107. Safari's names for an iPhone's system font are
++  // drawn as system-ui is.
++  if (!proteus_by_unique_name &&
++      altername_font_name != AlternateFontName::kLastResort &&
++      ProteusIsAppleSystemFontName(family)) {
++    ProteusGenericFontLookupScope proteus_system_lookup(true);
++    if (const FontPlatformData* platform_data =
++            SystemFontPlatformData(font_description)) {
++      return FontDataFromFontPlatformData(
++          platform_data, font_description.SubpixelAscentDescent());
++    }
++  }
+   if (proteus_by_unique_name) {
+     if (ProteusIsUniqueFontNameHidden(family)) {
+       return nullptr;
+@@ -254,6 +266,11 @@ const SimpleFontData* FontCache::FontDataFromFontPlatformData(
+ bool FontCache::IsPlatformFamilyMatchAvailable(
+     const FontDescription& font_description,
+     const AtomicString& family) {
++  // Proteus: see patch 0107.
++  if (ProteusIsAppleSystemFontName(family)) {
++    ProteusGenericFontLookupScope proteus_system_lookup(true);
++    return SystemFontPlatformData(font_description) != nullptr;
++  }
+   if (ProteusIsFontFamilyHidden(family)) {
+     return false;
+   }
+diff --git a/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+index 4dca88706c..b97bc35df5 100644
+--- a/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
++++ b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+@@ -204,6 +204,15 @@ bool IsIphone() {
+ }
+ }  // namespace
+ 
++bool ProteusIsAppleSystemFontName(const AtomicString& family) {
++  if (family.empty() || family[0] != '-' || !IsIphone()) {
++    return false;
++  }
++  const std::string name = base::ToLowerASCII(family.Utf8());
++  return name == "-apple-system" || name == "-apple-menu" ||
++         name == "-apple-status-bar";
++}
++
+ bool ProteusIsFontFamilyHidden(const AtomicString& family) {
+   if (AllowedFamilies().empty() || family.empty() ||
+       g_generic_lookup_depth > 0) {
+diff --git a/third_party/blink/renderer/platform/fonts/proteus_font_filter.h b/third_party/blink/renderer/platform/fonts/proteus_font_filter.h
+index 493725b256..fe2b956d38 100644
+--- a/third_party/blink/renderer/platform/fonts/proteus_font_filter.h
++++ b/third_party/blink/renderer/platform/fonts/proteus_font_filter.h
+@@ -49,6 +49,12 @@ PLATFORM_EXPORT Vector<AtomicString> ProteusFontFamilySubstitutes(
+ PLATFORM_EXPORT Vector<AtomicString> ProteusUniqueFontNameSubstitutes(
+     const AtomicString& name);
+ 
++// Whether |family| is one of the names Safari on an iPhone gives its system font
++// (-apple-system, and -apple-menu and -apple-status-bar, which font: menu and
++// font: status-bar name there) and the profile is an iPhone's: such a name is
++// drawn as system-ui is (patch 0107).
++PLATFORM_EXPORT bool ProteusIsAppleSystemFontName(const AtomicString& family);
++
+ // While one of these with |generic| true is alive on a thread, family lookups
+ // are not filtered. Used while the browser resolves a CSS generic family
+ // (serif, monospace, system-ui, ...) to the font the system uses for it: that
+diff --git a/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc b/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
+index bee802389a..8df41dc466 100644
+--- a/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
++++ b/third_party/blink/renderer/platform/peerconnection/rtc_video_encoder_factory.cc
+@@ -374,6 +374,44 @@ void ProteusMacFormats(SupportedFormats& formats) {
+   }
+ }
+ 
++// Proteus: see patch 0109. An Android profile's hardware codecs have a phone's
++// levels, and no H.265 Main 10, as three Galaxies list them.
++void ProteusAndroidFormats(SupportedFormats& formats) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || !proteus.ua_data ||
++      proteus.ua_data->platform != "Android") {
++    return;
++  }
++  for (size_t i = formats.sdp_formats.size(); i-- > 0;) {
++    webrtc::SdpVideoFormat& format = formats.sdp_formats[i];
++    if (format.name == webrtc::kH264CodecName) {
++      const std::optional<webrtc::H264ProfileLevelId> id =
++          webrtc::ParseSdpForH264ProfileLevelId(format.parameters);
++      if (id && id->profile == webrtc::H264Profile::kProfileHigh) {
++        const std::optional<std::string> phone_id =
++            webrtc::H264ProfileLevelIdToString(webrtc::H264ProfileLevelId(
++                id->profile, webrtc::H264Level::kLevel5_2));
++        if (phone_id) {
++          format.parameters[webrtc::kH264FmtpProfileLevelId] = *phone_id;
++        }
++      }
++    }
++#if BUILDFLAG(RTC_USE_H265)
++    if (format.name == webrtc::kH265CodecName) {
++      if (formats.profiles[i] == media::HEVCPROFILE_MAIN10) {
++        formats.profiles.erase(formats.profiles.begin() + i);
++        formats.sdp_formats.erase(formats.sdp_formats.begin() + i);
++        formats.min_resolutions.erase(formats.min_resolutions.begin() + i);
++        formats.max_resolutions.erase(formats.max_resolutions.begin() + i);
++        continue;
++      }
++      format.parameters[webrtc::kH265FmtpLevelId] =
++          webrtc::H265LevelToString(webrtc::H265Level::kLevel5_1);
++    }
++#endif  // BUILDFLAG(RTC_USE_H265)
++  }
++}
++
+ SupportedFormats GetSupportedFormatsInternal(
+     media::GpuVideoAcceleratorFactories* gpu_factories,
+     const std::vector<media::VideoCodecProfile>& disabled_profiles) {
+@@ -505,6 +543,7 @@ SupportedFormats GetSupportedFormatsInternal(
+       low_priority_formats.max_resolutions.end());
+ 
+   ProteusMacFormats(supported_formats);  // Proteus: see patch 0069.
++  ProteusAndroidFormats(supported_formats);  // Proteus: see patch 0109.
+ 
+   DCHECK_EQ(supported_formats.profiles.size(),
+             supported_formats.sdp_formats.size());
+diff --git a/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc b/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
+index bdddc38575..e506c768fb 100644
+--- a/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
++++ b/third_party/blink/renderer/platform/peerconnection/video_codec_factory.cc
+@@ -14,6 +14,7 @@
+ #include "base/logging.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/strings/string_util.h"
++#include "base/proteus/proteus_config.h"
+ #include "build/build_config.h"
+ #include "media/mojo/clients/mojo_video_encoder_metrics_provider.h"
+ #include "media/video/gpu_video_accelerator_factories.h"
+@@ -54,6 +55,65 @@ bool IsFormatSupported(const Factory* factory,
+ }
+ 
+ // Merge |formats1| and |formats2|, but avoid adding duplicate formats.
++// Proteus: see patch 0109.
++bool ProteusAndroidProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && proteus.ua_data &&
++         proteus.ua_data->platform == "Android";
++}
++
++bool ProteusIsVp9Profile2(const webrtc::SdpVideoFormat& format) {
++  if (!base::EqualsCaseInsensitiveASCII(format.name, webrtc::kVp9CodecName)) {
++    return false;
++  }
++  const auto profile = format.parameters.find("profile-id");
++  return profile != format.parameters.end() && profile->second == "2";
++}
++
++// A phone's libvpx sends VP9 profile 0 only.
++void ProteusPhoneSendFormats(std::vector<webrtc::SdpVideoFormat>& formats) {
++  if (ProteusAndroidProfile()) {
++    std::erase_if(formats, ProteusIsVp9Profile2);
++  }
++}
++
++// A phone receives VP9 profile 2 with its hardware, listed before H.264 High,
++// and asks for H.265 Main at level 5.
++void ProteusPhoneReceiveFormats(std::vector<webrtc::SdpVideoFormat>& formats) {
++  if (!ProteusAndroidProfile()) {
++    return;
++  }
++  const auto vp9 =
++      std::find_if(formats.begin(), formats.end(), ProteusIsVp9Profile2);
++  if (vp9 != formats.end()) {
++    webrtc::SdpVideoFormat moved = *vp9;
++    formats.erase(vp9);
++    const auto high = std::find_if(
++        formats.begin(), formats.end(),
++        [](const webrtc::SdpVideoFormat& format) {
++          if (!base::EqualsCaseInsensitiveASCII(format.name,
++                                                webrtc::kH264CodecName)) {
++            return false;
++          }
++          const auto id =
++              format.parameters.find(webrtc::kH264FmtpProfileLevelId);
++          return id != format.parameters.end() &&
++                 id->second.starts_with("64");
++        });
++    formats.insert(high, std::move(moved));
++  }
++  for (webrtc::SdpVideoFormat& format : formats) {
++    if (!base::EqualsCaseInsensitiveASCII(format.name,
++                                          webrtc::kH265CodecName)) {
++      continue;
++    }
++    const auto profile = format.parameters.find(webrtc::kH265FmtpProfileId);
++    if (profile != format.parameters.end() && profile->second == "1") {
++      format.parameters[webrtc::kH265FmtpLevelId] = "150";
++    }
++  }
++}
++
+ std::vector<webrtc::SdpVideoFormat> MergeFormats(
+     std::vector<webrtc::SdpVideoFormat> formats1,
+     const std::vector<webrtc::SdpVideoFormat>& formats2) {
+@@ -158,10 +218,13 @@ class EncoderAdapter : public webrtc::VideoEncoderFactory {
+   std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override {
+     std::vector<webrtc::SdpVideoFormat> software_formats =
+         software_encoder_factory_.GetSupportedFormats();
+-    return hardware_encoder_factory_
+-               ? MergeFormats(software_formats,
+-                              hardware_encoder_factory_->GetSupportedFormats())
+-               : software_formats;
++    std::vector<webrtc::SdpVideoFormat> formats =
++        hardware_encoder_factory_
++            ? MergeFormats(software_formats,
++                           hardware_encoder_factory_->GetSupportedFormats())
++            : software_formats;
++    ProteusPhoneSendFormats(formats);  // Proteus: see patch 0109.
++    return formats;
+   }
+ 
+   webrtc::VideoEncoderFactory::CodecSupport QueryCodecSupport(
+@@ -217,10 +280,13 @@ class DecoderAdapter : public webrtc::VideoDecoderFactory {
+   std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override {
+     std::vector<webrtc::SdpVideoFormat> software_formats =
+         software_decoder_factory_.GetSupportedFormats();
+-    return hardware_decoder_factory_
+-               ? MergeFormats(software_formats,
+-                              hardware_decoder_factory_->GetSupportedFormats())
+-               : software_formats;
++    std::vector<webrtc::SdpVideoFormat> formats =
++        hardware_decoder_factory_
++            ? MergeFormats(software_formats,
++                           hardware_decoder_factory_->GetSupportedFormats())
++            : software_formats;
++    ProteusPhoneReceiveFormats(formats);  // Proteus: see patch 0109.
++    return formats;
+   }
+ 
+   webrtc::VideoDecoderFactory::CodecSupport QueryCodecSupport(
+-- 
+2.43.0
+

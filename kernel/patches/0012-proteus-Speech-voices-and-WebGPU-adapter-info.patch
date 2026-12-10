@@ -1,7 +1,7 @@
 From 0e63126f39346d3166ba0f3a9e3bb538aaa0e875 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 12/81] proteus: Speech voices and WebGPU adapter info
+Subject: [PATCH 12/82] proteus: Speech voices and WebGPU adapter info
 
 ---
  .../modules/speech/speech_synthesis.cc        | 30 +++++++++++++++++++

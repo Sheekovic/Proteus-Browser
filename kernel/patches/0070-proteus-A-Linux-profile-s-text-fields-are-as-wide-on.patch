@@ -1,7 +1,7 @@
 From 84be9cf73e96601978a207d698f63918604ed000 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 70/81] proteus: A Linux profile's text fields are as wide on
+Subject: [PATCH 70/82] proteus: A Linux profile's text fields are as wide on
  Windows as they are on Linux
 
 ---

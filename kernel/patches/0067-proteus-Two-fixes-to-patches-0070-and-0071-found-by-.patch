@@ -1,7 +1,7 @@
 From f9bb9327d69a885370784f76ffd69aef61399513 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 67/81] proteus: Two fixes to patches 0070 and 0071, found by
+Subject: [PATCH 67/82] proteus: Two fixes to patches 0070 and 0071, found by
  their tests on Windows
 
 ---

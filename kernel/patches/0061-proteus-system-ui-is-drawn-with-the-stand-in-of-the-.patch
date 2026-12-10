@@ -1,7 +1,7 @@
 From 73102558c764bd581d723f23cdf2e09bb67c7d0b Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 61/81] proteus: `system-ui` is drawn with the stand-in of the
+Subject: [PATCH 61/82] proteus: `system-ui` is drawn with the stand-in of the
  system font a profile claims, when the machine lacks that font
 
 ---

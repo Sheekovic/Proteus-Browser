@@ -58,7 +58,12 @@ Worth knowing before relying on it:
   and cannot be made up (`browser`, `openDatabase`, `pushManager`). Some 225 members
   of interfaces both browsers have are still missing, since one that did nothing
   would mislead a page that uses it; and `navigator.gpu` is hidden although Safari
-  has it, because the kernel's would describe this machine's graphics card. An Android
+  has it, because the kernel's would describe this machine's graphics card. From
+  0.1.15 an iPhone profile also answers `permissions.query()` as Safari does (refusing
+  the 18 names Safari refuses, with its kinds of error; edit 0108), draws
+  `-apple-system` as its system font (0107), and has Safari's gamepad list, clocks of a
+  millisecond and recordable types (0113). What stays Chromium's is the engine itself:
+  its error messages and stack format, its CSS properties and its timing entries. An Android
   profile was compared with a Galaxy's Chrome before and after an update (152 and
   158, the kernel's own version) and hides what neither has (window
   sharing, local fonts, the built-in language models, …), with `navigator.contacts`,

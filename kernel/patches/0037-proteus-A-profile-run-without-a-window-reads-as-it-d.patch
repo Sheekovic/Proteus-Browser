@@ -1,7 +1,7 @@
 From b0007bc61ca646be75ad63f58382ca91d46b439f Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 37/81] proteus: A profile run without a window reads as it
+Subject: [PATCH 37/82] proteus: A profile run without a window reads as it
  does in one, and the window is never larger than its screen
 
 ---

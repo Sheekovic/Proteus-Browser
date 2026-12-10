@@ -1,7 +1,7 @@
 From e40cd71a297f09c5ff7ce4c429bf8c2c25250cd0 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 05/81] proteus: User agent, client hints, navigator.platform
+Subject: [PATCH 05/82] proteus: User agent, client hints, navigator.platform
 
 ---
  .../embedder_support/user_agent_utils.cc      | 40 +++++++++++++++++++
