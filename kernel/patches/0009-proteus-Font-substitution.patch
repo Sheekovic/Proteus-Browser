@@ -1,7 +1,7 @@
 From 4dd259650efb6703eec31613ca583040ef55be53 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 09/79] proteus: Font substitution
+Subject: [PATCH 09/80] proteus: Font substitution
 
 ---
  .../renderer/platform/fonts/font_cache.cc     | 60 ++++++++++++++++---

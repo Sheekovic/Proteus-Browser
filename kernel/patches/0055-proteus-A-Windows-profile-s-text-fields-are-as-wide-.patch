@@ -1,7 +1,7 @@
 From 08a8d012e0c4a2b33d5b47da928a85e78da9b814 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 55/79] proteus: A Windows profile's text fields are as wide as
+Subject: [PATCH 55/80] proteus: A Windows profile's text fields are as wide as
  they are on Windows
 
 ---

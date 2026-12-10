@@ -1,7 +1,7 @@
 From 7355b9c22958e5bf9731482cded494049a4344a2 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 73/79] proteus: A profile whose screen was read says what that
+Subject: [PATCH 73/80] proteus: A profile whose screen was read says what that
  screen shows
 
 ---

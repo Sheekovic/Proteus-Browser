@@ -1,7 +1,7 @@
 From 838ecd04a876c8a20f71466756d599bcc8555487 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 54/79] proteus: A Windows profile on a machine that is not
+Subject: [PATCH 54/80] proteus: A Windows profile on a machine that is not
  Windows has the CSS system colours of Windows
 
 ---

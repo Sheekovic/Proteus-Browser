@@ -1,7 +1,7 @@
 From 4b5e84d6194b5b1d5a560b11395270be8c29c1a9 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 38/79] proteus: A profile whose proxy starts coming out
+Subject: [PATCH 38/80] proteus: A profile whose proxy starts coming out
  somewhere else is moved there while it runs
 
 ---

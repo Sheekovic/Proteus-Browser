@@ -1,7 +1,7 @@
 From 8e1c855a7d2f1851a21ff31ba1c1ec982482affa Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 03:01:10 +0000
-Subject: [PATCH 78/79] proteus: Edits 0095 and 0096: a phone text field at any
+Subject: [PATCH 78/80] proteus: Edits 0095 and 0096: a phone text field at any
  screen scale; an Android window as wide as its screen
 
 ---

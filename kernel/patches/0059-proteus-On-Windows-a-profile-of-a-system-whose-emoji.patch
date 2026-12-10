@@ -1,7 +1,7 @@
 From a21a73fca715f6f5ab002046db49c499fcef936e Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 59/79] proteus: On Windows, a profile of a system whose emoji
+Subject: [PATCH 59/80] proteus: On Windows, a profile of a system whose emoji
  are Noto Color Emoji draws emoji with that font
 
 ---

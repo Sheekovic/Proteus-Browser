@@ -1,0 +1,697 @@
+From f539b195be03446c1180c04e273304e2d53999b4 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 10 Dec 2026 06:56:15 +0000
+Subject: [PATCH 80/80] proteus: Edits 0098 to 0105: Mac fields measured by the
+ zero, Chromium language detection model, phone font names, Android dark
+ colours, iPhone colours, phone compression names, phone WebGPU features and
+ alignments, iPhone system fonts
+
+---
+ base/proteus/proteus_config.cc                |   7 +
+ base/proteus/proteus_config.h                 |   5 +
+ ...anguage_detection_model_service_factory.cc |   7 +
+ .../language_detection_model_service.cc       |  50 ++++++-
+ .../language_detection_model_service.h        |   5 +
+ .../css/resolver/style_builder_converter.cc   |   7 +-
+ .../core/layout/forms/layout_text_control.cc  |  56 ++++++++
+ .../renderer/core/layout/layout_theme.cc      | 130 +++++++++++++++++-
+ .../layout/layout_theme_font_provider_win.cc  |  41 ++++++
+ .../webgl/webgl_rendering_context_base.cc     |  37 +++++
+ .../renderer/modules/webgpu/gpu_adapter.cc    |  16 +++
+ .../modules/webgpu/gpu_adapter_info.cc        |  16 ++-
+ .../modules/webgpu/gpu_supported_limits.cc    |   9 +-
+ .../platform/fonts/proteus_font_filter.cc     |  33 +++++
+ .../platform/fonts/win/font_cache_skia_win.cc |   4 +
+ 15 files changed, 405 insertions(+), 18 deletions(-)
+
+diff --git a/base/proteus/proteus_config.cc b/base/proteus/proteus_config.cc
+index 164aedd8de..516f5b139c 100644
+--- a/base/proteus/proteus_config.cc
++++ b/base/proteus/proteus_config.cc
+@@ -279,6 +279,13 @@ Config LoadConfig() {
+       }
+     }
+   }
++  if (const ListValue* features = dict->FindList("webgpuFeatures")) {
++    for (const Value& feature : *features) {
++      if (feature.is_string() && !feature.GetString().empty()) {
++        config.webgpu_features.push_back(feature.GetString());
++      }
++    }
++  }
+   config.user_agent = StringOrEmpty(*dict, "userAgent");
+   config.navigator_platform = StringOrEmpty(*dict, "platform");
+   if (const DictValue* ua_data = dict->FindDict("uaData")) {
+diff --git a/base/proteus/proteus_config.h b/base/proteus/proteus_config.h
+index eda4e95f7b..ef26f4383c 100644
+--- a/base/proteus/proteus_config.h
++++ b/base/proteus/proteus_config.h
+@@ -179,6 +179,11 @@ struct BASE_EXPORT Config {
+   // the machine's (patch 0090). A phone's, as it was read. Empty means the machine's.
+   std::vector<std::pair<std::string, uint64_t>> webgpu_limits;
+ 
++  // WebGPU features of the profile's card, by their names in GPUFeatureName
++  // ("shader-f16", ...): an adapter states only those of the machine's that are
++  // among them (patch 0104). A phone's, as it was read. Empty means the machine's.
++  std::vector<std::string> webgpu_features;
++
+   // navigator.userAgent and the User-Agent request header. Empty means real.
+   std::string user_agent;
+ 
+diff --git a/chrome/browser/language_detection/language_detection_model_service_factory.cc b/chrome/browser/language_detection/language_detection_model_service_factory.cc
+index 20523ac514..db59460b4f 100644
+--- a/chrome/browser/language_detection/language_detection_model_service_factory.cc
++++ b/chrome/browser/language_detection/language_detection_model_service_factory.cc
+@@ -73,5 +73,12 @@ LanguageDetectionModelServiceFactory::BuildServiceInstanceForBrowserContext(
+         &global_state_service->GetGlobalState().model_provider(),
+         background_task_runner);
+   }
++  // Proteus: see patch 0099. The guide is off (the manager switches its hints
++  // off, which would ask Google's servers): the profile's model without it.
++  if (language_detection::ProteusLanguageDetectionModel(nullptr)) {
++    return std::make_unique<language_detection::LanguageDetectionModelService>(
++        nullptr, base::ThreadPool::CreateSequencedTaskRunner(
++                     {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
++  }
+   return nullptr;
+ }
+diff --git a/components/language_detection/core/browser/language_detection_model_service.cc b/components/language_detection/core/browser/language_detection_model_service.cc
+index e2db7379ef..009da27716 100644
+--- a/components/language_detection/core/browser/language_detection_model_service.cc
++++ b/components/language_detection/core/browser/language_detection_model_service.cc
+@@ -5,24 +5,58 @@
+ #include "components/language_detection/core/browser/language_detection_model_service.h"
+ 
+ #include "components/language_detection/core/browser/language_detection_model_provider.h"
++
++#include "base/base_paths.h"
++#include "base/files/file_path.h"
++#include "base/path_service.h"
++#include "base/proteus/proteus_config.h"
+ #include "components/optimization_guide/core/delivery/optimization_guide_model_provider.h"
+ #include "components/optimization_guide/proto/models.pb.h"
+ 
+ namespace language_detection {
+ 
++// Proteus: see patch 0099.
++bool ProteusLanguageDetectionModel(base::FilePath* path) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.chrome_object ||
++      (proteus.mobile &&
++       (!proteus.ua_data || proteus.ua_data->platform != "Android"))) {
++    return false;
++  }
++  base::FilePath folder;
++  if (!base::PathService::Get(base::DIR_EXE, &folder)) {
++    return false;
++  }
++  if (path) {
++    *path = folder.AppendASCII("proteus_language_detection.tflite");
++  }
++  return true;
++}
++
+ LanguageDetectionModelService::LanguageDetectionModelService(
+     optimization_guide::OptimizationGuideModelProvider* opt_guide,
+     const scoped_refptr<base::SequencedTaskRunner>& background_task_runner)
+     : LanguageDetectionModelProvider(background_task_runner),
+       opt_guide_(opt_guide) {
+-  opt_guide_->AddObserverForOptimizationTargetModel(
+-      optimization_guide::proto::OPTIMIZATION_TARGET_LANGUAGE_DETECTION,
+-      /*model_metadata=*/std::nullopt, background_task_runner, this);
++  // Proteus: see patch 0099. Without the guide (null) only the profile's model.
++  if (opt_guide_) {
++    opt_guide_->AddObserverForOptimizationTargetModel(
++        optimization_guide::proto::OPTIMIZATION_TARGET_LANGUAGE_DETECTION,
++        /*model_metadata=*/std::nullopt, background_task_runner, this);
++  }
++  // The model the guide would have brought.
++  base::FilePath proteus_model;
++  if (ProteusLanguageDetectionModel(&proteus_model)) {
++    ReplaceModelFile(proteus_model);
++  }
+ }
+ 
+ LanguageDetectionModelService::~LanguageDetectionModelService() {
+-  opt_guide_->RemoveObserverForOptimizationTargetModel(
+-      optimization_guide::proto::OPTIMIZATION_TARGET_LANGUAGE_DETECTION, this);
++  // Proteus: see patch 0099.
++  if (opt_guide_) {
++    opt_guide_->RemoveObserverForOptimizationTargetModel(
++        optimization_guide::proto::OPTIMIZATION_TARGET_LANGUAGE_DETECTION, this);
++  }
+   Shutdown();
+ }
+ 
+@@ -41,6 +75,12 @@ void LanguageDetectionModelService::OnModelUpdated(
+     return;
+   }
+   if (!model_info.has_value()) {
++    // Proteus: see patch 0099. The guide has none: the profile keeps its own.
++    base::FilePath proteus_model;
++    if (ProteusLanguageDetectionModel(&proteus_model)) {
++      ReplaceModelFile(proteus_model);
++      return;
++    }
+     // Start returning the invalid file as the model has been explicitly made
+     // unavailable.
+     UnloadModelFile();
+diff --git a/components/language_detection/core/browser/language_detection_model_service.h b/components/language_detection/core/browser/language_detection_model_service.h
+index 6241166da3..73194b598d 100644
+--- a/components/language_detection/core/browser/language_detection_model_service.h
++++ b/components/language_detection/core/browser/language_detection_model_service.h
+@@ -49,6 +49,11 @@ class LanguageDetectionModelService
+   raw_ptr<optimization_guide::OptimizationGuideModelProvider> opt_guide_;
+ };
+ 
++// Proteus: see patch 0099. Whether this is a profile of Google Chrome, a
++// computer's or an Android phone's, which has the language detection model that
++// comes beside the kernel, and where that is (|path| may be null).
++bool ProteusLanguageDetectionModel(base::FilePath* path);
++
+ }  //  namespace language_detection
+ 
+ #endif  // COMPONENTS_LANGUAGE_DETECTION_CORE_BROWSER_LANGUAGE_DETECTION_MODEL_SERVICE_H_
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 2e259b0cfc..c2efc973cb 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -523,8 +523,11 @@ FontDescription::FamilyDescription StyleBuilderConverterBase::ConvertFontFamily(
+ 
+   if (const auto* system_font =
+           DynamicTo<cssvalue::CSSPendingSystemFontValue>(value)) {
+-    desc.family = FontFamily(system_font->ResolveFontFamily(),
+-                             FontFamily::Type::kFamilyName);
++    // Proteus: see patch 0105. Of the type its name says: an iPhone profile's
++    // system font is the generic family system-ui, as in Safari.
++    const AtomicString& proteus_family = system_font->ResolveFontFamily();
++    desc.family = FontFamily(proteus_family,
++                             FontFamily::InferredTypeFor(proteus_family));
+     return desc;
+   }
+ 
+diff --git a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+index f5e194515a..e929e0bc56 100644
+--- a/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
++++ b/third_party/blink/renderer/core/layout/forms/layout_text_control.cc
+@@ -626,7 +626,63 @@ bool ProteusPhoneFieldWidth(const ComputedStyle& style,
+   return true;
+ }
+ 
++#if !BUILDFLAG(IS_MAC)
++namespace {
++
++// Proteus: see patch 0098. The Mac's digit zero, in units per em, regular and
++// bold, for families Chrome measures a field of by the zero.
++struct ProteusMacZeroWidth {
++  const char* family;
++  int units;
++  int zero;
++  int bold_zero;
++};
++
++constexpr ProteusMacZeroWidth kProteusMacZeroWidths[] = {
++    {"american typewriter", 1000, 637, 655},
++    {"geneva", 2048, 1365, 1365},
++    {"gill sans", 2048, 1024, 1217},
++    {"lucida grande", 2048, 1295, 1351},
++};
++
++// The width of the Mac's zero for a Mac profile on another system, in a family
++// of the table the profile has; false in any other case.
++bool ProteusMacZero(const ComputedStyle& style, float* width) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || proteus.mobile ||
++      !proteus.ua_data || proteus.ua_data->platform != "macOS") {
++    return false;
++  }
++  const FontDescription& description = style.GetFontDescription();
++  const AtomicString& first = description.Family().FamilyName();
++  if (first.empty() || ProteusIsFontFamilyHidden(first)) {
++    return false;
++  }
++  const std::string family = base::ToLowerASCII(first.Utf8());
++  for (const ProteusMacZeroWidth& row : kProteusMacZeroWidths) {
++    if (family != row.family) {
++      continue;
++    }
++    const bool bold = description.Weight() >= FontSelectionValue(600);
++    // A Mac takes the size in 64ths of a pixel (patch 0076).
++    const float size = floorf(description.ComputedSize() * 64) / 64;
++    *width = size * (bold ? row.bold_zero : row.zero) / row.units;
++    return true;
++  }
++  return false;
++}
++
++}  // namespace
++#endif
++
+ float GetAvgCharWidth(const ComputedStyle& style) {
++#if !BUILDFLAG(IS_MAC)
++  // Proteus: see patch 0098. The zero as it is: not rounded up as an average.
++  float proteus_zero = 0;
++  if (ProteusMacZero(style, &proteus_zero)) {
++    return proteus_zero;
++  }
++#endif
+   // Proteus: see patch 0060.
+   float proteus_average = 0;
+   float proteus_largest = 0;
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index 906ff1173f..3a95d6315f 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -772,19 +772,43 @@ static bool ProteusMacSystemColor(CSSValueID css_value_id,
+   }
+ }
+ 
+-// Proteus: see patch 0077. The colours Chrome on an Android phone gives these
+-// names in the light scheme, where a computer's Chrome gives others. False when
+-// the name is not one of them, the scheme is dark or the profile is not an
+-// Android phone's.
++// Proteus: see patches 0077 and 0101. The colours Chrome on an Android phone
++// gives these names, where a computer's Chrome gives others. False when the name
++// is not one of them or the profile is not an Android phone's.
+ static bool ProteusAndroidSystemColor(CSSValueID css_value_id,
+                                       mojom::blink::ColorScheme color_scheme,
+                                       Color* color) {
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+   if (!proteus.active || !proteus.mobile || !proteus.ua_data ||
+-      proteus.ua_data->platform != "Android" ||
+-      color_scheme == mojom::blink::ColorScheme::kDark) {
++      proteus.ua_data->platform != "Android") {
+     return false;
+   }
++  if (color_scheme == mojom::blink::ColorScheme::kDark) {
++    switch (css_value_id) {
++      case CSSValueID::kAccentcolor:
++      case CSSValueID::kAccentcolortext:
++        *color = Color::FromRGBA32(0xFFEEEEEE);
++        return true;
++      case CSSValueID::kButtonborder:
++      case CSSValueID::kActiveborder:
++      case CSSValueID::kInactiveborder:
++      case CSSValueID::kWindowframe:
++      case CSSValueID::kThreeddarkshadow:
++      case CSSValueID::kThreedhighlight:
++      case CSSValueID::kThreedlightshadow:
++      case CSSValueID::kThreedshadow:
++        *color = Color::FromRGBA32(0xFF6B6B6B);
++        return true;
++      case CSSValueID::kHighlight:
++        *color = Color::FromRGBA32(0x9955A3FE);
++        return true;
++      case CSSValueID::kHighlighttext:
++        *color = Color::FromRGBA32(0xFF3B3B3B);
++        return true;
++      default:
++        return false;
++    }
++  }
+   switch (css_value_id) {
+     case CSSValueID::kAccentcolor:
+     case CSSValueID::kAccentcolortext:
+@@ -813,8 +837,102 @@ static bool ProteusAndroidSystemColor(CSSValueID css_value_id,
+   }
+ }
+ 
++// Proteus: see patch 0102. The colours Safari on an iPhone gives these names,
++// where Chrome gives others. False when the name is not one of them or the
++// profile is not an iPhone's.
++static bool ProteusIphoneSystemColor(CSSValueID css_value_id,
++                                     mojom::blink::ColorScheme color_scheme,
++                                     Color* color) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || proteus.ua_data ||
++      (proteus.user_agent.find("iPhone") == std::string::npos &&
++       proteus.user_agent.find("iPad") == std::string::npos)) {
++    return false;
++  }
++  const bool dark = color_scheme == mojom::blink::ColorScheme::kDark;
++  switch (css_value_id) {
++    case CSSValueID::kAccentcolor:
++      *color = Color::FromRGBA32(0xFF007AFF);
++      return true;
++    case CSSValueID::kAccentcolortext:
++    case CSSValueID::kHighlighttext:
++      *color = Color::FromRGBA32(0xFF000000);
++      return true;
++    case CSSValueID::kActivetext:
++      *color = Color::FromRGBA32(dark ? 0xFFFF9E9E : 0xFFFF0000);
++      return true;
++    case CSSValueID::kButtonborder:
++    case CSSValueID::kActiveborder:
++    case CSSValueID::kInactiveborder:
++    case CSSValueID::kWindowframe:
++    case CSSValueID::kThreeddarkshadow:
++    case CSSValueID::kThreedhighlight:
++    case CSSValueID::kThreedlightshadow:
++    case CSSValueID::kThreedshadow:
++      *color = Color::FromRGBA32(0xFFFFFFFF);
++      return true;
++    case CSSValueID::kButtonface:
++    case CSSValueID::kButtonhighlight:
++    case CSSValueID::kButtonshadow:
++    case CSSValueID::kThreedface:
++    case CSSValueID::kSelecteditem:
++      *color = Color::FromRGBA32(0xFFC0C0C0);
++      return true;
++    case CSSValueID::kHighlight:
++      *color = Color::FromRGBA32(0xFFB5D5FF);
++      return true;
++    case CSSValueID::kActivecaption:
++      *color = Color::FromRGBA32(dark ? 0xFFFFFFFF : 0xFF000000);
++      return true;
++    default:
++      break;
++  }
++  if (dark) {
++    switch (css_value_id) {
++      case CSSValueID::kButtontext:
++      case CSSValueID::kFieldtext:
++      case CSSValueID::kSelecteditemtext:
++      case CSSValueID::kCanvas:
++      case CSSValueID::kAppworkspace:
++      case CSSValueID::kBackground:
++      case CSSValueID::kInactivecaption:
++      case CSSValueID::kInfobackground:
++      case CSSValueID::kMenu:
++      case CSSValueID::kScrollbar:
++      case CSSValueID::kWindow:
++        *color = Color::FromRGBA32(0xFF000000);
++        return true;
++      case CSSValueID::kField:
++        *color = Color::FromRGBA32(0xFFFFFFFF);
++        return true;
++      default:
++        return false;
++    }
++  }
++  switch (css_value_id) {
++    case CSSValueID::kGraytext:
++      *color = Color::FromRGBA32(0xFF808080);
++      return true;
++    case CSSValueID::kLinktext:
++      *color = Color::FromRGBA32(0xFF0000EE);
++      return true;
++    case CSSValueID::kVisitedtext:
++      *color = Color::FromRGBA32(0xFF551A8B);
++      return true;
++    default:
++      return false;
++  }
++}
++
+ Color LayoutTheme::SystemColor(CSSValueID css_value_id,
+                                const ColorThemeInfo& theme_info) const {
++  {
++    Color iphone_color;
++    if (ProteusIphoneSystemColor(css_value_id, theme_info.color_scheme,
++                                 &iphone_color)) {
++      return iphone_color;
++    }
++  }
+   {
+     Color android_color;
+     if (ProteusAndroidSystemColor(css_value_id, theme_info.color_scheme,
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+index 0a1207218f..64465ff89e 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme_font_provider_win.cc
+@@ -46,6 +46,15 @@ static bool ProteusLinuxProfile() {
+                               proteus.ua_data->platform == "macOS"));
+ }
+ 
++// Proteus: see patch 0105. Whether the profile is an iPhone's (a phone's
++// without client hints, as Safari has none).
++static bool ProteusIphoneProfile() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && !proteus.ua_data &&
++         (proteus.user_agent.find("iPhone") != std::string::npos ||
++          proteus.user_agent.find("iPad") != std::string::npos);
++}
++
+ // Converts |points| to pixels. One point is 1/72 of an inch.
+ static float PointsToPixels(float points) {
+   const float kPixelsPerInch = 96.0f;
+@@ -56,6 +65,22 @@ static float PointsToPixels(float points) {
+ // static
+ const AtomicString& LayoutThemeFontProvider::SystemFontFamily(
+     CSSValueID system_font_id) {
++  if (ProteusIphoneProfile()) {
++    DEFINE_THREAD_SAFE_STATIC_LOCAL(const AtomicString, system_ui,
++                                    ("system-ui"));
++    DEFINE_THREAD_SAFE_STATIC_LOCAL(const AtomicString, apple_menu,
++                                    ("-apple-menu"));
++    DEFINE_THREAD_SAFE_STATIC_LOCAL(const AtomicString, apple_status_bar,
++                                    ("-apple-status-bar"));
++    switch (system_font_id) {
++      case CSSValueID::kMenu:
++        return apple_menu;
++      case CSSValueID::kStatusBar:
++        return apple_status_bar;
++      default:
++        return system_ui;
++    }
++  }
+   if (ProteusLinuxProfile()) {
+     return DefaultGUIFont();
+   }
+@@ -74,6 +99,22 @@ const AtomicString& LayoutThemeFontProvider::SystemFontFamily(
+ // static
+ float LayoutThemeFontProvider::SystemFontSize(CSSValueID system_font_id,
+                                               const Document* document) {
++  if (ProteusIphoneProfile()) {
++    switch (system_font_id) {
++      case CSSValueID::kCaption:
++      case CSSValueID::kIcon:
++      case CSSValueID::kMessageBox:
++        return 13;
++      case CSSValueID::kSmallCaption:
++        return 12;
++      case CSSValueID::kMenu:
++        return 14;
++      case CSSValueID::kStatusBar:
++        return 17;
++      default:
++        break;
++    }
++  }
+   if (ProteusLinuxProfile() &&
+       (system_font_id == CSSValueID::kSmallCaption ||
+        system_font_id == CSSValueID::kMenu ||
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+index 0639e576a0..4630954bce 100644
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -4857,6 +4857,43 @@ WebGLRenderingContextBase::getSupportedExtensions() {
+     }
+   }
+ 
++  // Proteus: see patch 0103. A phone's list, in its order, with the texture
++  // compression formats of a phone's card named even where the machine's card
++  // lacks them (they still cannot be enabled).
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  const base::proteus::Config::WebGLCaps& caps = ProteusCaps(IsWebGL2());
++  if (proteus.active && proteus.mobile && caps.has_extensions) {
++    static constexpr const char* kPhoneFormats[] = {
++        "WEBGL_compressed_texture_astc",
++        "WEBGL_compressed_texture_etc",
++        "WEBGL_compressed_texture_etc1",
++        "WEBGL_compressed_texture_pvrtc",
++        "WEBKIT_WEBGL_compressed_texture_pvrtc",
++    };
++    Vector<String> phone;
++    for (const std::string& offered : caps.extensions) {
++      const String name = String::FromUtf8(offered);
++      bool listed = false;
++      for (const String& have : result) {
++        if (DeprecatedEqualIgnoringCase(have, name)) {
++          phone.push_back(have);
++          listed = true;
++          break;
++        }
++      }
++      if (listed) {
++        continue;
++      }
++      for (const char* format : kPhoneFormats) {
++        if (offered == format) {
++          phone.push_back(name);
++          break;
++        }
++      }
++    }
++    return phone;
++  }
++
+   return result;
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+index 15fe5e4eb1..e98e41e9f6 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+@@ -56,6 +56,22 @@ GPUSupportedFeatures* MakeFeatureNameSet(wgpu::Adapter adapter) {
+     }
+     auto feature_name_enum_optional =
+         GPUSupportedFeatures::ToV8FeatureNameEnum(f);
++    // Proteus: see patch 0104. Only the features of the profile's card.
++    if (feature_name_enum_optional && proteus.active &&
++        !proteus.webgpu_features.empty()) {
++      const std::string_view name =
++          V8GPUFeatureName(feature_name_enum_optional.value()).AsCStr();
++      bool on_card = false;
++      for (const std::string& card_feature : proteus.webgpu_features) {
++        if (card_feature == name) {
++          on_card = true;
++          break;
++        }
++      }
++      if (!on_card) {
++        continue;
++      }
++    }
+     if (feature_name_enum_optional) {
+       features->AddFeatureName(
+           V8GPUFeatureName(feature_name_enum_optional.value()));
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+index 50c2bcc67d..59c83ad423 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -34,6 +34,18 @@ static uint32_t ProteusSubgroupSize(uint32_t real, bool largest) {
+   return real;
+ }
+ 
++// Proteus: see patch 0104. For an iPhone's profile (a phone's without client
++// hints, as Safari has none) that names its card, that name, as Safari gives
++// it for the device and the description too; |real| otherwise.
++static String ProteusSafariAdapterField(const String& real) {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  if (!proteus.active || !proteus.mobile || proteus.ua_data ||
++      proteus.webgpu_vendor.empty()) {
++    return real;
++  }
++  return String::FromUtf8(base::as_byte_span(proteus.webgpu_vendor));
++}
++
+ // Proteus: |real| unless the profile overrides this field.
+ static String ProteusAdapterField(const String& real,
+                                   const std::string& forced) {
+@@ -64,8 +76,8 @@ GPUAdapterInfo::GPUAdapterInfo(const String& vendor,
+       is_fallback_adapter_(
+           is_fallback_adapter &&
+           base::proteus::GetConfig().webgpu_vendor.empty()),
+-      device_(device),
+-      description_(description),
++      device_(ProteusSafariAdapterField(device)),
++      description_(ProteusSafariAdapterField(description)),
+       driver_(driver),
+       backend_(backend),
+       type_(type),
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+index ef300ce261..c622f70f84 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+@@ -74,8 +74,9 @@ constexpr uint64_t UndefinedLimitValue<uint64_t>() {
+ 
+ GPUSupportedLimits::GPUSupportedLimits(const ComboLimits& limits) {
+   limits.UnlinkedCopyTo(&limits_);
+-  // Proteus: see patch 0090. The smaller of each limit of the profile's card
+-  // and the machine's.
++  // Proteus: see patches 0090 and 0104. The weaker of each limit of the
++  // profile's card and the machine's: the smaller, but for an alignment (a
++  // name beginning with "min"), where it is the larger.
+   const base::proteus::Config& proteus = base::proteus::GetConfig();
+   if (!proteus.active) {
+     return;
+@@ -85,7 +86,9 @@ GPUSupportedLimits::GPUSupportedLimits(const ComboLimits& limits) {
+   if (limit_name == #name) {                                       \
+     using T = decltype(limits_.name);                              \
+     if (limits_.name != UndefinedLimitValue<T>() &&                \
+-        static_cast<uint64_t>(limits_.name) > card_value) {        \
++        (limit_name.starts_with("min")                             \
++             ? static_cast<uint64_t>(limits_.name) < card_value     \
++             : static_cast<uint64_t>(limits_.name) > card_value)) { \
+       limits_.name = static_cast<T>(card_value);                   \
+     }                                                              \
+     continue;                                                      \
+diff --git a/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+index 62ab6b92d7..d853302f71 100644
+--- a/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
++++ b/third_party/blink/renderer/platform/fonts/proteus_font_filter.cc
+@@ -154,15 +154,48 @@ ProteusGenericFontLookupScope::~ProteusGenericFontLookupScope() {
+   }
+ }
+ 
++// Proteus: see patch 0100. Whether the profile is an Android phone's, whose font
++// list (fonts.xml) answers the generic names and a few names of other systems'
++// fonts, and no font's own name: three Galaxies did not find Roboto, Noto Sans,
++// Noto Serif or Noto Color Emoji by name, nor a family with a style word on the
++// end ("Arial Black").
++namespace {
++bool IsAndroidPhone() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && proteus.ua_data &&
++         proteus.ua_data->platform == "Android";
++}
++
++// Whether the profile is an iPhone's (a phone's without client hints, as Safari
++// has none): Safari there did not find "Arial Black" either.
++bool IsIphone() {
++  const base::proteus::Config& proteus = base::proteus::GetConfig();
++  return proteus.active && proteus.mobile && !proteus.ua_data &&
++         (proteus.user_agent.find("iPhone") != std::string::npos ||
++          proteus.user_agent.find("iPad") != std::string::npos);
++}
++}  // namespace
++
+ bool ProteusIsFontFamilyHidden(const AtomicString& family) {
+   if (AllowedFamilies().empty() || family.empty() ||
+       g_generic_lookup_depth > 0) {
+     return false;
+   }
+   std::string name = base::ToLowerASCII(family.Utf8());
++  // An Android profile claims Noto Color Emoji for its emoji (patch 0064), which
++  // are looked up as a generic family's font is; by name a phone has no such
++  // family.
++  const bool android = IsAndroidPhone();
++  if (android && name == "noto color emoji") {
++    return true;
++  }
+   if (AllowedFamilySet().contains(name)) {
+     return false;
+   }
++  // A phone does not drop a style word from a family's name.
++  if (android || IsIphone()) {
++    return true;
++  }
+   // The browser itself accepts a family name with a weight or width word on
+   // the end ("Corbel Light", "Bahnschrift SemiBold Condensed") by dropping the
+   // word and asking for that style of the family. Such a name must be as
+diff --git a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+index 2d0661c7e0..5355e560c5 100644
+--- a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
++++ b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+@@ -51,6 +51,7 @@
+ #include "third_party/blink/renderer/platform/fonts/font_face_creation_params.h"
+ #include "third_party/blink/renderer/platform/fonts/font_fallback_priority.h"
+ #include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
++#include "third_party/blink/renderer/platform/fonts/proteus_font_filter.h"
+ #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+ #include "third_party/blink/renderer/platform/fonts/win/font_fallback_win.h"
+ #include "third_party/blink/renderer/platform/language.h"
+@@ -300,6 +301,9 @@ const SimpleFontData* FontCache::PlatformFallbackFontForCharacter(
+       ProteusEmojiAreNoto()) {
+     DEFINE_THREAD_SAFE_STATIC_LOCAL(AtomicString, noto_emoji,
+                                     ("Noto Color Emoji"));
++    // Proteus: see patch 0100. The profile claims the font for its emoji, but a
++    // phone's page may not find it by name.
++    ProteusGenericFontLookupScope proteus_emoji_lookup(true);
+     const FontPlatformData* data = GetFontPlatformData(
+         font_description, FontFaceCreationParams(noto_emoji));
+     if (data && data->FontContainsCharacter(character)) {
+-- 
+2.43.0
+

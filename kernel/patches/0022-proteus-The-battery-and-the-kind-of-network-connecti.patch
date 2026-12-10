@@ -1,7 +1,7 @@
 From 419403a474ffa34f212b52deaea43a34470cc80c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 22/79] proteus: The battery and the kind of network connection
+Subject: [PATCH 22/80] proteus: The battery and the kind of network connection
  a page is told about come from the profile
 
 ---

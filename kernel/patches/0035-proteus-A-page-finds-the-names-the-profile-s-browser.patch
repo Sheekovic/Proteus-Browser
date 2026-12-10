@@ -1,7 +1,7 @@
 From 26e84af0e2aa58ae865398ee70919ce69e2e0831 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 35/79] proteus: A page finds the names the profile's browser
+Subject: [PATCH 35/80] proteus: A page finds the names the profile's browser
  has and the kernel does not
 
 ---
