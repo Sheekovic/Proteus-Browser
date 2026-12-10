@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { generateIdentity, readScreenCount } from '../src/fingerprint.ts';
-import { buildKernelArgs } from '../src/kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig } from '../src/kernelConfig.ts';
 import { identityFromPreset, listPresets } from '../src/presets.ts';
 import { type Profile, validateProfile } from '../src/profile.ts';
 
@@ -47,7 +47,9 @@ test('a new identity has a screen that was read, and its browser is started at t
       const identity = generateIdentity(os, KERNEL);
       const read = file.screens[os].find((screen: any) => {
         const { weight: _weight, ...rest } = screen;
-        return JSON.stringify(rest) === JSON.stringify(identity.screen);
+        // A Mac's monitor of 24 bits also says it shows sRGB (below).
+        const { colorGamut: _gamut, ...given } = identity.screen;
+        return JSON.stringify(rest) === JSON.stringify(given);
       });
       assert.ok(read, `${os}: ${JSON.stringify(identity.screen)} was read`);
       sizes.add(`${identity.screen.width}x${identity.screen.height}@${identity.screen.devicePixelRatio}`);
@@ -85,5 +87,31 @@ test('a ready-made setup\'s screen has its ratio too; a phone and an older profi
   assert.equal(scaleOf(older), undefined);
   for (const bad of [0.5, 5, '2']) {
     assert.throws(() => validateProfile({ ...older, screen: { ...older.screen, devicePixelRatio: bad as number } }), /devicePixelRatio/);
+  }
+});
+
+test('a Mac profile on a monitor of 24 bits says sRGB; on a Mac\'s own screen it keeps P3', () => {
+  // A Mac Studio read on a 2560 by 1440 monitor: colorDepth 24, (color-gamut: p3) false.
+  let external = 0;
+  let own = 0;
+  for (let i = 0; i < 400; i++) {
+    const screen = generateIdentity('macos', KERNEL).screen;
+    const builtIn = /^(1280x800|1440x900|1470x956|1710x1107|1710x1112|1512x982|1728x1117|1800x1169|2056x1329)$/
+      .test(`${screen.width}x${screen.height}`);
+    if (!builtIn && screen.colorDepth === 24) {
+      external++;
+      assert.equal(screen.colorGamut, 'srgb', `${screen.width}x${screen.height} at 24 bits`);
+    } else {
+      own++;
+      assert.equal(screen.colorGamut, undefined, `${screen.width}x${screen.height} at ${screen.colorDepth} bits keeps the Mac's P3`);
+    }
+  }
+  assert.ok(external > 0 && own > 0, `${external} monitors, ${own} Mac screens`);
+  // The kernel is told (patch 0078).
+  const monitor = { ...generateIdentity('macos', KERNEL), screen: { width: 2560, height: 1440, availWidth: 2560, availHeight: 1415, colorDepth: 24, devicePixelRatio: 1, colorGamut: 'srgb' as const } };
+  validateProfile(profileOf(monitor));
+  assert.equal((buildKernelConfig(profileOf(monitor)) as { screen?: { colorGamut?: string } }).screen?.colorGamut, 'srgb');
+  for (const os of ['windows', 'linux'] as const) {
+    for (let i = 0; i < 50; i++) assert.equal(generateIdentity(os, KERNEL).screen.colorGamut, undefined, `${os} is left to the kernel`);
   }
 });

@@ -441,11 +441,24 @@ export function readScreenCount(os: DesktopOs): number {
 
 /** The screen a setup names, or one that was read, as likely as it was seen; a common one without readings. */
 function chooseScreen(os: DesktopOs, renderer: string, rng: Rng, chosen?: ChosenScreen): ScreenInfo {
-  if (chosen) return screenOf(chosen, os);
+  if (chosen) return withMacGamut(screenOf(chosen, os), os);
   const read = screensFor(os, renderer);
-  if (read.length === 0) return screenOf(pick(rng, SCREENS[os]), os);
+  if (read.length === 0) return withMacGamut(screenOf(pick(rng, SCREENS[os]), os), os);
   const { weight: _weight, ...screen } = pickWeighted(rng, read, read.map((reading) => reading.weight));
-  return screen;
+  return withMacGamut(screen, os);
+}
+
+/**
+ * A Mac's own screens show the P3 gamut and state 30 bits of colour; a monitor plugged
+ * into a Mac mostly shows sRGB and states 24 (a Mac Studio read on a 2560 by 1440 one:
+ * colorDepth 24, (color-gamut: p3) false). The kernel answers P3 for every Mac (patch
+ * 0042), so a Mac profile with a 24-bit screen that is not one of a Mac's own sizes
+ * says sRGB (patch 0078).
+ */
+function withMacGamut(screen: ScreenInfo, os: DesktopOs): ScreenInfo {
+  const builtIn = MAC_SCREENS[`${screen.width}x${screen.height}`] !== undefined;
+  return os === 'macos' && !builtIn && screen.colorDepth === 24 && screen.colorGamut === undefined
+    ? { ...screen, colorGamut: 'srgb' } : screen;
 }
 
 /** The parts of a desktop identity a ready-made setup (presets.ts) fixes instead of leaving to chance. */
