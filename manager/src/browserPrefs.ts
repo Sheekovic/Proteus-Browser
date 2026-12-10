@@ -64,15 +64,19 @@ export const LINUX_GENERIC_FONTS: Readonly<Record<string, string>> = {
  * Android has families of its own by the generic names, and Chrome there asks for
  * them by those names: its font list (fonts.xml) answers `monospace` with Droid Sans
  * Mono and `cursive` with Dancing Script. (`serif` and `sans-serif`, Noto Serif and
- * Roboto, the kernel already draws so for a phone.) It has no family called
+ * Roboto, the kernel already draws so for a phone.) Its standard font, which text in
+ * a name nobody has is drawn with, is Roboto: a Galaxy's Chrome measured text in
+ * "Helvetica Neue" or "SF Pro" as Roboto, where a profile on Windows took Windows'
+ * standard, Times New Roman, and drew it as Noto Serif. It has no family called
  * `fantasy`, and Chrome there picks no font for `math` (font_selector.cc), so text in
- * either is drawn with the font of a name nobody has: the standard one, Noto Serif.
+ * either is drawn with that standard one too.
  */
 export const ANDROID_GENERIC_FONTS: Readonly<Record<string, string>> = {
+  standard: 'Roboto',
   fixed: 'Droid Sans Mono',
   cursive: 'Dancing Script',
-  fantasy: 'Noto Serif',
-  math: 'Noto Serif',
+  fantasy: 'Roboto',
+  math: 'Roboto',
 };
 
 /**

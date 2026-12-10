@@ -11,6 +11,8 @@ const ask = (run) => timed(run(), 3000).catch((error) => error.name);
 const state = (name) => ask(() => navigator.permissions.query({name}).then((s) => s.state));
 (async () => {
   const policy = document.featurePolicy ? document.featurePolicy.features() : [];
+  const keys = navigator.keyboard
+    ? await ask(() => navigator.keyboard.getLayoutMap().then((map) => String(map.size))) : 'none';
   const detector = typeof LanguageDetector === 'function' ? await ask(() => LanguageDetector.availability()) : 'none';
   document.body.innerText = 'RESULT ' + [
     'chromeApp=' + typeof (window.chrome && window.chrome.app),
@@ -23,6 +25,7 @@ const state = (name) => ask(() => navigator.permissions.query({name}).then((s) =
     'policyComputePressure=' + policy.includes('compute-pressure'),
     'policyLanguageModel=' + policy.includes('language-model'),
     'detector=' + detector,
+    'keys=' + keys,
     // Patch 0086: the phone's heap limit, and every size rounded up to one of Chrome's
     // steps (in this range a multiple of 100000), as for a page not locked to its site.
     'heapLimit=' + performance.memory.jsHeapSizeLimit,

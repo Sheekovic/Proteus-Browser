@@ -6,7 +6,7 @@
 // so a fresh start needs no setting up. PROTEUS_KERNEL names another kernel.
 
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 /**
  * The folder of the fonts that come with Proteus, when it is there: the one
@@ -14,7 +14,10 @@ import { join } from 'node:path';
  */
 export function findFonts(managerDir: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const candidates = [env.PROTEUS_FONTS, join(managerDir, '..', 'fonts')];
-  return candidates.find((path): path is string => typeof path === 'string' && path !== '' && existsSync(path));
+  const found = candidates.find((path): path is string => typeof path === 'string' && path !== '' && existsSync(path));
+  // As a full path: the kernel reads it from its own working folder, not the manager's,
+  // and a relative one led nowhere there (its fonts were then the machine's).
+  return found === undefined ? undefined : resolve(found);
 }
 
 /**

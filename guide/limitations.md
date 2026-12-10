@@ -57,7 +57,9 @@ Worth knowing before relying on it:
   the permissions policy lists none of the features Android lacks, since the
   manager after 0.1.12 switches them off; `window.chrome.app`, which every computer's
   Chrome has, is gone, and "keyboard-lock" and "pointer-lock" are no permissions,
-  with the kernel after 0.1.12 (edit 0085; before it a page found them). So is
+  with the kernel after 0.1.12 (edit 0085; before it a page found them), and
+  `navigator.keyboard.getLayoutMap()` answers with no keys, as the phone's on-screen
+  keyboard has none (edit 0087; before, a computer's 48). So is
   `performance.memory` a phone's with that kernel (edit 0086): the heap limit is the
   one V8 on Android sets aside for the phone's memory (a phone that was read: what it
   reported), and the sizes are rounded to Chrome's steps, as for a page on a phone;
@@ -200,7 +202,16 @@ Worth knowing before relying on it:
   fonts come with Proteus (Roboto, Noto Sans and Serif, the emoji, Droid Sans Mono and
   the rest: they may be passed on), so an Android profile draws them as a phone does,
   and draws the names Android only answers to (Arial, Times New Roman, …) with the
-  faces Android uses. Windows' and Apple's fonts may not be passed on. Six of them
+  faces Android uses. Up to 0.1.12 that held for regular text only: bold and the
+  other weights were drawn with the regular face's widths, Roboto and Noto Serif were
+  Google Fonts' later files (Noto Serif a little wider and taller than the phone's),
+  and a name nobody has fell to Noto Serif where the phone takes Roboto. A release
+  after 0.1.12 has Android's own Roboto and Noto Serif and a file for each weight,
+  and the manager after 0.1.12 makes Roboto the standard font: measured beside a
+  Galaxy Z Fold7, "x" and "0" are its widths to the thousandth in both fonts and
+  both weights. A text field's width follows the phone's from the kernel after 0.1.12
+  (edit 0088); before, it was sized as on Windows (182 pixels where the phone has
+  221). Windows' and Apple's fonts may not be passed on. Six of them
   are drawn with fonts made to have their measures, so text breaks its lines where
   the real one does though the letters differ (Arial and Helvetica as Arimo, Times
   New Roman as Tinos, Courier New as Cousine, Calibri as Carlito, Cambria as Caladea,

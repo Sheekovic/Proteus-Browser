@@ -1,0 +1,22 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<body>
+<script>
+// Emits, per family and weight, the width of "x" and of "0" at 16px on a canvas and
+// the width of a text field in that font: what the phone's own families and its
+// fallback for a name it does not know give.
+const canvas = document.createElement('canvas').getContext('2d');
+const field = (font) => { const input = document.createElement('input'); input.style.cssText = 'padding:0;border:0;font:' + font;
+  document.body.appendChild(input); const wide = input.getBoundingClientRect().width; input.remove(); return Math.round(wide * 100) / 100; };
+const out = [];
+for (const [name, family] of [['serif', 'serif'], ['sans', 'sans-serif'], ['mono', 'monospace'], ['unknown', '"NoSuchFamily"'],
+                              ['roboto', 'Roboto'], ['notoSerif', '"Noto Serif"'], ['times', 'Times'], ['arial', 'Arial']]) {
+  for (const weight of [400, 700]) {
+    const font = weight + ' 16px ' + family;
+    canvas.font = font;
+    out.push(name + weight + '=' + [canvas.measureText('x').width, canvas.measureText('0').width].map((w) => Math.round(w * 1000) / 1000).join('/') + '/' + field(font));
+  }
+}
+document.body.innerText = 'RESULT ' + out.join(' ');
+</script>
+</body>

@@ -23,6 +23,7 @@ test('a Windows or Mac profile on another system is given its system\'s generic 
   assert.equal(genericFontsFor({ os: 'android' }, 'linux'), ANDROID_GENERIC_FONTS);
   assert.equal(genericFontsFor({ os: 'ios' }, 'darwin'), IOS_GENERIC_FONTS);
   assert.equal(ANDROID_GENERIC_FONTS.fixed, 'Droid Sans Mono');
+  assert.equal(ANDROID_GENERIC_FONTS.standard, 'Roboto', "a name nobody has is drawn with Roboto, as a Galaxy's Chrome draws it");
   assert.equal(IOS_GENERIC_FONTS.fixed, 'Courier');
   assert.equal(WINDOWS_GENERIC_FONTS.fixed, 'Consolas');
 });

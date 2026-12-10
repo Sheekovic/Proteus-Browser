@@ -28,6 +28,11 @@ grep -Ev '^(#|revision|$)' "$LIST" | while read -r sum size path; do
         # The Android source's web view gives a file as base64 text.
         curl -fsSL "https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/data/fonts/${path#aosp/}?format=TEXT" |
           base64 -d > "$kept" ;;
+      aosp-external/*)
+        # Another repository of it: aosp-external/<repository>/<path in it>.
+        rest=${path#aosp-external/}
+        curl -fsSL "https://android.googlesource.com/platform/external/${rest%%/*}/+/refs/heads/main/${rest#*/}?format=TEXT" |
+          base64 -d > "$kept" ;;
       *)
         curl -fsSL -o "$kept" "https://raw.githubusercontent.com/google/fonts/$REVISION/$(quote "$path")" ;;
     esac
@@ -43,10 +48,15 @@ grep -Ev '^(#|revision|$)' "$LIST" | while read -r sum size path; do
   esac
 done
 
+# One file per weight of each variable font (static-fonts.py says why).
+python3 "$(dirname "$0")/static-fonts.py" "$OUT/fonts" > /dev/null
+
 # Two families come without a licence file of their own.
 cat > "$OUT/licenses/fonts/README.txt" <<'EOF'
 The fonts in the "fonts" folder come from https://github.com/google/fonts and, for
-Droid Sans Mono, from the Android Open Source Project.
+Droid Sans Mono, Roboto and Noto Serif, from the Android Open Source Project
+(https://android.googlesource.com: roboto-fonts-NOTICE and notoserif-NOTICE are
+theirs). Variable fonts are cut into one file per weight, which the licences allow.
 
 Each family's licence is the file here that starts with its name. Two have none of
 their own: Tinos is under the SIL Open Font License 1.1, the text of which is in

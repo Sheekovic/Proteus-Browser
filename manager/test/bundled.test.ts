@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 
-import { appWindowArguments, findKernel, openCommand } from '../src/bundled.ts';
+import { appWindowArguments, findFonts, findKernel, openCommand } from '../src/bundled.ts';
 import { buildKernelArgs, DO_NOT_DE_ELEVATE } from '../src/kernelConfig.ts';
 import { Store } from '../src/store.ts';
 
@@ -50,4 +50,16 @@ test('a kernel started as administrator stays the process that was started', asy
   const store = new Store(join(root, 'store'));
   const profile = await store.createProfile({ name: 'one', os: 'windows' });
   assert.ok(buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).includes(DO_NOT_DE_ELEVATE));
+});
+
+test('the fonts folder is given to the kernel as a full path', () => {
+  const fonts = join(root, 'Proteus', 'fonts');
+  mkdirSync(fonts, { recursive: true });
+  // A relative PROTEUS_FONTS (a tool started from the repository gave one) led nowhere
+  // for the kernel, which reads it from a working folder of its own.
+  const named = findFonts(join(root, 'elsewhere'), { PROTEUS_FONTS: relative(process.cwd(), fonts) });
+  assert.ok(named !== undefined && isAbsolute(named), String(named));
+  assert.equal(named, fonts);
+  assert.equal(findFonts(join(root, 'Proteus', 'manager'), {}), fonts, 'the folder next to the manager');
+  assert.equal(findFonts(join(root, 'nowhere', 'manager'), {}), undefined);
 });

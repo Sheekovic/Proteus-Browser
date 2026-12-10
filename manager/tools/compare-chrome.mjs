@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { differences } from './compare-readings.mjs';
@@ -79,7 +79,11 @@ async function readProteus() {
   const base = 'http://127.0.0.1:5347';
   const api = async (method, path, body) => { const response = await fetch(base + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     const text = await response.text(); if (!response.ok) throw new Error(`${method} ${path}: ${text}`); return text ? JSON.parse(text) : null; };
-  const manager = spawn(process.execPath, [join(here, '..', 'src', 'main.ts'), '--port', '5347'], { env: { ...process.env, PROTEUS_HOME: dataDir }, stdio: 'ignore' });
+  // The fonts that come with Proteus, from the release the kernel is part of: without
+  // them a profile of another system draws with this machine's fonts (bundled.ts).
+  const fonts = resolve(process.env.PROTEUS_FONTS ?? join(dirname(kernel), '..', 'fonts'));
+  const manager = spawn(process.execPath, [join(here, '..', 'src', 'main.ts'), '--port', '5347'],
+    { env: { ...process.env, PROTEUS_HOME: dataDir, ...(existsSync(fonts) ? { PROTEUS_FONTS: fonts } : {}) }, stdio: 'ignore' });
   try {
     for (let i = 0; i < 80; i++) { try { await api('GET', '/api/health'); break; } catch { await delay(150); } }
     await api('PUT', '/api/settings', { kernelPath: kernel, autoUpdateCheck: false, exitLookupUrl: '', extraArgs: (process.env.PROTEUS_ARGS ?? '').split(' ').filter(Boolean) });

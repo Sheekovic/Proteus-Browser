@@ -1,0 +1,41 @@
+# The fonts that come with Proteus as an Android profile draws them on Windows, beside
+# what a Galaxy Z Fold7's Chrome measured (scale 2.625, 16px): each weight its own
+# (release/static-fonts.py), Android's own Roboto and Noto Serif (release/fonts.txt),
+# and a text field sized from the font file as on the phone (patch 0088).
+# Sourced by win-test.sh, which provides run/field/check/differ/show and $WORK.
+#
+# Needs a fonts folder made by release/fetch-fonts.sh: PROTEUS_FONTS, else the one
+# beside the kernel's folder, as a release has it.
+
+PHONE_FONTS=${PROTEUS_FONTS:-$(dirname "$(dirname "$KERNEL")")/fonts}
+if [ ! -f "$PHONE_FONTS/DroidSansMono.ttf" ]; then
+  echo "SKIP a phone's fonts: no fonts folder at $PHONE_FONTS"
+  return 0 2>/dev/null || true
+fi
+PHONE_FONTS=$(cygpath -am "$PHONE_FONTS")   # The kernel reads a full path only.
+
+cat > "$WORK/phone-fonts.json" <<EOF2
+{"seed": "1", "fontDir": "$PHONE_FONTS",
+ "fonts": ["Roboto", "Noto Serif", "Droid Sans Mono", "Arial", "Times New Roman"],
+ "fontAnswers": {"Arial": "Roboto", "Times New Roman": "Noto Serif"},
+ "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
+ "platform": "Linux armv81",
+ "uaData": {"brand": "Google Chrome", "fullVersion": "158.0.8127.37", "platform": "Android",
+            "platformVersion": "16.0.0", "architecture": "", "bitness": "", "model": "SM-F966B",
+            "mobile": true, "wow64": false},
+ "screen": {"width": 412, "height": 915, "availWidth": 412, "availHeight": 862, "colorDepth": 24},
+ "mobile": {"viewWidth": 412, "viewHeight": 804, "deviceScaleFactor": 2.625, "maxTouchPoints": 5}}
+EOF2
+
+FONTS_READ=$(run fontgeneric.html --proteus-config="$WORK/phone-fonts.json" --touch-events=enabled)
+show "a phone's fonts" "$FONTS_READ"
+glyphs() { field "$FONTS_READ" "$1" | cut -d/ -f1,2; }
+fieldwidth() { field "$FONTS_READ" "$1" | cut -d/ -f3; }
+
+check "Roboto: x and 0 as on the phone"                  "$(glyphs roboto400)" "7.938/8.992"
+check "bold Roboto is a face of its own, as on the phone" "$(glyphs roboto700)" "8.141/9.18"
+check "Noto Serif, Android's own"                        "$(glyphs notoSerif400)" "9.25/8.945"
+check "bold Noto Serif"                                  "$(glyphs notoSerif700)" "10.336/8.945"
+check "Arial answered as Roboto, in bold too"            "$(glyphs arial700)" "$(glyphs roboto700)"
+check "a text field in Roboto as wide as on the phone (patch 0088)"      "$(fieldwidth roboto400)" "220.57"
+check "and in bold, as wide again: one file serves every weight there"  "$(fieldwidth roboto700)" "220.57"

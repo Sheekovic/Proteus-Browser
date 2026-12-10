@@ -80,4 +80,7 @@ check  "the language detector answers as Google Chrome's"    "$(field "$PHONECHR
 check  "control: a computer's sizes are exact"                "$(field "$DESKCHROME" heapRounded)" "false"
 check  "the heap limit is an 8 GB phone's, rounded"          "$(field "$PHONECHROME" heapLimit)" "2060000000"
 check  "the heap sizes are rounded, as on a phone"            "$(field "$PHONECHROME" heapRounded)" "true"
+# Patch 0087: the phone's keyboard is on its screen, and Chrome gives it no layout map.
+check  "control: a computer's keyboard has its keys"         "$(field "$DESKCHROME" keys)" "48"
+check  "the phone's keyboard has no layout map"              "$(field "$PHONECHROME" keys)" "0"
 VT_FLAGS=""

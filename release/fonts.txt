@@ -5,20 +5,25 @@
 #
 # From https://github.com/google/fonts at the revision below (SIL Open Font License
 # 1.1, Coming Soon under the Apache License 2.0; each family's licence text comes
-# with it), and Droid Sans Mono from the Android Open Source Project (Apache License
-# 2.0), path "aosp/".
+# with it), and from the Android Open Source Project: Droid Sans Mono (Apache License
+# 2.0, path "aosp/", frameworks/base/data/fonts), Roboto (Apache License 2.0) and Noto
+# Serif (SIL Open Font License 1.1), path "aosp-external/<repository>/". Those two are
+# the files a phone has, not Google Fonts' later ones: their numbers that size a text
+# field and set a line's height are Android's (kernel patch 0088). A variable font is
+# cut into one file per weight (release/static-fonts.py).
 #
 # sha256, size in bytes, path
 revision 6ebe737e44fd64ee736bbc6feed6136a6dbfd222
-061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41 4394 ofl/roboto/OFL.txt
-9725a847af6b460ffca162ae66d20dad48b01876137947180b42d7dcd7887182 530944 ofl/roboto/Roboto-Italic[wdth,wght].ttf
-d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134 488584 ofl/roboto/Roboto[wdth,wght].ttf
+9ca9debb09459bf4e3e7f826f5cd0f35f253902b85684921fce2ba3f28dd0f50 2371712 aosp-external/roboto-fonts/Roboto-Regular.ttf
+cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 11358 aosp-external/roboto-fonts/NOTICE
 58e6e0ebd1931b29a365aa2d3e2ee9a9e831a3af7cf3ad1462d4e72154f0b291 2322640 ofl/notosans/NotoSans-Italic[wdth,wght].ttf
 bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d 2049096 ofl/notosans/NotoSans[wdth,wght].ttf
 cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a 4396 ofl/notosans/OFL.txt
-e87acbc6c0efd0d9a20d6a8cbbda2b266c14be3a3a6f5af8ec9d7b2460570ad1 2448496 ofl/notoserif/NotoSerif-Italic[wdth,wght].ttf
-4d8e6761424656867019081a1a01336f3cb086982682698714054fc33f782713 1887192 ofl/notoserif/NotoSerif[wdth,wght].ttf
-cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a 4396 ofl/notoserif/OFL.txt
+1e65d9bbb6864fd4a32b96a8f0de3739b667c9eac793ec2d6d00bab7adb5a965 246740 aosp-external/noto-fonts/notoserif/NotoSerif-Regular.ttf
+d245c6187216b7e2f943431525beb29a22c2141dd1c9e4a9de14f3899e6ab699 247892 aosp-external/noto-fonts/notoserif/NotoSerif-Bold.ttf
+bb2ad30a8b95b367ed9576cea42bc085b7e69a6f81e6fe53ac3db6f10c7ff5f3 249748 aosp-external/noto-fonts/notoserif/NotoSerif-Italic.ttf
+e9421c1ca461ff0e5c9c3149e05a9880f92378def342dd09a567ee104330eef5 263080 aosp-external/noto-fonts/notoserif/NotoSerif-BoldItalic.ttf
+5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6 4350 aosp-external/noto-fonts/notoserif/NOTICE
 96a36a00079058684982f61ee334323f8b501d7b68dcecd6049a4f9177e3a62c 80004 ofl/cutivemono/CutiveMono-Regular.ttf
 ca83490f9c203cdaa5437202c44cb636e0c3c11b44b6dc5318bbe5678156e3f4 4390 ofl/cutivemono/OFL.txt
 cf81388f587ff6122de1a705d1070b8f00abccdba66108509908b5d10715068c 53256 apache/comingsoon/ComingSoon-Regular.ttf
