@@ -279,6 +279,13 @@ Config LoadConfig() {
       }
     }
   }
+  if (const ListValue* features = dict->FindList("webgpuFeatures")) {
+    for (const Value& feature : *features) {
+      if (feature.is_string() && !feature.GetString().empty()) {
+        config.webgpu_features.push_back(feature.GetString());
+      }
+    }
+  }
   config.user_agent = StringOrEmpty(*dict, "userAgent");
   config.navigator_platform = StringOrEmpty(*dict, "platform");
   if (const DictValue* ua_data = dict->FindDict("uaData")) {

@@ -311,11 +311,21 @@ test('an iPhone profile is Safari, not Chrome', async () => {
     }
     assert.equal(config.mobile.pdfViewer, true);
     assert.ok(Object.keys(config.webglCaps['1'].p).length >= 10, 'what Safari on an iPhone says its card can do, as it was read');
+    // Its WebGPU adapter's features and limits, as read (patches 0090 and 0104): no
+    // desktop card's subgroups, no alignment of 32 a machine cannot give, and no count
+    // so large it lowers nothing.
+    assert.ok(config.webgpuFeatures.includes('shader-f16') && !config.webgpuFeatures.includes('subgroups'));
+    assert.equal(config.webgpuLimits.maxInterStageShaderVariables, 31);
+    assert.ok(!('minUniformBufferOffsetAlignment' in config.webgpuLimits) && !('maxBindingsPerBindGroup' in config.webgpuLimits));
+    assert.equal(config.webgpuLimits.maxBufferSize, 1073741824);
+    assert.deepEqual(config.webgpu, { vendor: 'apple', architecture: 'apple' }, 'the adapter names an iPhone, not the machine');
+    assert.deepEqual(buildKernelConfig({ ...profile, webgpu: { vendor: '', architecture: '' } }).webgpu, { vendor: 'apple', architecture: 'apple' }, 'also on a profile made before');
     // With everything Safari lacks and everything it has that the kernel lacks, read
-    // from a phone, it is the largest configuration there is: some 72,000 bytes, a
-    // third of that as it travels. A sixth of the room is left for what a user adds.
+    // from a phone, and the phone's WebGPU limits and features, it is the largest
+    // configuration there is: some 74,000 bytes, a third of that as it travels. An
+    // eighth of the room is left for what a user adds (a list of 45 fonts takes 200).
     const packed = packedConfigLength(JSON.stringify(config));
-    assert.ok(packed < MAX_PACKED_CONFIG * 0.85, `${packed} characters packed`);
+    assert.ok(packed < MAX_PACKED_CONFIG * 0.875, `${packed} characters packed`);
     // What Safari has and the kernel lacks is given to a page: interfaces, parents first.
     const names = config.add.interfaces.map((entry: { n: string }) => entry.n);
     assert.ok(names.includes('ApplePaySession') && names.includes('GestureEvent'), 'Safari’s own interfaces');
@@ -342,9 +352,11 @@ test('a phone profile has no more of the web than its browser does', async () =>
     assert.ok(hides(name), name);
   }
   assert.deepEqual(safari.Screen, ['isExtended', 'onchange']);
-  for (const name of ['userAgentData', 'connection', 'getBattery', 'bluetooth', 'usb', 'getUserMedia', 'gpu']) {
+  for (const name of ['userAgentData', 'connection', 'getBattery', 'bluetooth', 'usb', 'getUserMedia']) {
     assert.ok(safari.Navigator.includes(name), name);
   }
+  // Safari has WebGPU, and the adapter answers as an iPhone's (patches 0090 and 0104).
+  assert.ok(!safari.Navigator.includes('gpu'));
   // What that Safari has is in no list: a missing interface shows as much as an extra one.
   for (const name of ['fetch', 'Worker', 'SharedWorker', 'PaymentRequest', 'ServiceWorker', 'KeyboardEvent', 'XMLHttpRequest',
                       'webkitSpeechRecognition', 'FileSystemHandle', 'ScreenOrientation', 'GPUDevice', 'WebTransport',
@@ -413,6 +425,9 @@ test('a phone profile has no more of the web than its browser does', async () =>
   const mac = buildKernelArgs(await store.createProfile({ os: 'macos' }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []);
   assert.ok(mac.includes('--enable-blink-features=BarcodeDetector'));
   assert.ok(mac.includes('--disable-blink-features=NotificationContentImage'));
+  // Safari knows no foldable's posture or screen segments, so their media queries are false.
+  const safariArgs = buildKernelArgs(await store.createProfile({ os: 'ios' }), { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []);
+  assert.ok(safariArgs.includes('--disable-blink-features=DevicePosture,ViewportSegments'));
   // On a Linux machine a phone's list ends with what a kernel built for Linux lacks.
   assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'linux' }, [])
       .some((a) => a.startsWith('--enable-blink-features=ContactsManager,') && a.endsWith(NOT_ON_LINUX.join(','))));

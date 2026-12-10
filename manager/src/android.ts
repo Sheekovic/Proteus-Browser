@@ -32,6 +32,8 @@ interface Device {
   heapLimit?: number;
   /** Its WebGPU adapter's limits as it was read to state them (kernel patch 0090). */
   webgpuLimits?: Record<string, number>;
+  /** For a phone that was read: its WebGPU adapter's features (kernel patch 0104). */
+  webgpuFeatures?: readonly string[];
   /** It has a pen besides its touch screen: (any-pointer: fine) matched (kernel patch 0093). */
   pen?: boolean;
   /**
@@ -97,6 +99,7 @@ interface ReadPhone {
   heapLimit?: number;
   availHeight?: number; viewWidth?: number; viewHeight?: number;
   webgpuLimits?: Record<string, number>;
+  webgpuFeatures?: string[];
   pen?: boolean;
 }
 /** The phones that were read, as devices a profile can be. */
@@ -107,6 +110,7 @@ const READ_DEVICES: readonly Device[] = (JSON.parse(readFileSync(new URL('./phon
   cores: phone.cores, memory: Math.min(8, phone.memory),
   ...(phone.heapLimit ? { heapLimit: phone.heapLimit } : {}),
   ...(phone.webgpuLimits ? { webgpuLimits: phone.webgpuLimits } : {}),
+  ...(phone.webgpuFeatures ? { webgpuFeatures: phone.webgpuFeatures } : {}),
   ...(phone.pen ? { pen: true } : {}),
   ...(phone.availHeight && phone.viewWidth && phone.viewHeight
     ? { bars: { availHeight: phone.availHeight, viewWidth: phone.viewWidth, viewHeight: phone.viewHeight } } : {}),
@@ -157,6 +161,14 @@ export function androidHeapLimitFor(model: string | undefined, deviceMemory: num
  */
 export function androidWebgpuLimitsFor(model: string | undefined): Record<string, number> | undefined {
   return ANDROID_DEVICES.find((phone) => phone.model === model)?.webgpuLimits;
+}
+
+/**
+ * The WebGPU features an Android profile of phone `model` states, where that phone was
+ * read; undefined for any other (the machine's are stated).
+ */
+export function androidWebgpuFeaturesFor(model: string | undefined): readonly string[] | undefined {
+  return ANDROID_DEVICES.find((phone) => phone.model === model)?.webgpuFeatures;
 }
 
 /** Whether phone `model` was read to have a pen (a Galaxy S Ultra's S Pen). */

@@ -2,7 +2,8 @@
 // through --proteus-config, and the command line for the browser process.
 
 import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
-import { androidHasPen, androidHeapLimitFor, androidWebgpuLimitsFor } from './android.ts';
+import { androidHasPen, androidHeapLimitFor, androidWebgpuFeaturesFor, androidWebgpuLimitsFor } from './android.ts';
+import { IOS_WEBGPU, IOS_WEBGPU_FEATURES, IOS_WEBGPU_LIMITS } from './ios.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -109,6 +110,20 @@ function lineOf(profile: Profile): { rtt: number; downlinkKbps: number } {
 }
 
 /**
+ * The limits of a phone's WebGPU adapter worth sending to the kernel, which states
+ * each one's weaker value, the card's or the machine's (patches 0090 and 0104):
+ *  - an alignment (a name beginning with "min") only where it is at least 256, every
+ *    desktop card's in Dawn. An iPhone's 32 is weaker on no machine, and a kernel
+ *    without patch 0104 would state it, though a device could not be had with it;
+ *  - not a count of 65535 or more (bindings in a group, dynamic buffers, workgroups):
+ *    no desktop card in Dawn states more, so it lowers nothing and only takes room.
+ */
+function webgpuLimitsToSend(limits: Readonly<Record<string, number>>): Record<string, number> {
+  return Object.fromEntries(Object.entries(limits).filter(([name, value]) =>
+    name.startsWith('min') ? value >= 256 : name.endsWith('Size') || value < 65535));
+}
+
+/**
  * The JSON document the kernel's config loader (base/proteus/proteus_config.cc) parses.
  * `now` is the moment of the launch, in milliseconds; `fontDir` the folder of the fonts
  * that come with Proteus, when it is there (bundled.ts).
@@ -160,6 +175,9 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     config.webglCaps = profile.mobile === null ? withNewerExtensions(profile.webglCaps) : profile.webglCaps;
   }
   if ((profile.webgpu.vendor !== '' || profile.webgpu.architecture !== '') && !real.webgpu) config.webgpu = profile.webgpu;
+  // An iPhone profile made while its navigator.gpu was hidden names no card: its
+  // adapter would answer as the machine's, so it answers as an iPhone's.
+  else if (profile.os === 'ios' && !real.webgpu) config.webgpu = { ...IOS_WEBGPU };
   // The kernel takes a voice for a local one that is not the default unless told
   // otherwise, so only what differs is written: a phone's 92 voices are a third shorter.
   if (profile.voices.length > 0 && !real.voices) {
@@ -226,10 +244,17 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
     config.jsHeapSizeLimit = androidHeapLimitFor(profile.uaData?.model, profile.deviceMemory);
   }
   // A phone that was read states its WebGPU adapter's limits, each where the machine's
-  // is larger (kernel patch 0090).
-  const webgpuLimits = profile.os === 'android' && profile.mobile !== null && !real.webgl
-    ? androidWebgpuLimitsFor(profile.uaData?.model) : undefined;
-  if (webgpuLimits) config.webgpuLimits = webgpuLimits;
+  // is larger, and only the machine's features that its card has (kernel patches 0090
+  // and 0104; an older kernel ignores the features).
+  const readPhone = profile.mobile !== null && !real.webgl;
+  const webgpuLimits = !readPhone ? undefined
+    : profile.os === 'android' ? androidWebgpuLimitsFor(profile.uaData?.model)
+    : profile.os === 'ios' ? IOS_WEBGPU_LIMITS : undefined;
+  if (webgpuLimits) config.webgpuLimits = webgpuLimitsToSend(webgpuLimits);
+  const webgpuFeatures = !readPhone ? undefined
+    : profile.os === 'android' ? androidWebgpuFeaturesFor(profile.uaData?.model)
+    : profile.os === 'ios' ? IOS_WEBGPU_FEATURES : undefined;
+  if (webgpuFeatures) config.webgpuFeatures = [...webgpuFeatures];
   if (real.screen && profile.mobile === null) delete config.screen;
   if (real.battery) delete config.battery;
   if (real.connection) delete config.connection;

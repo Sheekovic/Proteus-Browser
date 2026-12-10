@@ -156,6 +156,15 @@ export const NOT_ON_ANDROID = [
 ] as const;
 
 /** Blink features a profile of `os` has switched off, which the kernel has on. */
+/**
+ * What Safari does not know of what the kernel has on, by Blink feature, where hiding
+ * the interfaces is not enough: a media query about a foldable's posture or its
+ * screen's segments, `(device-posture: continuous)` and `(horizontal-viewport-segments:
+ * 1)`, is true in Chrome and false in Safari, which does not know the features (an
+ * iPhone read on 2026-12-10). Without the features the kernel does not know them either.
+ */
+export const NOT_ON_IPHONE = ['DevicePosture', 'ViewportSegments'] as const;
+
 export function featuresSwitchedOff(os: OsFamily): string[] {
-  return os === 'macos' ? [...NOT_ON_MAC] : os === 'android' ? [...NOT_ON_ANDROID] : [];
+  return os === 'macos' ? [...NOT_ON_MAC] : os === 'android' ? [...NOT_ON_ANDROID] : os === 'ios' ? [...NOT_ON_IPHONE] : [];
 }

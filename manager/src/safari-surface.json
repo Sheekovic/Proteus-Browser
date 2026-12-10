@@ -7,14 +7,7 @@
   "MediaSource",
   "SourceBuffer"
  ],
- "hiddenAnyway": {
-  "Navigator": [
-   "gpu"
-  ],
-  "WorkerNavigator": [
-   "gpu"
-  ]
- },
+ "hiddenAnyway": {},
  "notHidden": {
   "members": 0,
   "interfaces": 0,
@@ -2914,7 +2907,6 @@
    "getInstalledRelatedApps",
    "getUserMedia",
    "globalPrivacyControl",
-   "gpu",
    "hid",
    "ink",
    "install",
@@ -2943,7 +2935,6 @@
    "connection",
    "deviceMemory",
    "globalPrivacyControl",
-   "gpu",
    "hid",
    "serial",
    "storageBuckets",

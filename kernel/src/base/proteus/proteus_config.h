@@ -179,6 +179,11 @@ struct BASE_EXPORT Config {
   // the machine's (patch 0090). A phone's, as it was read. Empty means the machine's.
   std::vector<std::pair<std::string, uint64_t>> webgpu_limits;
 
+  // WebGPU features of the profile's card, by their names in GPUFeatureName
+  // ("shader-f16", ...): an adapter states only those of the machine's that are
+  // among them (patch 0104). A phone's, as it was read. Empty means the machine's.
+  std::vector<std::string> webgpu_features;
+
   // navigator.userAgent and the User-Agent request header. Empty means real.
   std::string user_agent;
 

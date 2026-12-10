@@ -104,6 +104,7 @@ function fromReadingPage(page, file) {
     heapLimit: page.memory?.limit,
     bars: barsOf(page.speed?.screen),
     webgpuLimits: webgpuLimitsOf(page.machine?.gpuLimits),
+    webgpuFeatures: webgpuFeaturesOf(page.machine?.gpuFeatures),
     // A pen besides the touch screen: a fine pointer among the phone's pointers.
     pen: page.media?.['(any-pointer: fine)'] === true ? true : page.media && typeof page.media === 'object' ? false : undefined,
   };
@@ -117,6 +118,12 @@ function webgpuLimitsOf(text) {
     if (/^max|^min/.test(name) && /^\d+$/.test(value ?? '')) limits[name] = Number(value);
   }
   return Object.keys(limits).length > 0 ? limits : null;
+}
+// The WebGPU adapter's features, as the reading page reads them ("name name ...").
+function webgpuFeaturesOf(text) {
+  if (typeof text !== 'string') return null;
+  const features = text.split(' ').filter((name) => /^[a-z0-9-]+$/.test(name));
+  return features.length > 0 ? features : null;
 }
 // What the system's bars and Chrome's toolbar leave of the screen, as the phone read
 // it: screen.availHeight, and the page's innerWidth and innerHeight (a Galaxy S26
@@ -160,7 +167,8 @@ for (const file of files) {
     const listed = out.android.find((phone) => phone.model === androidModel);
     if (listed) {
       Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading), reading.bars ?? {},
-      reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}, reading.pen ? { pen: true } : {});
+      reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {},
+      reading.webgpuFeatures ? { webgpuFeatures: reading.webgpuFeatures } : {}, reading.pen ? { pen: true } : {});
       continue;
     }
     // A phone not listed yet, whose card answers as one already read does.
@@ -174,6 +182,8 @@ for (const file of files) {
     out.ios = {
       readFrom: reading.userAgent, readAt: reading.collectedAt, webgl: card, webglCaps: reading.webglCaps,
       webgpu: reading.webgpu ?? { vendor: '', architecture: '' },
+      ...(reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}),
+      ...(reading.webgpuFeatures ? { webgpuFeatures: reading.webgpuFeatures } : {}),
     };
   } else if (/Android/.test(reading.userAgent)) {
     const model = reading.uaData?.model;
@@ -190,6 +200,7 @@ for (const file of files) {
       ...heapOf(reading),
       ...(reading.bars ?? {}),
       ...(reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}),
+      ...(reading.webgpuFeatures ? { webgpuFeatures: reading.webgpuFeatures } : {}),
       ...(reading.pen ? { pen: true } : {}),
     });
   } else {

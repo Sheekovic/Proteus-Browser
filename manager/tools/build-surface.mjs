@@ -61,9 +61,11 @@ const MEMBER_BUDGET = 30_000;
 // what Safari does another way: play video in pieces (Safari has ManagedMediaSource,
 // the kernel only this).
 const KEEP = new Set(which === 'safari' ? ['MediaSource', 'SourceBuffer', 'SourceBufferList'] : []);
-// What Safari has and the profile hides all the same, because the kernel's would
-// answer as the machine's graphics card and not an iPhone's.
-const HIDE_ANYWAY = which === 'safari' ? { Navigator: ['gpu'], WorkerNavigator: ['gpu'] } : {};
+// What Safari has and the profile hides all the same. navigator.gpu was, while the
+// kernel's adapter answered as the machine's graphics card; it now answers with an
+// iPhone's vendor, limits and features (kernel patches 0090 and 0104, phone-caps.json),
+// and Safari has had WebGPU since Safari 26.
+const HIDE_ANYWAY = {};
 // The interfaces a page that judges a browser looks at first.
 const FIRST = ['Navigator', 'WorkerNavigator', 'Screen', 'Document', 'Element', 'HTMLElement', 'HTMLCanvasElement',
   'CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D', 'HTMLMediaElement', 'HTMLVideoElement', 'HTMLIFrameElement',
