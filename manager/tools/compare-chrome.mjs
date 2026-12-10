@@ -94,6 +94,9 @@ async function readProteus() {
     // phone's reading (galaxy-z-fold7, …).
     const preset = process.env.PROTEUS_PRESET ? { preset: process.env.PROTEUS_PRESET } : {};
     const profile = await api('POST', '/api/profiles', { name: 'compare', os, languages: ['en-US', 'en'], ...preset });
+    // PROTEUS_PROFILE: fields to change on that profile before it starts, as JSON (a
+    // Mac profile with the screen of the Mac that was read: {"screen": {...}}).
+    if (process.env.PROTEUS_PROFILE) await api('PATCH', `/api/profiles/${profile.id}`, JSON.parse(process.env.PROTEUS_PROFILE));
     await api('POST', `/api/profiles/${profile.id}/start`);
     const tab = await api('POST', `/api/profiles/${profile.id}/tabs`, { url });
     await delay(4000);

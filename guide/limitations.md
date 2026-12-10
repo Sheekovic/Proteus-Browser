@@ -274,7 +274,12 @@ Worth knowing before relying on it:
   where a Mac has 166). The Mac readings behind these widths are of a screen at a
   ratio of 1; a Mac profile with a Retina screen (ratio 2) lays its page out at 2 and
   its fields come out half a pixel apart from them (166.5), which no reading of a
-  Retina Mac has yet confirmed or ruled out. Android's Roboto and Noto Serif, which
+  Retina Mac has yet confirmed or ruled out; with the read Mac's screen, at 1, 59 of
+  the 67 fields read are the Mac's to the pixel on 0.1.13. The other eight are of
+  American Typewriter, Geneva, Gill Sans and Lucida Grande, which Chrome measures by
+  the digit zero: the stand-ins' zeros made them 193, 180, 163 and 163 where the Mac
+  has 204, 214, 160 and 203, and from the kernel after 0.1.13 they take the Mac's own
+  (edit 0098). Android's Roboto and Noto Serif, which
   come with Proteus from the release after 0.1.12, keep the Windows ascent and descent
   of the builds before them, so a claimed font drawn with one (a Mac profile's
   Helvetica Neue) stays 15 pixels high at 16 as on the Mac (0.1.13's bundle read 17).

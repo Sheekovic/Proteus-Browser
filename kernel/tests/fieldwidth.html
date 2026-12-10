@@ -38,6 +38,11 @@ document.body.innerText = 'RESULT ' + [
   'helveticaNeue=' + width('input', '16px "Helvetica Neue"'),
   'helvetica=' + width('input', '16px Helvetica'),
   'systemUi=' + width('input', '16px system-ui'),
+  // Patch 0098: families a Mac measures by the zero, with zeros the stand-ins lack.
+  'geneva=' + width('input', '16px Geneva'),
+  'lucidaBold=' + width('textarea', '700 16px "Lucida Grande"'),
+  'typewriter=' + width('input', '16px "American Typewriter"'),
+  'gillSansBold=' + width('input', '700 16px "Gill Sans"'),
   // Patch 0094: families the profile lacks.
   'appleSystem=' + width('input', '16px -apple-system'),
   'sfPro=' + width('textarea', '16px "SF Pro"'),

@@ -14,6 +14,7 @@ echo '{"seed": "1", "uaData": {"platform": "Linux"}}' > "$WORK/fwlinux.json"
 echo '{"seed": "1", "uaData": {"platform": "Windows"}}' > "$WORK/fwwin.json"
 echo '{"seed": "1", "uaData": {"platform": "macOS"}}' > "$WORK/fwmac.json"
 echo '{"seed": "1", "uaData": {"platform": "macOS"}, "fonts": ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"]}' > "$WORK/fwmacfonts.json"
+echo '{"seed": "1", "uaData": {"platform": "macOS"}, "fonts": ["Arial", "Times New Roman", "Geneva", "Lucida Grande", "American Typewriter", "Gill Sans"], "fontAliases": {"Geneva": ["Verdana"], "Lucida Grande": ["Tahoma"], "American Typewriter": ["Georgia"], "Gill Sans": ["Trebuchet MS"]}}' > "$WORK/fwmaczero.json"
 
 PLAIN=$(run fieldwidth.html)
 LINUX=$(run fieldwidth.html --proteus-config="$WORK/fwlinux.json")
@@ -62,6 +63,15 @@ check  "Mac: Verdana bold: 19 x 11 + 16"                    "$(field "$MAC" verd
 check  "Mac: Helvetica Neue: 19 x 8.29 + 15"                "$(field "$MAC" helveticaNeue)" "173"
 check  "Mac: Helvetica is measured by its zero: 20 x 8.9"   "$(field "$MAC" helvetica)" "178"
 check  "Mac: system-ui: 19 x 8.38 + 15"                     "$(field "$MAC" systemUi)" "175"
+# Patch 0098: a Mac profile's Geneva, Lucida Grande, American Typewriter and Gill Sans,
+# drawn with stand-ins, are 20 of the Mac's own zeros, rounded up (Chrome 158 on macOS
+# 26); with the stand-ins' zeros they were 180, 163, 193 and 163.
+MACZERO=$(run fieldwidth.html --proteus-config="$WORK/fwmaczero.json")
+show "Mac profile measured by the zero" "$MACZERO"
+check  "Mac: Geneva is 20 of the Mac's zeros: 20 x 10.664"  "$(field "$MACZERO" geneva)" "214"
+check  "Mac: a Lucida Grande bold textarea: 20 x 10.555"    "$(field "$MACZERO" lucidaBold)" "212"
+check  "Mac: American Typewriter: 20 x 10.192"              "$(field "$MACZERO" typewriter)" "204"
+check  "Mac: Gill Sans bold: 20 x 9.508"                    "$(field "$MACZERO" gillSansBold)" "191"
 
 # Patch 0094: a family the Mac profile lacks is drawn, and sized, with the next one it
 # has, and with none, the Mac's Times: -apple-system and "SF Pro" read 166 and 160 there.
