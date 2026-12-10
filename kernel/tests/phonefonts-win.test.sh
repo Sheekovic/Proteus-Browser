@@ -1,7 +1,8 @@
 # The fonts that come with Proteus as an Android profile draws them on Windows, beside
 # what a Galaxy Z Fold7's Chrome measured (scale 2.625, 16px): each weight its own
 # (release/static-fonts.py), Android's own Roboto and Noto Serif (release/fonts.txt),
-# and a text field sized from the font file as on the phone (patch 0088).
+# a text field sized from the font file as on the phone (patch 0088), and text as
+# tall as there (patch 0089).
 # Sourced by win-test.sh, which provides run/field/check/differ/show and $WORK.
 #
 # Needs a fonts folder made by release/fetch-fonts.sh: PROTEUS_FONTS, else the one
@@ -31,6 +32,7 @@ FONTS_READ=$(run fontgeneric.html --proteus-config="$WORK/phone-fonts.json" --to
 show "a phone's fonts" "$FONTS_READ"
 glyphs() { field "$FONTS_READ" "$1" | cut -d/ -f1,2; }
 fieldwidth() { field "$FONTS_READ" "$1" | cut -d/ -f3; }
+ascent() { field "$FONTS_READ" "$1" | cut -d/ -f4; }
 
 check "Roboto: x and 0 as on the phone"                  "$(glyphs roboto400)" "7.938/8.992"
 check "bold Roboto is a face of its own, as on the phone" "$(glyphs roboto700)" "8.141/9.18"
@@ -39,3 +41,6 @@ check "bold Noto Serif"                                  "$(glyphs notoSerif700)
 check "Arial answered as Roboto, in bold too"            "$(glyphs arial700)" "$(glyphs roboto700)"
 check "a text field in Roboto as wide as on the phone (patch 0088)"      "$(fieldwidth roboto400)" "220.57"
 check "and in bold, as wide again: one file serves every weight there"  "$(fieldwidth roboto700)" "220.57"
+check "Roboto as tall as on the phone: hhea, not Windows' ascent (patch 0089)" "$(ascent roboto400)" "15"
+check "Noto Serif as tall"                                "$(ascent notoSerif400)" "15"
+check "a pixel moves to the descent, as on the phone (13.333px)" "$(field "$FONTS_READ" small)" "11"

@@ -3,8 +3,9 @@
 <body>
 <script>
 // Emits, per family and weight, the width of "x" and of "0" at 16px on a canvas and
-// the width of a text field in that font: what the phone's own families and its
-// fallback for a name it does not know give.
+// the width of a text field in that font, and the ascent of "x" (fontBoundingBoxAscent):
+// what the phone's own families and its fallback for a name it does not know give.
+// After them, the default canvas font's ascent (13.333px).
 const canvas = document.createElement('canvas').getContext('2d');
 const field = (font) => { const input = document.createElement('input'); input.style.cssText = 'padding:0;border:0;font:' + font;
   document.body.appendChild(input); const wide = input.getBoundingClientRect().width; input.remove(); return Math.round(wide * 100) / 100; };
@@ -14,9 +15,13 @@ for (const [name, family] of [['serif', 'serif'], ['sans', 'sans-serif'], ['mono
   for (const weight of [400, 700]) {
     const font = weight + ' 16px ' + family;
     canvas.font = font;
-    out.push(name + weight + '=' + [canvas.measureText('x').width, canvas.measureText('0').width].map((w) => Math.round(w * 1000) / 1000).join('/') + '/' + field(font));
+    const x = canvas.measureText('x');
+    out.push(name + weight + '=' + [x.width, canvas.measureText('0').width].map((w) => Math.round(w * 1000) / 1000).join('/') + '/' + field(font) +
+             '/' + x.fontBoundingBoxAscent);
   }
 }
+canvas.font = '13.333px Arial';
+out.push('small=' + canvas.measureText('x').fontBoundingBoxAscent);
 document.body.innerText = 'RESULT ' + out.join(' ');
 </script>
 </body>

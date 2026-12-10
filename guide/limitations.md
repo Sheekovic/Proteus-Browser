@@ -211,7 +211,9 @@ Worth knowing before relying on it:
   Galaxy Z Fold7, "x" and "0" are its widths to the thousandth in both fonts and
   both weights. A text field's width follows the phone's from the kernel after 0.1.12
   (edit 0088); before, it was sized as on Windows (182 pixels where the phone has
-  221). Windows' and Apple's fonts may not be passed on. Six of them
+  221). So does the height of text (edit 0089): a line in Roboto was set with the
+  Windows ascent of the font, taller than the phone's (a canvas's
+  fontBoundingBoxAscent 17 at 16px, the phone 15). Windows' and Apple's fonts may not be passed on. Six of them
   are drawn with fonts made to have their measures, so text breaks its lines where
   the real one does though the letters differ (Arial and Helvetica as Arimo, Times
   New Roman as Tinos, Courier New as Cousine, Calibri as Carlito, Cambria as Caladea,
