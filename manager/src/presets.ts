@@ -68,9 +68,10 @@ const PRESETS: readonly Preset[] = [
     description: 'An Ubuntu desktop with a full HD monitor and Intel graphics, 16 GB.',
     device: { screen: [1920, 1080, 27], gpu: openGl('Intel', 'Mesa Intel(R) UHD Graphics 630 (CFL GT2), OpenGL 4.6', 'intel', 'gen-9'), cores: 8, memory: 16 },
   },
-  // Two phones that were read: their graphics card answers with its own limits.
+  // Three phones that were read: their graphics card answers with its own limits.
   { id: 'galaxy-s26-ultra', name: 'Samsung Galaxy S26 Ultra', os: 'android', model: 'SM-S948B', description: 'Chrome on a Galaxy S26 Ultra, as read on one.' },
   { id: 'galaxy-z-fold7', name: 'Samsung Galaxy Z Fold7', os: 'android', model: 'SM-F966B', description: 'Chrome on a Galaxy Z Fold7, unfolded, as read on one.' },
+  { id: 'galaxy-s25-ultra', name: 'Samsung Galaxy S25 Ultra', os: 'android', model: 'SM-S938B', description: 'Chrome on a Galaxy S25 Ultra, as read on one.' },
   // Two that were not: the name of the card is the phone's, its limits the machine's.
   { id: 'pixel-8', name: 'Google Pixel 8', os: 'android', model: 'Pixel 8', description: "Chrome on a Pixel 8 (its graphics card's limits are this machine's)." },
   { id: 'galaxy-a34', name: 'Samsung Galaxy A34', os: 'android', model: 'SM-A346B', description: "Chrome on a Galaxy A34 5G (its graphics card's limits are this machine's)." },
