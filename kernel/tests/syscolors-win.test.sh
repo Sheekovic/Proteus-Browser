@@ -75,7 +75,12 @@ MAC=$(run syscolors.html --proteus-config="$WORK/wcolmac.json")
 show "Mac profile" "$MAC"
 check  "a Mac profile has a Mac's colours"            "$(decode "$(field "$MAC" light)")" '255,0,0|0,0,238|85,26,139|239,239,239|239,239,239|239,239,239|239,239,239|128,128,128|128,188,254,0.6|255,255,255|0,0,0'
 check  "and a Mac's highlighted and selected text"    "$(decode "$(field "$MAC" more)")" '0,0,0|179,215,255|0,0,0'
-check  "in the dark scheme it keeps the machine's"    "$(field "$MAC" dark)" "$(field "$PLAIN" dark)"
+# Patch 0110: in the dark scheme Chrome on a Mac gives its own selection colours; the
+# other names are the machine's, as they were read to agree.
+MACDARK=$(decode "$(field "$MAC" dark)")
+check  "a Mac profile's dark highlight is a Mac's"    "$(echo "$MACDARK" | cut -d'|' -f9)" "179,215,255,0.8"
+check  "and its dark highlighted text"                "$(decode "$(field "$MAC" moredark)" | cut -d'|' -f1)" "0,0,0"
+check  "the rest of its dark scheme is the machine's" "$(echo "$MACDARK" | cut -d'|' -f1-8,10-)" "$(decode "$(field "$PLAIN" dark)" | cut -d'|' -f1-8,10-)"
 
 # Patch 0084: a Mac profile has a Mac's system fonts: the default ones for menus, small
 # captions and the status bar, and BlinkMacSystemFont is its system-ui.
