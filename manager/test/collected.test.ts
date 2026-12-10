@@ -94,7 +94,7 @@ test('phones keep their model, page area and touch', () => {
   assert.deepEqual(pixel.mobile, { viewWidth: 412, viewHeight: 785, deviceScaleFactor: 2.625, maxTouchPoints: 5 });
   assert.deepEqual(pixel.fonts, ['Roboto'], 'the fonts the phone itself reported');
   const noFonts = identityFromCollected(parseCollected({ ...pixelPhone(), fonts: [] }), KERNEL);
-  assert.ok(noFonts.fonts.includes('Roboto') && !noFonts.fonts.includes('Segoe UI'), 'else those of Android');
+  assert.ok(noFonts.fonts.includes('Arial') && !noFonts.fonts.includes('Roboto') && !noFonts.fonts.includes('Segoe UI'), 'else those of Android');
 
   const apple = identityFromCollected(parseCollected(iphone()), KERNEL);
   assert.equal(apple.os, 'ios');

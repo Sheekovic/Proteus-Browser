@@ -154,14 +154,37 @@ ProteusGenericFontLookupScope::~ProteusGenericFontLookupScope() {
   }
 }
 
+// Proteus: see patch 0100. Whether the profile is an Android phone's, whose font
+// list (fonts.xml) answers the generic names and a few names of other systems'
+// fonts, and no font's own name: three Galaxies did not find Roboto, Noto Sans,
+// Noto Serif or Noto Color Emoji by name, nor a family with a style word on the
+// end ("Arial Black").
+namespace {
+bool IsAndroidPhone() {
+  const base::proteus::Config& proteus = base::proteus::GetConfig();
+  return proteus.active && proteus.mobile && proteus.ua_data &&
+         proteus.ua_data->platform == "Android";
+}
+}  // namespace
+
 bool ProteusIsFontFamilyHidden(const AtomicString& family) {
   if (AllowedFamilies().empty() || family.empty() ||
       g_generic_lookup_depth > 0) {
     return false;
   }
   std::string name = base::ToLowerASCII(family.Utf8());
+  // An Android profile claims Noto Color Emoji for its emoji (patch 0064), which
+  // are looked up as a generic family's font is; by name a phone has no such
+  // family.
+  const bool android = IsAndroidPhone();
+  if (android && name == "noto color emoji") {
+    return true;
+  }
   if (AllowedFamilySet().contains(name)) {
     return false;
+  }
+  if (android) {
+    return true;
   }
   // The browser itself accepts a family name with a weight or width word on
   // the end ("Corbel Light", "Bahnschrift SemiBold Condensed") by dropping the

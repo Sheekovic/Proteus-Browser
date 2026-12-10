@@ -119,6 +119,10 @@ export function genericFontsFor(profile: Claims, hostPlatform: NodeJS.Platform =
     : profile.os === 'ios' ? IOS_GENERIC_FONTS
     : undefined;
   if (all === undefined || profile.fonts === undefined || profile.fonts.length === 0) return all;
+  // A phone's own fonts are not names a page can find there (ANDROID_FONTS), so a phone
+  // profile claims none of them; the kernel looks the generic families' fonts up
+  // without the profile's list, and they are all Proteus's own.
+  if (profile.os === 'android') return all;
   const claimed = new Set([...profile.fonts.map((font) => font.toLowerCase()), ...ALWAYS_SHOWN]);
   const kept = Object.entries(all).filter(([, font]) => claimed.has(font.toLowerCase()));
   if (kept.length === Object.keys(all).length) return all;

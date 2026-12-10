@@ -439,14 +439,16 @@ test('an Android profile is one real phone model, consistently', async () => {
     assert.equal(profile.webglCaps !== null, /Adreno/.test(profile.webgl.renderer), 'capabilities come with a reading');
     assert.equal(profile.webgpu.vendor, /Adreno/.test(profile.webgl.renderer) ? 'qualcomm' : 'arm');
     assert.ok(profile.voices.every((voice) => voice.local && !voice.name.startsWith('Google')));
-    // A phone claims its own system's fonts and none of a desktop's.
-    assert.ok(profile.fonts.includes('Roboto') && profile.fonts.includes('Noto Sans'));
+    // A phone claims the names Android answers to, none of its own fonts' names (a
+    // phone does not find Roboto by name), and none of a desktop's.
+    assert.ok(profile.fonts.includes('Arial') && profile.fonts.includes('Times New Roman') && profile.fonts.includes('Monaco'));
+    for (const own of ['Roboto', 'Noto Sans', 'Noto Serif', 'Noto Sans CJK JP']) assert.ok(!profile.fonts.includes(own), own);
     for (const desktop of ['Segoe UI', 'Calibri', 'Consolas', 'Helvetica Neue', 'DejaVu Sans']) {
       assert.ok(!profile.fonts.includes(desktop), desktop);
     }
     const config = buildKernelConfig(profile);
     assert.deepEqual(config.fonts, profile.fonts);
-    assert.ok('Roboto' in (config.fontAliases as object), 'with stand-ins, since the machine lacks them');
+    assert.ok((config.fontAliases as Record<string, string[]>).Arial.length > 0, "each name has stand-ins, since the machine lacks the phone fonts");
     // The profile's phone settings, and a pen where the phone was read to have one (patch 0093).
     const { pen, ...mobile } = config.mobile as Record<string, unknown>;
     assert.deepEqual(mobile, profile.mobile);

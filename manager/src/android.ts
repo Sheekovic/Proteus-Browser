@@ -169,17 +169,24 @@ export const ANDROID_DEVICES: readonly Device[] = [...READ_DEVICES, ...DEVICES.f
 
 
 /**
- * The font families Android itself ships and a page can find by name. A phone profile
- * claims these and hides the machine's own: a "phone" on which Segoe UI or Calibri is
- * installed is a desktop. The machine does not have them, so each is drawn with a
- * stand-in of its kind (fontSubstitutes.ts); a page finds the name, though careful
- * measurement of the glyphs can still tell the stand-in from the real font.
+ * The font family names a page can find on an Android phone. Android's font list
+ * (fonts.xml) names its families by the generic names (sans-serif, serif, monospace,
+ * cursive, ...) and answers a few names of other systems' fonts by mapping them onto
+ * its own faces; a font's own name (Roboto, Noto Sans, Noto Serif, Noto Color Emoji,
+ * Cutive Mono, ...) is not among them. Three Galaxies read on 2026-12-10 (S25 Ultra,
+ * S26 Ultra, Z Fold7) found exactly these twelve of the reading page's candidates and
+ * none of Android's own fonts by name, where a profile had found Roboto, Noto Sans,
+ * Noto Serif, Noto Sans CJK JP and Noto Color Emoji. A phone profile claims these
+ * names and hides the machine's own: a "phone" on which Segoe UI or Calibri is
+ * installed is a desktop. Android's own fonts come with Proteus and draw the generic
+ * families (ANDROID_GENERIC_FONTS in browserPrefs.ts, which the kernel looks up
+ * without the profile's list), and each name here is drawn with one of them
+ * (fontSubstitutes.ts). Noto Color Emoji is claimed only so the kernel draws emoji
+ * with it (patch 0064); a kernel with patch 0100 does not let a phone profile's page
+ * find it by name.
  */
 export const ANDROID_FONTS: readonly string[] = [
-  'Carrois Gothic SC', 'Coming Soon', 'Cutive Mono', 'Dancing Script', 'Droid Sans Mono', 'Noto Color Emoji',
-  'Noto Sans', 'Noto Sans CJK JP', 'Noto Serif', 'Roboto',
-  // Names Android does not have as fonts but answers to: its font configuration maps
-  // them onto its own sans-serif, serif and monospace faces, so a page finds them.
+  'Noto Color Emoji',
   'Arial', 'Helvetica', 'Tahoma', 'Verdana',
   'Baskerville', 'Georgia', 'Goudy', 'Palatino', 'Times', 'Times New Roman',
   'Courier', 'Courier New', 'Monaco',
