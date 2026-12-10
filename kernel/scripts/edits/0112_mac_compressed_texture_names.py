@@ -15,6 +15,9 @@ the list is now given as those capabilities have it, keeping the extensions the
 machine has and adding these. As with 0103, getExtension() still gives null for one
 the machine lacks, so a page that asks before using it falls back to another format
 and keeps working.
+
+An iPhone (Safari 27.2, read 2026-12-10) lists WEBGL_render_shared_exponent in WebGL 2
+as well, which 0103 does not name: an iPhone profile's list is now made here too.
 usage: 0112_mac_compressed_texture_names.py <chromium-src-dir>   (after 0103)"""
 import pathlib
 import sys
@@ -38,19 +41,24 @@ def edit(rel, old, new):
 edit(
     BASE_CC,
     "  // Proteus: see patch 0103. A phone's list, in its order, with the texture\n",
-    "  // Proteus: see patch 0112. A Mac's list, as its capabilities have it, with the\n"
-    "  // formats of an Apple card named even where the machine's card lacks them\n"
-    "  // (they still cannot be enabled).\n"
+    "  // Proteus: see patch 0112. A Mac's or an iPhone's list, as its capabilities\n"
+    "  // have it, with the formats of an Apple card named even where the machine's\n"
+    "  // card lacks them (they still cannot be enabled).\n"
     "  {\n"
     "    const base::proteus::Config& mac = base::proteus::GetConfig();\n"
     "    const base::proteus::Config::WebGLCaps& mac_caps = ProteusCaps(IsWebGL2());\n"
-    "    if (mac.active && !mac.mobile && mac.ua_data &&\n"
-    '        mac.ua_data->platform == "macOS" && mac_caps.has_extensions) {\n'
+    "    // A Mac's profile, or an iPhone's (a phone's without client hints).\n"
+    "    const bool apple =\n"
+    "        mac.active && ((!mac.mobile && mac.ua_data &&\n"
+    '                        mac.ua_data->platform == "macOS") ||\n'
+    "                       (mac.mobile && !mac.ua_data));\n"
+    "    if (apple && mac_caps.has_extensions) {\n"
     "      static constexpr const char* kAppleFormats[] = {\n"
     '          "WEBGL_compressed_texture_astc",\n'
     '          "WEBGL_compressed_texture_etc",\n'
     '          "WEBGL_compressed_texture_etc1",\n'
     '          "WEBGL_compressed_texture_pvrtc",\n'
+    '          "WEBKIT_WEBGL_compressed_texture_pvrtc",\n'
     '          "WEBGL_render_shared_exponent",\n'
     "      };\n"
     "      Vector<String> listed_mac;\n"

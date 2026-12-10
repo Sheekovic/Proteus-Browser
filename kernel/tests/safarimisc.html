@@ -1,0 +1,21 @@
+<!doctype html>
+<body>
+<script>
+// Emits one line of key=value pairs (patch 0113): the gamepad list's length, the
+// smallest step of performance.now() in milliseconds, whether timeOrigin has a fraction,
+// and which of these MediaRecorder types are supported ('|' between them).
+const steps = new Set();
+let last = performance.now();
+for (let i = 0; i < 200000 && steps.size < 40; i++) {
+  const now = performance.now();
+  if (now !== last) { steps.add(Math.round((now - last) * 100000) / 100000); last = now; }
+}
+const TYPES = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm;codecs=av1', 'video/webm;codecs=h264',
+  'video/mp4', 'video/x-matroska;codecs=avc1', 'audio/webm;codecs=opus', 'audio/webm;codecs=pcm'];
+const recorded = typeof MediaRecorder === 'undefined' ? 'none'
+  : TYPES.filter((type) => MediaRecorder.isTypeSupported(type)).join('|');
+document.body.textContent = 'RESULT gamepads=' + navigator.getGamepads().length +
+  ' step=' + Math.min(...steps) + ' originfraction=' + (performance.timeOrigin % 1 !== 0) +
+  ' recorded=' + recorded;
+</script>
+</body>

@@ -118,3 +118,16 @@ check  "and answers for the camera as Safari does"              "$(field "$IPHON
 check  "its notifications are denied, as Safari's outside a home-screen app" "$(field "$IPHONEPERM" notifications)" "denied"
 check  "and the screen wake lock is asked for"                  "$(field "$IPHONEPERM" wakeLock)" "prompt"
 differ "control: a computer's Chrome grants the wake lock"      "$(field "$DESKCHROME" wakeLock)" "prompt"
+
+# Patch 0113: an iPhone profile's gamepad list, clocks and recordable types are Safari's.
+IPHONEMISC=$(run safarimisc.html $QUIET --proteus-config="$WORK/iphoneperm.json" --touch-events=enabled)
+DESKMISC=$(run safarimisc.html $QUIET)
+echo "an iPhone's Safari:  $IPHONEMISC"
+echo "a computer's Chrome: $DESKMISC"
+check  "control: a computer's Chrome has eight gamepad places"  "$(field "$DESKMISC" gamepads)" "8"
+check  "an iPhone's list is empty with no gamepad"              "$(field "$IPHONEMISC" gamepads)" "0"
+check  "control: a computer's Chrome steps a tenth of a millisecond" "$(field "$DESKMISC" step)" "0.1"
+check  "an iPhone's clock steps a millisecond"                  "$(field "$IPHONEMISC" step)" "1"
+check  "and its timeOrigin is whole milliseconds"               "$(field "$IPHONEMISC" originfraction)" "false"
+check  "an iPhone records what Safari records"                  "$(field "$IPHONEMISC" recorded)" "video/webm;codecs=vp8|video/webm;codecs=vp9|video/mp4|audio/webm;codecs=opus"
+differ "control: a computer's Chrome records more"              "$(field "$DESKMISC" recorded)" "$(field "$IPHONEMISC" recorded)"
