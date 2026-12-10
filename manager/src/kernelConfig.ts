@@ -315,23 +315,27 @@ const QUIET_DISABLED_FEATURES = [
 ];
 
 /**
- * Features Google switches on in its own Chrome and that a Chromium build leaves off:
- * fenced frames. Without them a page finds `HTMLFencedFrameElement` and `window.fence`
- * missing, which every desktop Chrome has. Chrome 158 also had the Topics API and
- * attribution reporting (`document.browsingTopics`, `attributionSrc` on links and
- * images); Chrome 159 has neither, and they are no longer switched on.
- * Read side by side with Chrome 158 and 159 on Windows (tools/compare-chrome.mjs).
+ * Features Google switches on in its own Chrome, from its servers, and that a Chromium
+ * build may leave off: `navigator.globalPrivacyControl`. Every Chrome read on
+ * 2026-12-09 and 10 has it: Chrome 158 on a Mac and three Galaxies, and Chrome 159 on
+ * two Windows computers (an RTX 4060 and an RX 6800 XT). Until then Chrome 158 on a
+ * computer had no such name, and the manager switched it off; the kernel's own list
+ * of experiments now switches it on as Chrome does, and this keeps it so whatever that
+ * list says. Safari has no such name (an iPhone profile's surface takes it away).
+ * Chrome 158 also had the Topics API and attribution reporting
+ * (`document.browsingTopics`, `attributionSrc` on links and images); Chrome 159 has
+ * neither, and they are no longer switched on.
+ * Read side by side with Google Chrome (tools/compare-chrome.mjs).
  */
-export const CHROME_ONLY_FEATURES = ['FencedFrames'];
+export const CHROME_ONLY_FEATURES = ['GlobalPrivacyControlApi'];
 
 /**
- * The other way round: what a Chromium build switches on by the list of experiments
- * it is built with, and Google's stable Chrome does not have. Chromium 158 gives a
- * page `navigator.globalPrivacyControl` that way; Chrome 158 on a computer has no
- * such name (read side by side, tools/compare-chrome.mjs). Chrome on an Android
- * phone was read to have it, and such a profile asks for it by name.
+ * The other way round: what a Chromium build may have and Google's Chrome no longer
+ * has. Fenced frames (`HTMLFencedFrameElement`, `window.fence`): Google switched them
+ * off everywhere (the same readings: none of the ten has them), where the manager had
+ * switched them on for computers to match Chrome 158.
  */
-export const CHROMIUM_ONLY_FEATURES = ['GlobalPrivacyControlApi'];
+export const CHROMIUM_ONLY_FEATURES = ['FencedFrames'];
 
 /** Without it a browser on Windows has no PlayReady key system (see buildKernelArgs). */
 export const WINDOWS_ONLY_FEATURE = 'HardwareSecureDecryption';
@@ -397,8 +401,8 @@ const LIST_SWITCHES = [
  * `args` with each list switch given once. Chrome keeps only the last of a switch
  * given twice, so a `--disable-features` among the extra arguments took away the
  * manager's whole list: a desktop profile then had `navigator.globalPrivacyControl`,
- * which Chrome on a computer has not, and lost the Topics API, attribution reporting
- * and fenced frames, which it has. Both lists are now joined into one, in the place
+ * which Chrome on a computer then had not, and lost the Topics API, attribution
+ * reporting and fenced frames, which it then had. Both lists are now joined into one, in the place
  * of the first. A name one list adds and the other takes away is the later's: what
  * is asked for by hand wins over the manager's choice.
  */
@@ -508,8 +512,8 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   if (switchedOff.length > 0) args.push(`--disable-blink-features=${switchedOff.join(',')}`);
   if (paths.noDisplay === true && !windowless) args.push('--headless=new');
   if ((paths.noDisplay === true || windowless) && profile.mobile === null) args.push(POINTER_OF_A_MOUSE);
-  // What Google Chrome has switched on and a Chromium build has not (CHROME_ONLY_FEATURES).
-  if (profile.mobile === null) args.push(`--enable-features=${CHROME_ONLY_FEATURES.join(',')}`);
+  // What Google Chrome has switched on and a Chromium build may not (CHROME_ONLY_FEATURES).
+  if (profile.os !== 'ios') args.push(`--enable-features=${CHROME_ONLY_FEATURES.join(',')}`);
   args.push(...QUIET_START_ARGS);
   // Whether the page is asked to keep still is the machine's setting, and a machine
   // reached over a remote desktop has animations turned off: Google Chrome on such a
@@ -522,7 +526,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // Safari's handshake is reproduced for TLS over TCP and HTTP/2. Over QUIC the
   // kernel would be Chrome again, so a Safari profile does not use it.
   if (profile.os === 'ios') args.push('--disable-quic');
-  if (profile.os !== 'android') disabled.push(...CHROMIUM_ONLY_FEATURES);
+  disabled.push(...CHROMIUM_ONLY_FEATURES);
   // PlayReady is Windows' own: Chrome on Windows 11 has its key systems and no other
   // Chrome does. A kernel on Windows answers them where the machine can (patch 0055),
   // so a profile that is not a Windows one is started without what they need.

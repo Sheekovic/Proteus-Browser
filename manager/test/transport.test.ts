@@ -240,12 +240,14 @@ test('a profile is started without the experiment that changes its handshake', (
     assert.equal(features.length, 1, 'one list: a second switch would replace the first');
     assert.ok(features[0].split('=')[1].split(',').includes('AddTLSServerHandshakePadding'));
     assert.ok(features[0].includes('OptimizationHints'), 'beside the ones that were there');
-    // What a Chromium build switches on and Google's Chrome has not, on a computer.
-    assert.ok(features[0].split('=')[1].split(',').includes('GlobalPrivacyControlApi'));
+    // What a Chromium build may have and Google's Chrome no longer has: fenced frames.
+    assert.ok(features[0].split('=')[1].split(',').includes('FencedFrames'));
+    assert.ok(!features[0].includes('GlobalPrivacyControlApi'), 'every Chrome read since 2026-12-09 has it');
   }
   const phone = { ...profile, ...generateIdentity('android', KERNEL) } as unknown as Profile;
-  assert.ok(!buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).find((a) => a.startsWith('--disable-features='))!
-      .includes('GlobalPrivacyControlApi'), 'Chrome on a phone was read to have it');
+  const phoneArgs = buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []);
+  assert.ok(phoneArgs.find((a) => a.startsWith('--enable-features='))!.includes('GlobalPrivacyControlApi'), 'Chrome on a phone has it');
+  assert.ok(phoneArgs.find((a) => a.startsWith('--disable-features='))!.includes('FencedFrames'), 'and no fenced frames');
   // PlayReady's key systems are Windows': only a Windows profile keeps what they need.
   const disabledFor = (p: Profile) => buildKernelArgs(p, { userDataDir: 'u', configFile: 'c' }, [])
       .find((a) => a.startsWith('--disable-features='))!.split('=')[1].split(',');
