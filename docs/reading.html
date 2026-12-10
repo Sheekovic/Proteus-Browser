@@ -508,7 +508,11 @@ window.read = async () => {
     give(); speechSynthesis.addEventListener('voiceschanged', give); }), 5000));
   await safe('fonts', () => readFonts());
   await safe('screenEdges', () => ({ availTop: screen.availTop, availLeft: screen.availLeft, left: screen.left, top: screen.top,
-    visualViewport: window.visualViewport ? [visualViewport.width, visualViewport.height, visualViewport.scale] : 'none' }));
+    visualViewport: window.visualViewport ? [visualViewport.width, visualViewport.height, visualViewport.scale] : 'none',
+    // A phone's page is a whole number of device pixels, a fraction of a CSS pixel: how tall the page's own units lay out.
+    cssHeights: ['100vh', '100dvh', '100svh', '100lvh'].map((height) => { const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;top:0;width:1px;height:' + height;
+      document.body.appendChild(probe); const measured = probe.getBoundingClientRect().height; probe.remove(); return measured; }),
+    clientHeight: document.documentElement.clientHeight }));
   await safe('connectionKind', () => navigator.connection ? { type: navigator.connection.type ?? 'none', downlinkMax: navigator.connection.downlinkMax ?? 'none' } : 'none');
   await safe('systemFonts', () => { const probe = document.createElement('span'); probe.textContent = 'Proteus'; document.body.append(probe); const answers = {};
     for (const keyword of ['caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar', '16px system-ui', '16px -apple-system', '16px BlinkMacSystemFont']) {
