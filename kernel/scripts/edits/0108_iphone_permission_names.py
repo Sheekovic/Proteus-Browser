@@ -20,9 +20,11 @@ names an iPhone or an iPad, as patch 0102 counts them) now refuses those, with t
 kind of error, after the descriptor is read as before (a page that counts how often its
 object is read sees no change). Left as they were: bluetooth, nfc and
 speaker-selection, which Chrome refuses already while reading the descriptor (with a
-TypeError, where Safari's is a NotSupportedError); notifications, push,
-screen-wake-lock and storage-access, which Safari answers with another state;
-payment-handler. Other profiles are not touched.
+TypeError, where Safari's is a NotSupportedError); payment-handler; and push, which Chrome refuses while reading the descriptor without
+userVisibleOnly, where Safari answers "denied". Three names Safari answers with
+another state than Chrome now have Safari's: notifications "denied" (Safari's until a
+web app is added to the home screen), screen-wake-lock and storage-access "prompt".
+Other profiles are not touched.
 usage: 0108_iphone_permission_names.py <chromium-src-dir>"""
 import pathlib
 import sys
@@ -123,6 +125,55 @@ edit(
     "}\n"
     "\n"
     "ScriptPromise<PermissionStatus> Permissions::query(\n",
+)
+
+edit(
+    PERMISSIONS,
+    "void Permissions::TaskComplete(\n",
+    "// Proteus: see patch 0108. The state Safari on an iPhone gives a name it\n"
+    "// knows, where it is not Chrome's; |status| unchanged otherwise.\n"
+    "static void ProteusSafariState(mojom::blink::PermissionName permission,\n"
+    "                               mojom::blink::PermissionStatus* status) {\n"
+    "  const base::proteus::Config& proteus = base::proteus::GetConfig();\n"
+    "  if (!proteus.active || !proteus.mobile || proteus.ua_data ||\n"
+    "      (proteus.user_agent.find(\"iPhone\") == std::string::npos &&\n"
+    "       proteus.user_agent.find(\"iPad\") == std::string::npos)) {\n"
+    "    return;\n"
+    "  }\n"
+    "  switch (permission) {\n"
+    "    case mojom::blink::PermissionName::NOTIFICATIONS:\n"
+    "      *status = mojom::blink::PermissionStatus::DENIED;\n"
+    "      return;\n"
+    "    case mojom::blink::PermissionName::SCREEN_WAKE_LOCK:\n"
+    "    case mojom::blink::PermissionName::STORAGE_ACCESS:\n"
+    "      *status = mojom::blink::PermissionStatus::ASK;\n"
+    "      return;\n"
+    "    default:\n"
+    "      return;\n"
+    "  }\n"
+    "}\n"
+    "\n"
+    "void Permissions::TaskComplete(\n",
+)
+
+edit(
+    PERMISSIONS,
+    "    return;\n"
+    "\n"
+    "  PermissionStatusListener* listener = GetOrCreatePermissionStatusListener(\n"
+    "      std::move(result), std::move(descriptor));\n"
+    "  if (listener)\n"
+    "    resolver->Resolve(PermissionStatus::Take(listener, resolver));\n",
+    "    return;\n"
+    "\n"
+    "  // Proteus: see patch 0108.\n"
+    "  if (result) {\n"
+    "    ProteusSafariState(descriptor->name, &result->status);\n"
+    "  }\n"
+    "  PermissionStatusListener* listener = GetOrCreatePermissionStatusListener(\n"
+    "      std::move(result), std::move(descriptor));\n"
+    "  if (listener)\n"
+    "    resolver->Resolve(PermissionStatus::Take(listener, resolver));\n",
 )
 
 edit(

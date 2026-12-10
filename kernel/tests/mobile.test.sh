@@ -115,3 +115,6 @@ check  "it knows no clipboard-write permission"                 "$(field "$IPHON
 check  "nor persistent-storage"                                 "$(field "$IPHONEPERM" persistentStorage)" "TypeError"
 check  "nor keyboard-lock"                                      "$(field "$IPHONEPERM" keyboardLock)" "TypeError"
 check  "and answers for the camera as Safari does"              "$(field "$IPHONEPERM" camera)" "prompt"
+check  "its notifications are denied, as Safari's outside a home-screen app" "$(field "$IPHONEPERM" notifications)" "denied"
+check  "and the screen wake lock is asked for"                  "$(field "$IPHONEPERM" wakeLock)" "prompt"
+differ "control: a computer's Chrome grants the wake lock"      "$(field "$DESKCHROME" wakeLock)" "prompt"

@@ -34,6 +34,8 @@ const state = (name) => ask(() => navigator.permissions.query({name}).then((s) =
     'clipboardWrite=' + await state('clipboard-write'),
     'persistentStorage=' + await state('persistent-storage'),
     'camera=' + await state('camera'),
+    'notifications=' + await state('notifications'),
+    'wakeLock=' + await state('screen-wake-lock'),
     // Patch 0093: a pen among the pointers, the screen the primary one.
     'anyFine=' + matchMedia('(any-pointer: fine)').matches,
     'fine=' + matchMedia('(pointer: fine)').matches,
