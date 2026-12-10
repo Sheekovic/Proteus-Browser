@@ -123,6 +123,34 @@ bool IsStyleSuffix(std::string_view rest) {
   return true;
 }
 
+// The same for a phone's profile, without the weight words a phone's family
+// names do not drop ("Arial Black" is no face of Arial there): what local()
+// finds must be what measuring text finds.
+constexpr std::string_view kPlainStyleWords[] = {
+    "regular", "oblique", "italic", "normal", "roman", "bold", "psmt", "mt", "ps",
+};
+
+bool IsPlainStyleSuffix(std::string_view rest) {
+  while (!rest.empty()) {
+    if (rest.front() == ' ' || rest.front() == '-') {
+      rest.remove_prefix(1);
+      continue;
+    }
+    bool matched = false;
+    for (std::string_view word : kPlainStyleWords) {
+      if (rest.starts_with(word)) {
+        rest.remove_prefix(word.size());
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Drops one weight or width word from the end of |name| ("corbel light" becomes
 // "corbel"). False when it ends in none.
 bool DropFamilySuffixWord(std::string& name) {
@@ -217,15 +245,25 @@ bool ProteusIsUniqueFontNameHidden(const AtomicString& name) {
   const std::string full = base::ToLowerASCII(name.Utf8());
   std::string compact_full;
   base::RemoveChars(full, " ", &compact_full);
+  // A phone's profile: as measuring text finds them (patch 0100), local() finds
+  // no Noto Color Emoji on Android and no family with a weight word on the end.
+  const bool android = IsAndroidPhone();
+  const bool phone = android || IsIphone();
+  if (android && compact_full.starts_with("notocoloremoji")) {
+    return true;
+  }
+  auto style_suffix = [phone](std::string_view rest) {
+    return phone ? IsPlainStyleSuffix(rest) : IsStyleSuffix(rest);
+  };
   for (const std::string& family : AllowedFamilySet()) {
     std::string compact_family;
     base::RemoveChars(family, " ", &compact_family);
     if (full.starts_with(family) &&
-        IsStyleSuffix(std::string_view(full).substr(family.size()))) {
+        style_suffix(std::string_view(full).substr(family.size()))) {
       return false;
     }
     if (compact_full.starts_with(compact_family) &&
-        IsStyleSuffix(
+        style_suffix(
             std::string_view(compact_full).substr(compact_family.size()))) {
       return false;
     }
