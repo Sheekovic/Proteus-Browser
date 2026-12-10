@@ -1,7 +1,7 @@
 From a7f429b054214beb97591f7557b7d5f2273dd612 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 21/80] proteus: The list of microphones, cameras and speakers,
+Subject: [PATCH 21/81] proteus: The list of microphones, cameras and speakers,
  and the labels of opened tracks, come from the profile
 
 ---

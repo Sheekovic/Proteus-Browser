@@ -1,7 +1,7 @@
 From 9410f34c0f3be2561181863bf682905b07738e96 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 08/80] proteus: Installed-font allow-list
+Subject: [PATCH 08/81] proteus: Installed-font allow-list
 
 ---
  third_party/blink/renderer/platform/BUILD.gn  |   2 +

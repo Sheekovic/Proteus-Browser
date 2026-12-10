@@ -1,7 +1,7 @@
 From 8c42d7e22ef48117584f5126e87ef0bd0df20d45 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 19/80] proteus: WebGL reports the capabilities of the
+Subject: [PATCH 19/81] proteus: WebGL reports the capabilities of the
  profile's graphics card (limits, extensions, shader precision)
 
 ---

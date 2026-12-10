@@ -1,7 +1,7 @@
 From 703a2268b0419b3894504b3c96beaec6d9f3fd80 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 36/80] proteus: With a page laid out at the profile's scale
+Subject: [PATCH 36/81] proteus: With a page laid out at the profile's scale
  (patch 0035), what drives it finds things where they are
 
 ---

@@ -1,7 +1,7 @@
 From 47ff2f404cfdb70f1157197e88606f36d5b0def0 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 39/80] proteus: The WebGPU adapter of a profile that names a
+Subject: [PATCH 39/81] proteus: The WebGPU adapter of a profile that names a
  graphics card does not call itself a fallback
 
 ---

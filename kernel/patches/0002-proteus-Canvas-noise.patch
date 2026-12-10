@@ -1,7 +1,7 @@
 From d089a6610f41d108df03e8178cbc148956878c09 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 02/80] proteus: Canvas noise
+Subject: [PATCH 02/81] proteus: Canvas noise
 
 ---
  .../html/canvas/canvas_async_blob_creator.cc  |   3 +-

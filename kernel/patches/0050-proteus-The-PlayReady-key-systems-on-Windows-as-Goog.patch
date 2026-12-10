@@ -1,7 +1,7 @@
 From cecd038334bc487f1a77d8d0751389e073abe88c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 50/80] proteus: The PlayReady key systems on Windows, as
+Subject: [PATCH 50/81] proteus: The PlayReady key systems on Windows, as
  Google Chrome has them
 
 ---

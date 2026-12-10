@@ -1,7 +1,7 @@
 From 6414c64fb25ec045714804001b45701caa5b9812 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 48/80] proteus: Whether a page is told the user likes a light
+Subject: [PATCH 48/81] proteus: Whether a page is told the user likes a light
  or a dark look comes from the profile
 
 ---

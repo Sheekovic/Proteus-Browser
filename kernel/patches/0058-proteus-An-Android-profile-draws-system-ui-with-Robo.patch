@@ -1,7 +1,7 @@
 From b254c09cef6ebec5bb14d0b19c01c1c79795e2f3 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 58/80] proteus: An Android profile draws `system-ui` with
+Subject: [PATCH 58/81] proteus: An Android profile draws `system-ui` with
  Roboto
 
 ---

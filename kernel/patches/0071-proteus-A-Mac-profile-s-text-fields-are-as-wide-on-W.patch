@@ -1,7 +1,7 @@
 From 9202ec4e3d82af5283c72185aa88d62cc7064d1a Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
-Subject: [PATCH 71/80] proteus: A Mac profile's text fields are as wide on
+Subject: [PATCH 71/81] proteus: A Mac profile's text fields are as wide on
  Windows and Linux as they are on a Mac
 
 ---
