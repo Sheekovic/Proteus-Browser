@@ -109,3 +109,7 @@ check  "its small caption at 12px"                         "$(decode "$(field "$
 check  "its menu font is -apple-menu at 14px"              "$(decode "$(field "$FIPH" menu)")" "-apple-menu/14px"
 check  "its status bar font is -apple-status-bar at 17px"  "$(decode "$(field "$FIPH" statusBar)")" "-apple-status-bar/17px"
 check  "a Windows profile keeps Windows' caption"          "$(field "$FWIN" caption)" "$(field "$FPLAIN" caption)"
+
+# Patch 0107: and Safari's name for it, -apple-system, is drawn as system-ui is.
+check  "an iPhone profile's -apple-system is its system-ui"  "$(field "$FIPH" appleSystem)" "$(field "$FIPH" systemUi)"
+differ "control: a Mac profile's is not (Chrome on a Mac does not know it)" "$(field "$FMAC" appleSystem)" "$(field "$FMAC" systemUi)"

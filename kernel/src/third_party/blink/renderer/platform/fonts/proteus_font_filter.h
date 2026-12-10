@@ -49,6 +49,12 @@ PLATFORM_EXPORT Vector<AtomicString> ProteusFontFamilySubstitutes(
 PLATFORM_EXPORT Vector<AtomicString> ProteusUniqueFontNameSubstitutes(
     const AtomicString& name);
 
+// Whether |family| is one of the names Safari on an iPhone gives its system font
+// (-apple-system, and -apple-menu and -apple-status-bar, which font: menu and
+// font: status-bar name there) and the profile is an iPhone's: such a name is
+// drawn as system-ui is (patch 0107).
+PLATFORM_EXPORT bool ProteusIsAppleSystemFontName(const AtomicString& family);
+
 // While one of these with |generic| true is alive on a thread, family lookups
 // are not filtered. Used while the browser resolves a CSS generic family
 // (serif, monospace, system-ui, ...) to the font the system uses for it: that

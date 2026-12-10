@@ -204,6 +204,15 @@ bool IsIphone() {
 }
 }  // namespace
 
+bool ProteusIsAppleSystemFontName(const AtomicString& family) {
+  if (family.empty() || family[0] != '-' || !IsIphone()) {
+    return false;
+  }
+  const std::string name = base::ToLowerASCII(family.Utf8());
+  return name == "-apple-system" || name == "-apple-menu" ||
+         name == "-apple-status-bar";
+}
+
 bool ProteusIsFontFamilyHidden(const AtomicString& family) {
   if (AllowedFamilies().empty() || family.empty() ||
       g_generic_lookup_depth > 0) {
