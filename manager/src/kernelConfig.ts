@@ -2,7 +2,7 @@
 // through --proteus-config, and the command line for the browser process.
 
 import { addedFor, featuresSwitchedOff, hiddenFor, keptConstantsFor, phoneOnlyFeatures } from './surface.ts';
-import { androidHeapLimitFor, androidWebgpuLimitsFor } from './android.ts';
+import { androidHasPen, androidHeapLimitFor, androidWebgpuLimitsFor } from './android.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -177,7 +177,10 @@ export function buildKernelConfig(profile: Profile, now: number = Date.now(), fo
   if (profile.webrtc === 'proxyOnly' && profile.webrtcPublicIp !== '') {
     config.webRtcPublicIp = profile.webrtcPublicIp;
   }
-  if (profile.mobile !== null) config.mobile = profile.mobile;
+  if (profile.mobile !== null) {
+    // A phone with a pen has a fine pointer besides its screen (kernel patch 0093).
+    config.mobile = profile.os === 'android' && androidHasPen(profile.uaData?.model) ? { ...profile.mobile, pen: true } : profile.mobile;
+  }
   config.battery = batteryOf(profile, now);
   // Chrome on a phone also says which kind of connection it is on; on Wi-Fi it
   // gives no upper speed. Desktop Chrome has neither value, and Safari (below) has

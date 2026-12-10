@@ -828,7 +828,8 @@
     "maxStorageTexturesInFragmentStage": 8,
     "maxStorageBuffersInVertexStage": 16,
     "maxStorageTexturesInVertexStage": 8
-   }
+   },
+   "pen": true
   }
  ]
 }

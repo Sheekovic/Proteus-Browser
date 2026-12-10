@@ -104,6 +104,8 @@ function fromReadingPage(page, file) {
     heapLimit: page.memory?.limit,
     bars: barsOf(page.speed?.screen),
     webgpuLimits: webgpuLimitsOf(page.machine?.gpuLimits),
+    // A pen besides the touch screen: a fine pointer among the phone's pointers.
+    pen: page.media?.['(any-pointer: fine)'] === true ? true : page.media && typeof page.media === 'object' ? false : undefined,
   };
 }
 // The WebGPU adapter's limits, as the reading page reads them ("name=value ...").
@@ -158,7 +160,7 @@ for (const file of files) {
     const listed = out.android.find((phone) => phone.model === androidModel);
     if (listed) {
       Object.assign(listed, reading.screenColours ?? {}, androidOf(reading), heapOf(reading), reading.bars ?? {},
-      reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {});
+      reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}, reading.pen ? { pen: true } : {});
       continue;
     }
     // A phone not listed yet, whose card answers as one already read does.
@@ -188,6 +190,7 @@ for (const file of files) {
       ...heapOf(reading),
       ...(reading.bars ?? {}),
       ...(reading.webgpuLimits ? { webgpuLimits: reading.webgpuLimits } : {}),
+      ...(reading.pen ? { pen: true } : {}),
     });
   } else {
     throw new Error(`${file} is not a phone's reading`);

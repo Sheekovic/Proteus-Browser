@@ -447,7 +447,10 @@ test('an Android profile is one real phone model, consistently', async () => {
     const config = buildKernelConfig(profile);
     assert.deepEqual(config.fonts, profile.fonts);
     assert.ok('Roboto' in (config.fontAliases as object), 'with stand-ins, since the machine lacks them');
-    assert.deepEqual(config.mobile, profile.mobile);
+    // The profile's phone settings, and a pen where the phone was read to have one (patch 0093).
+    const { pen, ...mobile } = config.mobile as Record<string, unknown>;
+    assert.deepEqual(mobile, profile.mobile);
+    assert.equal(pen, profile.uaData.model === 'SM-S948B' ? true : undefined);
     assert.ok(packedConfigLength(JSON.stringify(config)) < MAX_PACKED_CONFIG * 0.6);
   }
   // Desktop profiles are untouched, and bad phone settings are refused.

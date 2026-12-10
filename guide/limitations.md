@@ -75,7 +75,8 @@ Worth knowing before relying on it:
   is refused without a word, as there is no NFC here to give); and the ICU data is
   Chrome on Android's own, so Intl lists 73 currencies and 11 collations as the
   phones do, not 159 and 10 (edit 0091, with a release after 0.1.12, which has the
-  file). So is
+  file); and a Galaxy S26 Ultra profile has its S Pen, a fine pointer besides the
+  screen, as `(any-pointer: fine)` read there (edit 0093). So is
   `performance.memory` a phone's with that kernel (edit 0086): the heap limit is the
   one V8 on Android sets aside for the phone's memory (a phone that was read: what it
   reported), and the sizes are rounded to Chrome's steps, as for a page on a phone;

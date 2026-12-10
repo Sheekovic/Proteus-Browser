@@ -426,6 +426,7 @@ Config LoadConfig() {
       config.mobile_device_scale_factor = scale;
       config.mobile_max_touch_points = touch;
       config.mobile_pdf_viewer = mobile->FindBool("pdfViewer").value_or(false);
+      config.mobile_pen = mobile->FindBool("pen").value_or(false);
     }
   }
   if (const DictValue* caps = dict->FindDict("webglCaps")) {

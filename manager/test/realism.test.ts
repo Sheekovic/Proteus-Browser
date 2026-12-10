@@ -387,3 +387,10 @@ test('a profile of a phone that was read gives the kernel that phone\'s WebGPU l
   const listed = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'pixel-8')) as Record<string, any>;
   assert.equal(listed.webgpuLimits, undefined, 'a phone never read states the machine\'s');
 });
+
+test('a phone read to have a pen has a fine pointer besides its screen; one without, none', async () => {
+  const pen = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'galaxy-s26-ultra')) as Record<string, any>;
+  const none = buildKernelConfig(await store.createProfile({ os: 'android' }, undefined, 'galaxy-z-fold7')) as Record<string, any>;
+  assert.equal(pen.mobile.pen, true, 'the S26 Ultra\'s S Pen');
+  assert.equal(none.mobile.pen, undefined);
+});

@@ -319,6 +319,9 @@ struct BASE_EXPORT Config {
   int mobile_view_height = 0;
   // Phones other than Android ones keep the built-in PDF viewer plugins.
   bool mobile_pdf_viewer = false;
+  // The phone has a pen besides its touch screen (a Galaxy S Ultra's S Pen):
+  // (any-pointer: fine) matches (patch 0093).
+  bool mobile_pen = false;
 
   // Identity of a browser from another vendor. |vendor| replaces
   // navigator.vendor when not empty. |hidden_members| lists, per interface

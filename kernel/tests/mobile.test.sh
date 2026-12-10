@@ -88,4 +88,9 @@ NFC_DESK=$(run phonechrome.html $QUIET --proteus-config="$WORK/bare.json" --enab
 NFC_PHONE=$(run phonechrome.html $QUIET --proteus-config="$WORK/phone.json" --touch-events=enabled --enable-blink-features=WebNFC)
 check  "control: a computer's Chrome blocks NFC"             "$(field "$NFC_DESK" nfc)" "denied"
 check  "the phone's NFC is asked for"                        "$(field "$NFC_PHONE" nfc)" "prompt"
+# Patch 0093: a phone with a pen (a Galaxy S Ultra's) has a fine pointer besides its screen.
+python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["mobile"]["pen"] = True; json.dump(c, open(sys.argv[2], "w"))'   "$WORK/phone.json" "$WORK/pen.json"
+PEN_PHONE=$(run phonechrome.html $QUIET --proteus-config="$WORK/pen.json" --touch-events=enabled)
+check  "control: a phone without a pen has no fine pointer" "$(field "$NFC_PHONE" anyFine)/$(field "$NFC_PHONE" fine)" "false/false"
+check  "a phone with a pen has one, its screen the primary"  "$(field "$PEN_PHONE" anyFine)/$(field "$PEN_PHONE" fine)" "true/false"
 VT_FLAGS=""
