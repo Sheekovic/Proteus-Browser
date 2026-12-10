@@ -29,9 +29,14 @@ grep -Ev '^(#|revision|$)' "$LIST" | while read -r sum size path; do
         curl -fsSL "https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/data/fonts/${path#aosp/}?format=TEXT" |
           base64 -d > "$kept" ;;
       aosp-external/*)
-        # Another repository of it: aosp-external/<repository>/<path in it>.
+        # Another repository of it: aosp-external/<repository>/<path in it>, or with
+        # "//" after the repository where its name has a slash (google-fonts/cutive-mono).
         rest=${path#aosp-external/}
-        curl -fsSL "https://android.googlesource.com/platform/external/${rest%%/*}/+/refs/heads/main/${rest#*/}?format=TEXT" |
+        case "$rest" in
+          *//*) repository=${rest%%//*}; inside=${rest#*//} ;;
+          *)    repository=${rest%%/*};  inside=${rest#*/} ;;
+        esac
+        curl -fsSL "https://android.googlesource.com/platform/external/$repository/+/refs/heads/main/$inside?format=TEXT" |
           base64 -d > "$kept" ;;
       *)
         curl -fsSL -o "$kept" "https://raw.githubusercontent.com/google/fonts/$REVISION/$(quote "$path")" ;;
