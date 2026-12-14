@@ -169,6 +169,12 @@ Worth knowing before relying on it:
   profile whose card states 23 uniform buffer bindings, as half the cards read do,
   had no WebGL 2 at all, on any machine, until edit 0047; all 66 sets of
   capabilities were read back with both kinds of context.
+  Up to 0.1.15 a profile whose WebGL or WebGPU was left "Real" showed there the
+  software device as it is: WebGL named `Microsoft Basic Render Driver`, WebGPU had
+  no adapter, and video was not power-efficient. Read on 2026-12-14, one profile
+  behind one proxy passed everywhere on a server with an RTX 4060 and was refused
+  everywhere on one without a card. From 0.1.16 such a profile names its own card
+  wherever Proteus draws in software, and is left as it is on a machine with a card.
 - **Protected video depends on a browser installed on the machine.** Widevine's
   module may not be passed on with Proteus. When Chrome or Edge is installed, the
   manager copies theirs beside the kernel, which registers it (edit 0046): the key
