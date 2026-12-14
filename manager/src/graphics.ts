@@ -17,8 +17,18 @@
 //    list of extensions is shorter and the largest texture half the size. The kernel
 //    then gives WebGPU the matching software device of Direct3D 12 (patch 0045).
 // Drawing is slower than a card's either way: that cannot be hidden.
+//
+// A profile may leave the graphics card as the machine's (Profile.real.webgl and
+// .webgpu). Where the machine has no card, its "card" is the software device itself:
+// WebGL names "Microsoft Basic Render Driver" and WebGPU has no adapter, which only a
+// server or a virtual machine shows, and sites refuse such a browser at once (read on
+// 2026-12-14 from one profile on two servers behind the same proxy: the one with an
+// RTX 4060 passed everywhere, the one without a card was refused everywhere). There a
+// profile names its own card instead (cardOfItsOwn).
 
 import { execFile } from 'node:child_process';
+
+import type { Profile } from './profile.ts';
 
 export type GraphicsSetting = 'auto' | 'card' | 'software';
 export const GRAPHICS_SETTINGS: readonly GraphicsSetting[] = ['auto', 'card', 'software'];
@@ -84,4 +94,25 @@ export function graphicsArgs(software: boolean, platform: NodeJS.Platform = proc
   // Chrome keeps a list of adapters it will not draw with, and the software device
   // is on it: the list is what kept WebGL away, so it is not asked here.
   return [SOFTWARE_FALLBACK, '--use-angle=d3d11-warp', '--ignore-gpu-blocklist'];
+}
+
+/**
+ * The profile as it starts on this machine: where the browser draws in software, a
+ * profile that leaves its graphics card as the machine's names its own instead, since
+ * the machine's is the software device a page takes for a server. Its own is the card
+ * it was made with; a profile that has none (empty names) is left as it is.
+ */
+export function cardOfItsOwn(profile: Profile, software: boolean): Profile {
+  if (!software || (!profile.real?.webgl && !profile.real?.webgpu)) return profile;
+  const ownCard = profile.webgl.vendor !== '' && profile.webgl.renderer !== '';
+  const ownAdapter = profile.webgpu.vendor !== '' || profile.webgpu.architecture !== '';
+  if (!ownCard && !ownAdapter) return profile;
+  return {
+    ...profile,
+    real: {
+      ...profile.real,
+      webgl: profile.real.webgl && !ownCard,
+      webgpu: profile.real.webgpu && !ownAdapter,
+    },
+  };
 }

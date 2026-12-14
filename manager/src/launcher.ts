@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { evaluateApart, setCookies } from './browserControl.ts';
 import { coveredLensVideo } from './coveredLens.ts';
 import { exitAddress, ExitMemory, proxyKey } from './exitMemory.ts';
-import { thisMachineWithoutCard } from './graphics.ts';
+import { cardOfItsOwn, thisMachineWithoutCard } from './graphics.ts';
 import { borrowedLists, listsToKeep, READ_LISTS_SCRIPT } from './hostLists.ts';
 import { prepareBrowserPreferences } from './browserPrefs.ts';
 import { startUdpRelay, type UdpRelay } from './udpRelay.ts';
@@ -435,6 +435,10 @@ export class Launcher {
     const userDataDir = join(profileDir, 'browser');
     const configFile = join(profileDir, 'kernel.json');
     await mkdir(userDataDir, { recursive: true });
+    // A machine without a graphics card draws in software, in the way a page can tell
+    // least, and a profile there names its own card, never the software device (graphics.ts).
+    const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
+    profile = cardOfItsOwn(profile, softwareGraphics);
     // The kernel hands the file's text, deflated, to each of its child processes on
     // their command line, which Windows limits to 32,767 characters. Past that, the
     // children cannot start and the browser dies at once.
@@ -509,8 +513,6 @@ export class Launcher {
       await closeRelays();
       throw error;
     }
-    // A machine without a graphics card draws in software, in the way a page can tell least.
-    const softwareGraphics = settings.graphics === 'software' || (settings.graphics === 'auto' && await this.withoutCard());
     const args = buildKernelArgs(profile,
         { userDataDir, configFile, proxyServer, networkSandbox, udpRelay: udp !== undefined, silenceFile, coveredLensFile, softwareGraphics, noDisplay: withoutDisplay(),
           icuData: icuDataFor(profile, settings.kernelPath) }, [...settings.extraArgs, ...profile.launchArgs]);

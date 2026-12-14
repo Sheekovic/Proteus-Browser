@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { graphicsArgs, machineWithoutCard, withoutCard } from '../src/graphics.ts';
-import { buildKernelArgs } from '../src/kernelConfig.ts';
+import { cardOfItsOwn, graphicsArgs, machineWithoutCard, withoutCard } from '../src/graphics.ts';
+import { buildKernelArgs, buildKernelConfig } from '../src/kernelConfig.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,6 +55,32 @@ test('with a card the browser draws with it; without one, Windows draws with its
         .filter((arg) => arg.startsWith('--use-angle=') || arg === '--ignore-gpu-blocklist').length;
     assert.equal(drawn(false), 0);
     assert.equal(drawn(true), process.platform === 'win32' ? 2 : 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('on a machine without a card, a profile left with the machine\'s card names its own', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'proteus-graphics-'));
+  try {
+    const store = new Store(dir);
+    const made = await store.createProfile({ os: 'windows' });
+    const real = { ...made.real, webgl: true, webgpu: true };
+    const profile = { ...made, real };
+    assert.equal(cardOfItsOwn(profile, false), profile, 'with a card the machine\'s is a real one');
+    const own = cardOfItsOwn(profile, true);
+    assert.equal(own.real.webgl, false);
+    assert.equal(own.real.webgpu, false);
+    const config = buildKernelConfig(own);
+    assert.equal(config.webglRenderer, made.webgl.renderer, 'not "Microsoft Basic Render Driver"');
+    assert.ok(config.webglCaps, 'and the card\'s own extensions and limits');
+    assert.deepEqual(config.webgpu, made.webgpu, 'and a WebGPU adapter');
+    assert.equal(buildKernelConfig(profile).webglRenderer, undefined, 'where it was the machine\'s');
+
+    const nameless = { ...profile, webgl: { vendor: '', renderer: '' }, webgpu: { vendor: '', architecture: '' } };
+    assert.equal(cardOfItsOwn(nameless, true), nameless, 'a profile with no card of its own is left as it is');
+    const plain = { ...made, real: { ...made.real, webgl: false, webgpu: false } };
+    assert.equal(cardOfItsOwn(plain, true), plain);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

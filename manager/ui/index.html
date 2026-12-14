@@ -471,10 +471,10 @@
             <select name="modeAudio"><option value="protected" selected>Protected (a faint pattern of its own)</option><option value="real">Real</option><option value="block">Blocked (silent)</option></select>
           </label>
           <label>WebGL
-            <select name="modeWebgl"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real</option><option value="block">Blocked (no WebGL)</option></select>
+            <select name="modeWebgl"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real (this computer's card; where it has none, the profile's)</option><option value="block">Blocked (no WebGL)</option></select>
           </label>
           <label>WebGPU
-            <select name="modeWebgpu"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real</option><option value="block">Blocked (no adapter)</option></select>
+            <select name="modeWebgpu"><option value="protected" selected>Protected (the profile's card)</option><option value="real">Real (this computer's adapter; where it has no card, the profile's)</option><option value="block">Blocked (no adapter)</option></select>
           </label>
           <label>Location
             <select name="modeLocation"><option value="protected" selected>Protected (the proxy's place, or the one below)</option><option value="real">Real (this computer's location services)</option><option value="block">Blocked (refused to every site)</option></select>
