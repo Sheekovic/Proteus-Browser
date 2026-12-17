@@ -27,7 +27,7 @@ import {
 import { claimOf, referenceFor, reportTransport, shapeSwitches } from '../src/transportClaim.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const KERNEL = '159.0.8154.59';
+const KERNEL = '159.0.8154.108';
 const NEXT = '160.0.8200.37';
 
 // What stock Chrome 157 sent to the recorder (and the kernel, once the padding

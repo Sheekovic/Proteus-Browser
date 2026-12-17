@@ -31,17 +31,17 @@ FLAVOUR=${4:-}
 SRC="$ROOT/chromium/src"
 # The commit the patch series starts from, and the Windows toolchain package the
 # cross-build uses (upstream's hash, and the hash of the package made on this server).
-BASE_COMMIT=feb46ee808
+BASE_COMMIT=f26d359164
 # BoringSSL is a repository of its own inside the checkout (third_party/boringssl/src),
 # with patches of its own: the commit Chromium pins, which they start from.
 BORINGSSL=third_party/boringssl/src
 BORINGSSL_BASE=7968531b8f8
 # So is ANGLE, which draws WebGL (third_party/angle): patch 0037 changes it.
 ANGLE=third_party/angle
-ANGLE_BASE=2ec7b6db14f
+ANGLE_BASE=a7c669049df
 # And V8, which runs a page's scripts (v8): patch 0080 changes it.
 V8=v8
-V8_BASE=f2f87d7723b
+V8_BASE=ac27cdef9f6
 TOOLCHAIN_UPSTREAM=3bfcb536c8
 TOOLCHAIN_OURS=e1fc4eb033
 

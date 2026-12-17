@@ -110,6 +110,7 @@ from tests.
 - [ ] Left from them: a Samsung's emoji, drawn with Samsung's own font (an emoji 187.83 wide where Noto Color Emoji's is 199.22), which cannot come with Proteus; and a phone's page height in device pixels (`visualViewport.height` 726.76 on an S25 Ultra, 2044 pixels at 2.8125, where a profile has 726), which the readings give (`visualViewport`); the kernel sets a phone's page through Blink's device emulation, which takes whole CSS pixels only *(needs: a change inside that emulation, tried on a build)*
 - [x] The kernel on the Chrome most people run: moved from 157 to 158.0.8127.108 with every patch, and read beside Google Chrome 158 again (15 of 17,900 readings differ, all a profile's own claims but a link's `hrefTranslate`). What a Chromium build switches on and Chrome does not (`navigator.globalPrivacyControl` in 158) is switched off
 - [x] The TLS handshake of a non-Chrome identity: the one browser not Chrome a profile can be is Safari on an iPhone, and its TLS ClientHello and HTTP/2 opening are those measured from Safari (edit 0028), checked by the transport report (`transportClaim.ts`, the `transport_report` tool). A reading of Firefox or desktop Safari is refused, since the kernel is not their engine; their handshakes come with the item below
+- [x] The kernel on Chrome 159.0.8154.108, which Google served to 99% of Windows users on 2026-12-17: the 83 patches moved onto it without a conflict, V8 and ANGLE as that version pins them with their patches again; in 0.1.18
 - [ ] A Firefox kernel *(large: a second engine)*
 
 ## 5. Shipping
