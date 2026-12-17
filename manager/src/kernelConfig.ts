@@ -416,6 +416,18 @@ export function withoutDisplay(platform: NodeJS.Platform = process.platform, env
 /** A page's (prefers-reduced-motion) is "no-preference", whatever the machine says. */
 export const NO_REDUCED_MOTION = '--force-prefers-no-reduced-motion';
 
+/**
+ * A page's clock (performance.now) steps by a tenth of a millisecond, as on almost
+ * every computer. Where the processor does not say its time counter runs steadily,
+ * as on most virtual servers, Chrome on Windows tosses a coin at each start and
+ * half the time keeps a clock that steps by a whole millisecond: Google Chrome and
+ * Proteus on such a server both read 1 ms, where the same Proteus on a computer read
+ * 0.1. With this switch the kernel takes the fine clock on such a machine too, and
+ * passes the choice to its other processes; where the counter is steady it is
+ * already fine and the switch changes nothing.
+ */
+export const FINE_CLOCK = '--force-high-res-timeticks=enabled';
+
 /** Switches that each name a list, and of which Chrome keeps only the last one given. */
 const LIST_SWITCHES = [
   ['--enable-features', '--disable-features'],
@@ -546,6 +558,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
   // computer a profile claims does. A profile answers as most do. Asked for by hand
   // (--force-prefers-reduced-motion among the extra arguments) the other wins.
   args.push(NO_REDUCED_MOTION);
+  if ((paths.hostPlatform ?? process.platform) === 'win32') args.push(FINE_CLOCK);
   // The handshake must be that of the browser the profile claims to be (transportClaim.ts).
   const disabled = [...QUIET_DISABLED_FEATURES, ...shapeSwitches(claimOf(profile))];
   // Safari's handshake is reproduced for TLS over TCP and HTTP/2. Over QUIC the

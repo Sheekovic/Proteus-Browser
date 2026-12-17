@@ -171,10 +171,15 @@ Worth knowing before relying on it:
   capabilities were read back with both kinds of context.
   Up to 0.1.15 a profile whose WebGL or WebGPU was left "Real" showed there the
   software device as it is: WebGL named `Microsoft Basic Render Driver`, WebGPU had
-  no adapter, and video was not power-efficient. Read on 2026-12-14, one profile
-  behind one proxy passed everywhere on a server with an RTX 4060 and was refused
-  everywhere on one without a card. From 0.1.16 such a profile names its own card
-  wherever Proteus draws in software, and is left as it is on a machine with a card.
+  no adapter, and video was not power-efficient. From 0.1.16 such a profile names its
+  own card wherever Proteus draws in software, and is left as it is on a machine with
+  a card.
+  A virtual server may also give pages a coarser clock. Where the processor does not
+  say its time counter runs steadily, Chrome on Windows keeps, at every other start,
+  a clock that steps by 1 ms instead of 0.1 ms: Google Chrome and Proteus both read
+  1 ms on a Windows server without a card (2026-12-14), and 0.1 ms on one with an RTX
+  4060, drawing on the card or in software. From 0.1.16 the manager starts every
+  profile on Windows with the fine clock (`--force-high-res-timeticks=enabled`).
 - **Protected video depends on a browser installed on the machine.** Widevine's
   module may not be passed on with Proteus. When Chrome or Edge is installed, the
   manager copies theirs beside the kernel, which registers it (edit 0046): the key

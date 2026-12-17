@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { buildKernelArgs, buildKernelConfig, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, mergeFeatureSwitches, NO_REDUCED_MOTION } from '../src/kernelConfig.ts';
+import { buildKernelArgs, buildKernelConfig, CHROME_ONLY_FEATURES, CHROMIUM_ONLY_FEATURES, FINE_CLOCK, mergeFeatureSwitches, NO_REDUCED_MOTION } from '../src/kernelConfig.ts';
 import { Store } from '../src/store.ts';
 
 let dir: string;
@@ -42,6 +42,14 @@ test('a profile does not ask pages to keep still, unless asked to by hand', asyn
   assert.ok(buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
   const phone = await store.createProfile({ os: 'android' });
   assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c' }, []).includes(NO_REDUCED_MOTION));
+});
+
+test('on Windows a profile keeps the fine page clock, even on a virtual server', async () => {
+  const profile = await store.createProfile({ os: 'windows' });
+  assert.ok(buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []).includes(FINE_CLOCK));
+  const phone = await store.createProfile({ os: 'android' });
+  assert.ok(buildKernelArgs(phone, { userDataDir: 'u', configFile: 'c', hostPlatform: 'win32' }, []).includes(FINE_CLOCK));
+  assert.ok(!buildKernelArgs(profile, { userDataDir: 'u', configFile: 'c', hostPlatform: 'linux' }, []).includes(FINE_CLOCK));
 });
 
 test('blocked surfaces are switched off for the kernel, and only those', async () => {
