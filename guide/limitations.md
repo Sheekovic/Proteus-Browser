@@ -179,7 +179,11 @@ Worth knowing before relying on it:
   a clock that steps by 1 ms instead of 0.1 ms: Google Chrome and Proteus both read
   1 ms on a Windows server without a card (2026-12-14), and 0.1 ms on one with an RTX
   4060, drawing on the card or in software. From 0.1.16 the manager starts every
-  profile on Windows with the fine clock (`--force-high-res-timeticks=enabled`).
+  profile on Windows with the fine clock (`--force-high-res-timeticks=enabled`), but
+  the card-less server still read 1 ms after it: the clock is chosen the first time
+  anything asks the time, which can come before the switch is read. From 0.1.17 the
+  kernel itself takes the fine clock wherever Windows has a performance counter
+  (edit 0114).
 - **Protected video depends on a browser installed on the machine.** Widevine's
   module may not be passed on with Proteus. When Chrome or Edge is installed, the
   manager copies theirs beside the kernel, which registers it (edit 0046): the key
