@@ -1,0 +1,27 @@
+From 3c55645fe79d767266ea6efb5b1d5376ce7ba710 Mon Sep 17 00:00:00 2001
+From: Proteus <proteus@localhost>
+Date: Thu, 17 Dec 2026 18:39:30 +0000
+Subject: [PATCH 83/83] proteus: Proteus 0.1.17: the kernel takes the fine page
+ clock on any Windows machine (edit 0114)
+
+---
+ base/time/time_win.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/base/time/time_win.cc b/base/time/time_win.cc
+index e0056dc7f7..438352e4bf 100644
+--- a/base/time/time_win.cc
++++ b/base/time/time_win.cc
+@@ -592,6 +592,9 @@ void InitializeNowFunctionPointer() {
+ 
+     eligible_for_high_res_time_ticks =
+         cpu.has_non_stop_time_stamp_counter() || force_high_res_time_ticks;
++    // Proteus: see patch 0114. The fine clock wherever the counter works, also
++    // where the coin above was never tossed (no command line yet).
++    eligible_for_high_res_time_ticks = true;
+   }
+ 
+   const TimeTicksNowFunction now_function =
+-- 
+2.43.0
+

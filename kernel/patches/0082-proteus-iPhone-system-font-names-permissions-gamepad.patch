@@ -1,7 +1,7 @@
 From 4581383faf1d1922d246c28d71a791da2c7f5cba Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 17:48:17 +0000
-Subject: [PATCH 82/82] proteus: iPhone system font names, permissions,
+Subject: [PATCH 82/83] proteus: iPhone system font names, permissions,
  gamepads, clocks and recorder as Safari; Android WebRTC codecs; Mac dark
  selection colours, keyboard layout and WebGL formats
 
