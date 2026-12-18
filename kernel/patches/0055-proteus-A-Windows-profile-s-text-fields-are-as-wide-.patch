@@ -1,4 +1,4 @@
-From 08a8d012e0c4a2b33d5b47da928a85e78da9b814 Mon Sep 17 00:00:00 2001
+From 7b88671351bdd81216439899fcfae9b277f2707b Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 55/83] proteus: A Windows profile's text fields are as wide as
@@ -191,10 +191,10 @@ index d4b47753c8..518dba5658 100644
  
  void HitInnerEditorElement(const LayoutBox& box,
 diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
-index 9c390f1596..9e6fceb5fb 100644
+index 81f60a36e5..421d452bba 100644
 --- a/third_party/blink/renderer/core/layout/layout_box.cc
 +++ b/third_party/blink/renderer/core/layout/layout_box.cc
-@@ -197,6 +197,13 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
+@@ -198,6 +198,13 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
    if (layout_text_control::HasValidAvgCharWidth(*font)) {
      max_char_width = font->PrimaryFont()->MaxCharWidth();
    }

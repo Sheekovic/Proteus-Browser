@@ -1,4 +1,4 @@
-From 432db1a66da7fd967ba4530793852ae71eafd8b4 Mon Sep 17 00:00:00 2001
+From 616fc7350e0942ce4906028d28ba316c703c3db4 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 23/83] proteus: A profile of Safari shakes hands as Safari
@@ -55,7 +55,7 @@ index 80ad63488e..060795a3d3 100644
        time_func(&base::TimeTicks::Now) {
    enable_early_data =
 diff --git a/net/socket/ssl_client_socket_impl.cc b/net/socket/ssl_client_socket_impl.cc
-index 84c03f84e7..0642e27764 100644
+index 841133a422..37baded327 100644
 --- a/net/socket/ssl_client_socket_impl.cc
 +++ b/net/socket/ssl_client_socket_impl.cc
 @@ -17,6 +17,7 @@
@@ -84,7 +84,7 @@ index 84c03f84e7..0642e27764 100644
    if (!SSL_set1_group_ids(ssl_.get(), supported_groups.data(),
                            supported_groups.size())) {
      return ERR_UNEXPECTED;
-@@ -769,7 +778,8 @@ int SSLClientSocketImpl::Init() {
+@@ -772,7 +781,8 @@ int SSLClientSocketImpl::Init() {
  
    // Use BoringSSL defaults, but disable 3DES and HMAC-SHA1 ciphers in ECDSA.
    // These are the remaining CBC-mode ECDSA ciphers.
@@ -94,7 +94,7 @@ index 84c03f84e7..0642e27764 100644
  
    if (ssl_config_.require_ecdhe)
      command.append(":!kRSA");
-@@ -808,6 +818,34 @@ int SSLClientSocketImpl::Init() {
+@@ -811,6 +821,34 @@ int SSLClientSocketImpl::Init() {
                                        std::size(kVerifyPrefs))) {
      return ERR_UNEXPECTED;
    }
@@ -129,7 +129,7 @@ index 84c03f84e7..0642e27764 100644
  
    SSL_set_alps_use_new_codepoint(
        ssl_.get(),
-@@ -820,7 +858,8 @@ int SSLClientSocketImpl::Init() {
+@@ -823,7 +861,8 @@ int SSLClientSocketImpl::Init() {
  
      for (NextProto proto : ssl_config_.alpn_protos) {
        auto iter = ssl_config_.application_settings.find(proto);
@@ -139,7 +139,7 @@ index 84c03f84e7..0642e27764 100644
          const char* proto_string = NextProtoToString(proto);
          if (!SSL_add_application_settings(
                  ssl_.get(), reinterpret_cast<const uint8_t*>(proto_string),
-@@ -858,10 +897,10 @@ int SSLClientSocketImpl::Init() {
+@@ -861,10 +900,10 @@ int SSLClientSocketImpl::Init() {
      return rv;
    }
  
@@ -152,7 +152,7 @@ index 84c03f84e7..0642e27764 100644
      if (!SSL_set1_requested_trust_anchors(
              ssl_.get(), ssl_config_.trust_anchor_ids->data(),
              ssl_config_.trust_anchor_ids->size())) {
-@@ -876,7 +915,8 @@ int SSLClientSocketImpl::Init() {
+@@ -879,7 +918,8 @@ int SSLClientSocketImpl::Init() {
    }
  
    // Configure BoringSSL to ask for server padding, if provided.
@@ -162,7 +162,7 @@ index 84c03f84e7..0642e27764 100644
      SSL_set_server_padding_request(
          ssl_.get(), ssl_config_.server_padding_to_request.value());
    }
-@@ -1816,6 +1856,9 @@ int SSLClientSocketImpl::MapLastOpenSSLError(
+@@ -1819,6 +1859,9 @@ int SSLClientSocketImpl::MapLastOpenSSLError(
  }
  
  int SSLClientSocketImpl::ConfigureEch() {

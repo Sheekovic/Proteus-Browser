@@ -1,4 +1,4 @@
-From b0007bc61ca646be75ad63f58382ca91d46b439f Mon Sep 17 00:00:00 2001
+From 25baed8905a2f6e8511f696059b616941632001e Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 37/83] proteus: A profile run without a window reads as it
@@ -12,10 +12,10 @@ Subject: [PATCH 37/83] proteus: A profile run without a window reads as it
  4 files changed, 74 insertions(+), 14 deletions(-)
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index da5eb3f11b..d804a266dc 100644
+index 3f1252231b..fd441393d5 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3115,6 +3115,11 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3117,6 +3117,11 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
      command_line->AppendSwitchASCII(base::proteus::kConfigDataSwitch,
                                      proteus_config.serialized);
    }
@@ -94,10 +94,10 @@ index c7c4e9a2cb..d525f47f9a 100644
        frame->GetPage()->GetChromeClient().GetScreenInfo(*frame)));
  }
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index fee99e7ab9..bd4ddc7a4f 100644
+index 7bc4dd6336..6a014ccffc 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1828,6 +1828,21 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
+@@ -1818,6 +1818,21 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
    return gfx::Vector2d(window.x() - x, window.y() - y);
  }
  
@@ -119,7 +119,7 @@ index fee99e7ab9..bd4ddc7a4f 100644
  // Proteus: where the page's area is on the machine's screen, in the machine's
  // units; empty for a frame whose page's main frame is in another process.
  static gfx::Rect ProteusViewOnScreen(LocalFrame* frame) {
-@@ -1884,14 +1899,22 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
+@@ -1874,14 +1889,22 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
    }
    // Along one axis, from the window's edge: the machine's units up to the
    // page's area, the page's pixels inside it, the machine's again after it.
@@ -147,7 +147,7 @@ index fee99e7ab9..bd4ddc7a4f 100644
  }
  
  // Proteus: the window's size as a page reads it: its bars, which are drawn at
-@@ -1906,18 +1929,20 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
+@@ -1896,18 +1919,20 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
        frame->GetPage()->GetChromeClient().RootWindowRect(*frame);
    const float scale = ProteusScreenScale();
    const gfx::Rect view = ProteusViewOnScreen(frame);

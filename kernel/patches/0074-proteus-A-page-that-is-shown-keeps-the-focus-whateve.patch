@@ -1,4 +1,4 @@
-From 5b31fc913f50fbf4cf0b4212a52febb13c13878d Mon Sep 17 00:00:00 2001
+From e62480ed2c38f4d718bed1308b3b300f78735dcb Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 74/83] proteus: A page that is shown keeps the focus, whatever

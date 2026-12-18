@@ -1,4 +1,4 @@
-From 018ccba808717d19a7e53f502b8cbf76e847d1d7 Mon Sep 17 00:00:00 2001
+From 958e7789a3924f6353fd17946ba7bcb0a524d656 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 03/83] proteus: WebGL identity and readPixels noise
@@ -8,7 +8,7 @@ Subject: [PATCH 03/83] proteus: WebGL identity and readPixels noise
  1 file changed, 46 insertions(+), 1 deletion(-)
 
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 44aa417551..bcd0ff7545 100644
+index afc98792b6..d014e80553 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 @@ -30,6 +30,9 @@
@@ -37,7 +37,7 @@ index 44aa417551..bcd0ff7545 100644
  #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
  #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
  #include "third_party/blink/renderer/platform/graphics/paint/paint_record_builder.h"
-@@ -4358,6 +4363,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+@@ -4355,6 +4360,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
        return ScriptValue::CreateNull(script_state->GetIsolate());
      case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
        if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
@@ -50,7 +50,7 @@ index 44aa417551..bcd0ff7545 100644
          return WebGLAny(script_state,
                          String(ContextGL()->GetString(GL_RENDERER)));
        }
-@@ -4367,6 +4378,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+@@ -4364,6 +4375,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
        return ScriptValue::CreateNull(script_state->GetIsolate());
      case WebGLDebugRendererInfo::kUnmaskedVendorWebgl:
        if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
@@ -63,7 +63,7 @@ index 44aa417551..bcd0ff7545 100644
          return WebGLAny(script_state,
                          String(ContextGL()->GetString(GL_VENDOR)));
        }
-@@ -5514,7 +5531,35 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
+@@ -5502,7 +5519,35 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
      if (!binder.Succeeded()) {
        return;
      }

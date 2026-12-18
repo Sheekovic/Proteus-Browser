@@ -1,4 +1,4 @@
-From e40cd71a297f09c5ff7ce4c429bf8c2c25250cd0 Mon Sep 17 00:00:00 2001
+From d5b2c8193651e14d8e11ad9e8c02163300c85553 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 05/83] proteus: User agent, client hints, navigator.platform

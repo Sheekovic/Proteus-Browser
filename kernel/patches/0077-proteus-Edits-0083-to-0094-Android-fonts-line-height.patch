@@ -1,4 +1,4 @@
-From f0c4761d005058676b35a3dbdb84ea671a9fa0fe Mon Sep 17 00:00:00 2001
+From 94fd4f537533601b48c0e61666a79c0fc16ce579 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 01:27:05 +0000
 Subject: [PATCH 77/83] proteus: Edits 0083 to 0094: Android fonts, line
@@ -14,7 +14,6 @@ Subject: [PATCH 77/83] proteus: Edits 0083 to 0094: Android fonts, line
  .../contexts/nfc_permission_context.cc        | 22 ++++-
  .../keyboard_lock_service_impl.cc             |  8 ++
  .../native_extension_bindings_system.cc       |  8 ++
- third_party/angle                             |  2 +-
  .../blink/renderer/core/css/media_values.cc   |  6 ++
  .../css/resolver/style_builder_converter.cc   | 18 ++++
  .../core/frame/screen_metrics_emulator.cc     | 12 +++
@@ -31,7 +30,7 @@ Subject: [PATCH 77/83] proteus: Edits 0083 to 0094: Android fonts, line
  .../renderer/platform/fonts/font_metrics.cc   | 41 +++++++++
  .../renderer/platform/fonts/font_metrics.h    |  6 ++
  .../platform/fonts/simple_font_data.cc        |  3 +
- 25 files changed, 360 insertions(+), 11 deletions(-)
+ 24 files changed, 359 insertions(+), 10 deletions(-)
 
 diff --git a/base/i18n/icu_util.cc b/base/i18n/icu_util.cc
 index ebcbcaade9..9bf7e65351 100644
@@ -169,10 +168,10 @@ index e04e456feb..40566a127b 100644
  
  // A fetch that a page started: its request is kept, unanswered, and the profile
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index bc208aa1e2..9c2e7e5ee9 100644
+index a7d4f28979..32a4721201 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3116,6 +3116,15 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3118,6 +3118,15 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
      command_line->AppendSwitchASCII(base::proteus::kConfigDataSwitch,
                                      proteus_config.serialized);
    }
@@ -288,13 +287,6 @@ index e10caa23e2..ccefcc51fb 100644
        if (context->GetAvailability(feature_name).is_available()) {
          // chrome.app is exposed to all webpages, we ignore it for this check.
          if (feature_name != "app") {
-diff --git a/third_party/angle b/third_party/angle
-index 2ec7b6db14..1e0ddc2d54 160000
---- a/third_party/angle
-+++ b/third_party/angle
-@@ -1 +1 @@
--Subproject commit 2ec7b6db14f29fe82a4e69f8037811717b9cd92f
-+Subproject commit 1e0ddc2d543c1ae9a0bed6d093677f626f56e1eb
 diff --git a/third_party/blink/renderer/core/css/media_values.cc b/third_party/blink/renderer/core/css/media_values.cc
 index 8579f4f93f..47b7753bd7 100644
 --- a/third_party/blink/renderer/core/css/media_values.cc
@@ -513,10 +505,10 @@ index 518dba5658..e484ed049e 100644
  void HitInnerEditorElement(const LayoutBox& box,
                             HTMLElement& inner_editor,
 diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
-index 9e6fceb5fb..2bf4297b70 100644
+index 421d452bba..6c928766f3 100644
 --- a/third_party/blink/renderer/core/layout/layout_box.cc
 +++ b/third_party/blink/renderer/core/layout/layout_box.cc
-@@ -177,6 +177,12 @@ LayoutUnit TextAreaIntrinsicInlineSize(const HTMLTextAreaElement& textarea,
+@@ -178,6 +178,12 @@ LayoutUnit TextAreaIntrinsicInlineSize(const HTMLTextAreaElement& textarea,
      scrollbar_thickness = layout_text_control::ScrollbarThickness(box);
    }
  
@@ -529,7 +521,7 @@ index 9e6fceb5fb..2bf4297b70 100644
    return LayoutUnit(ceilf(layout_text_control::GetAvgCharWidth(style) *
                            textarea.cols())) +
           scrollbar_thickness;
-@@ -210,6 +216,9 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
+@@ -211,6 +217,9 @@ LayoutUnit TextFieldIntrinsicInlineSize(const HTMLInputElement& input,
      float_result += max_char_width - char_width;
  
    LayoutUnit result(ceilf(float_result));

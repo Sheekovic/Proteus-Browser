@@ -1,4 +1,4 @@
-From 60f0c264c0c57235740fc87839ef5b510b04a3f7 Mon Sep 17 00:00:00 2001
+From 8a62580e02c3b58fa5113503539afbbc7ffba7c6 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:02:10 +0000
 Subject: [PATCH] proteus: The kernel moves to Chrome 159.0.8154.59
@@ -67,7 +67,7 @@ index cf76ce5bae5..f115dd66c86 100644
    ScriptCompiler::CompilationDetails compilation_details;
    return Compiler::GetSharedFunctionInfoForScript(
 diff --git a/src/execution/isolate.cc b/src/execution/isolate.cc
-index cecce29db95..a9620e09fbd 100644
+index 7067971e89c..7e830311a0c 100644
 --- a/src/execution/isolate.cc
 +++ b/src/execution/isolate.cc
 @@ -973,6 +973,22 @@ int GetGeneratorBytecodeOffset(

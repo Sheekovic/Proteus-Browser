@@ -1,4 +1,4 @@
-From 0bc8e18f3901399bdbac5e1f8aed513d2c29db85 Mon Sep 17 00:00:00 2001
+From 7a17e703357b9ec8dee8d489643371bae1a1a405 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 29/83] proteus: What goes beyond a limit of the profile's
@@ -11,7 +11,7 @@ Subject: [PATCH 29/83] proteus: What goes beyond a limit of the profile's
  3 files changed, 49 insertions(+)
 
 diff --git a/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
-index f9a3507e1d..2a9237d360 100644
+index f6fa24a8d3..9989983f35 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
 @@ -8,6 +8,7 @@
@@ -46,7 +46,7 @@ index f9a3507e1d..2a9237d360 100644
    bound_indexed_uniform_buffers_.clear();
    bound_indexed_uniform_buffers_.resize(max_uniform_buffer_bindings);
  
-@@ -1099,6 +1103,12 @@ void WebGL2RenderingContextBase::renderbufferStorageMultisample(
+@@ -1104,6 +1108,12 @@ void WebGL2RenderingContextBase::renderbufferStorageMultisample(
    }
    if (!ValidateSize("renderbufferStorage", width, height))
      return;
@@ -60,7 +60,7 @@ index f9a3507e1d..2a9237d360 100644
      SynthesizeGLError(GL_INVALID_VALUE, function_name, "samples < 0");
      return;
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 7aa210e597..f4b98e3e6e 100644
+index 610b6e9b3e..20c20c79b9 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 @@ -1487,6 +1487,7 @@ WebGLRenderingContextBase::WebGLRenderingContextBase(
@@ -114,7 +114,7 @@ index 7aa210e597..f4b98e3e6e 100644
    // These two values from EXT_draw_buffers are lazily queried.
    max_draw_buffers_ = 0;
    max_color_attachments_ = 0;
-@@ -4050,6 +4058,21 @@ ScriptValue WebGLRenderingContextBase::ProteusForceParameter(
+@@ -4047,6 +4055,21 @@ ScriptValue WebGLRenderingContextBase::ProteusForceParameter(
    return stock;
  }
  
@@ -136,7 +136,7 @@ index 7aa210e597..f4b98e3e6e 100644
  static bool ProteusExtensionHidden(bool webgl2, const String& name) {
    const base::proteus::Config::WebGLCaps& caps = ProteusCaps(webgl2);
    if (!caps.has_extensions) {
-@@ -5732,6 +5755,12 @@ void WebGLRenderingContextBase::renderbufferStorage(GLenum target,
+@@ -5720,6 +5743,12 @@ void WebGLRenderingContextBase::renderbufferStorage(GLenum target,
    }
    if (!ValidateSize(function_name, width, height))
      return;
@@ -149,7 +149,7 @@ index 7aa210e597..f4b98e3e6e 100644
    RenderbufferStorageImpl(target, 0, internalformat, width, height,
                            function_name);
    ApplyDepthAndStencilTest();
-@@ -9579,6 +9608,8 @@ GLint WebGLRenderingContextBase::MaxDrawBuffers() {
+@@ -9565,6 +9594,8 @@ GLint WebGLRenderingContextBase::MaxDrawBuffers() {
    if (!max_color_attachments_)
      ContextGL()->GetIntegerv(GL_MAX_COLOR_ATTACHMENTS_EXT,
                               &max_color_attachments_);
@@ -158,7 +158,7 @@ index 7aa210e597..f4b98e3e6e 100644
    // WEBGL_draw_buffers requires MAX_COLOR_ATTACHMENTS >= MAX_DRAW_BUFFERS.
    return std::min(max_draw_buffers_, max_color_attachments_);
  }
-@@ -9590,6 +9621,7 @@ GLint WebGLRenderingContextBase::MaxColorAttachments() {
+@@ -9576,6 +9607,7 @@ GLint WebGLRenderingContextBase::MaxColorAttachments() {
    if (!max_color_attachments_)
      ContextGL()->GetIntegerv(GL_MAX_COLOR_ATTACHMENTS_EXT,
                               &max_color_attachments_);
@@ -167,7 +167,7 @@ index 7aa210e597..f4b98e3e6e 100644
  }
  
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
-index 04442c5edb..f0e463b4db 100644
+index 0edb5a935c..ea23322412 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
 @@ -32,6 +32,7 @@

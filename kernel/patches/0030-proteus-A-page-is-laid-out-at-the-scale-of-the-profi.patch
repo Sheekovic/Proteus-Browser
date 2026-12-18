@@ -1,4 +1,4 @@
-From 857876218e7cd1acaeb057896a78146b42e0a0f8 Mon Sep 17 00:00:00 2001
+From d9f3715f5b288546682434c866d6b540f56f318c Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 30/83] proteus: A page is laid out at the scale of the
@@ -160,10 +160,10 @@ index 8b52967c36..4062be7b65 100644
    auto selection_rect = gfx::ScaleToEnclosingRect(local_selection_rect,
                                                    1.f / device_scale_factor);
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index fa6f2886dd..4b3c01d342 100644
+index 895f861b21..b007367a15 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1717,7 +1717,7 @@ int LocalDOMWindow::outerHeight() const {
+@@ -1707,7 +1707,7 @@ int LocalDOMWindow::outerHeight() const {
          lroundf(chrome_client.RootWindowRect(*frame).height() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -172,7 +172,7 @@ index fa6f2886dd..4b3c01d342 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      height = static_cast<int>(lroundf(
          height * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1749,7 +1749,7 @@ int LocalDOMWindow::outerWidth() const {
+@@ -1739,7 +1739,7 @@ int LocalDOMWindow::outerWidth() const {
          lroundf(chrome_client.RootWindowRect(*frame).width() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -181,7 +181,7 @@ index fa6f2886dd..4b3c01d342 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      width = static_cast<int>(lroundf(
          width * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1828,6 +1828,98 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
+@@ -1818,6 +1818,98 @@ gfx::Vector2d LocalDOMWindow::ProteusScreenShift() const {
    return gfx::Vector2d(window.x() - x, window.y() - y);
  }
  
@@ -280,7 +280,7 @@ index fa6f2886dd..4b3c01d342 100644
  int LocalDOMWindow::screenX() const {
    LocalFrame* frame = GetFrame();
    if (!frame) {
-@@ -1845,8 +1937,10 @@ int LocalDOMWindow::screenX() const {
+@@ -1835,8 +1927,10 @@ int LocalDOMWindow::screenX() const {
          lroundf(chrome_client.RootWindowRect(*frame).x() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -293,7 +293,7 @@ index fa6f2886dd..4b3c01d342 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      screenX = static_cast<int>(lroundf(
          screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1871,8 +1965,10 @@ int LocalDOMWindow::screenY() const {
+@@ -1861,8 +1955,10 @@ int LocalDOMWindow::screenY() const {
          lroundf(chrome_client.RootWindowRect(*frame).y() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -307,7 +307,7 @@ index fa6f2886dd..4b3c01d342 100644
      screenY = static_cast<int>(lroundf(
          screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
-index e45cf023a7..d4498af9d5 100644
+index b82b2d0047..e8138eff3a 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.h
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.h
 @@ -40,6 +40,8 @@
@@ -319,7 +319,7 @@ index e45cf023a7..d4498af9d5 100644
  #include "ui/gfx/geometry/vector2d.h"
  #include "third_party/blink/renderer/core/dom/document.h"
  #include "third_party/blink/renderer/core/dom/events/event_target.h"
-@@ -302,6 +304,12 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+@@ -301,6 +303,12 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
    // Proteus: how far the place a page is told lies from the real one, for a
    // profile with a screen of its own (see local_dom_window.cc).
    gfx::Vector2d ProteusScreenShift() const;
@@ -333,7 +333,7 @@ index e45cf023a7..d4498af9d5 100644
    int screenTop() const { return screenY(); }
    double scrollX() const;
 diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
-index 64d0e9b015..2863591a50 100644
+index 9804aa2011..5da9e3b0d1 100644
 --- a/third_party/blink/renderer/core/frame/local_frame.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame.cc
 @@ -1928,6 +1928,11 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
@@ -348,7 +348,7 @@ index 64d0e9b015..2863591a50 100644
  double LocalFrame::DevicePixelRatio() const {
    if (!page_) {
      return 0;
-@@ -3712,8 +3717,7 @@ void LocalFrame::UpdateWindowControlsOverlay(
+@@ -3705,8 +3710,7 @@ void LocalFrame::UpdateWindowControlsOverlay(
    // window control overlay.
    LocalFrame& local_frame_root = LocalFrameRoot();
    const float window_to_viewport_factor =
@@ -359,10 +359,10 @@ index 64d0e9b015..2863591a50 100644
    const float scale_factor = zoom_factor / window_to_viewport_factor;
    gfx::Rect window_controls_overlay_rect =
 diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/blink/renderer/core/frame/local_frame.h
-index e0244fb02f..436c34f63b 100644
+index 2a1bea457f..4e4f49ec27 100644
 --- a/third_party/blink/renderer/core/frame/local_frame.h
 +++ b/third_party/blink/renderer/core/frame/local_frame.h
-@@ -455,6 +455,9 @@ class CORE_EXPORT LocalFrame final
+@@ -453,6 +453,9 @@ class CORE_EXPORT LocalFrame final
  
    void SetLayoutZoomFactor(float);
    float LayoutZoomFactor() const { return layout_zoom_factor_; }

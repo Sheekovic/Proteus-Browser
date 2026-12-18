@@ -1,4 +1,4 @@
-From 3d671e0c0626d35e5260c0271ec110f6c5337d7c Mon Sep 17 00:00:00 2001
+From 4c188b3a3ffa4c261bdc4ae0e61847cc0f0ff097 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 40/83] proteus: On a Windows machine without a graphics card,

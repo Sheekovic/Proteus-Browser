@@ -1,4 +1,4 @@
-From 28658da59b272ff90d95b2e0a9130393eb9659d3 Mon Sep 17 00:00:00 2001
+From f816091fad5d4b9680df53736734dce556cbe83b Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 28/83] proteus: A profile with a screen of its own has that
@@ -36,7 +36,7 @@ index 7f9b51bb4d..f1ab5544b7 100644
    initializer->setScreenY(screen_point.y());
    initializer->setClientX(client_point.x());
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index 02f36e5304..fa6f2886dd 100644
+index 89ce52fd86..895f861b21 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
 @@ -26,11 +26,13 @@
@@ -53,7 +53,7 @@ index 02f36e5304..fa6f2886dd 100644
  #include "base/metrics/histogram_macros.h"
  #include "base/task/single_thread_task_runner.h"
  #include "base/trace_event/trace_id_helper.h"
-@@ -1806,6 +1808,26 @@ int LocalDOMWindow::innerWidth() const {
+@@ -1796,6 +1798,26 @@ int LocalDOMWindow::innerWidth() const {
                                            GetFrame()->LayoutZoomFactor());
  }
  
@@ -80,7 +80,7 @@ index 02f36e5304..fa6f2886dd 100644
  int LocalDOMWindow::screenX() const {
    LocalFrame* frame = GetFrame();
    if (!frame) {
-@@ -1823,7 +1845,8 @@ int LocalDOMWindow::screenX() const {
+@@ -1813,7 +1835,8 @@ int LocalDOMWindow::screenX() const {
          lroundf(chrome_client.RootWindowRect(*frame).x() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -90,7 +90,7 @@ index 02f36e5304..fa6f2886dd 100644
    if (document() && document()->TextScaleMetaTagPresent()) {
      screenX = static_cast<int>(lroundf(
          screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
-@@ -1848,7 +1871,8 @@ int LocalDOMWindow::screenY() const {
+@@ -1838,7 +1861,8 @@ int LocalDOMWindow::screenY() const {
          lroundf(chrome_client.RootWindowRect(*frame).y() *
                  chrome_client.GetScreenInfo(*frame).device_scale_factor));
    }
@@ -101,7 +101,7 @@ index 02f36e5304..fa6f2886dd 100644
      screenY = static_cast<int>(lroundf(
          screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
-index 1540c489fa..e45cf023a7 100644
+index 165180f4a0..b82b2d0047 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.h
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.h
 @@ -40,6 +40,7 @@
@@ -112,7 +112,7 @@ index 1540c489fa..e45cf023a7 100644
  #include "third_party/blink/renderer/core/dom/document.h"
  #include "third_party/blink/renderer/core/dom/events/event_target.h"
  #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
-@@ -298,6 +299,9 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+@@ -297,6 +298,9 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
    int innerWidth() const;
    int screenX() const;
    int screenY() const;

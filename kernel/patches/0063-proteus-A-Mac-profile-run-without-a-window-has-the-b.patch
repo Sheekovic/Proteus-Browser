@@ -1,4 +1,4 @@
-From 0c042cd45fd3b25bc28fd05498b89a200eef5ca6 Mon Sep 17 00:00:00 2001
+From efb324939d2e83a631542b148c7fa002bdd7e7d0 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 63/83] proteus: A Mac profile run without a window has the
@@ -9,10 +9,10 @@ Subject: [PATCH 63/83] proteus: A Mac profile run without a window has the
  1 file changed, 5 insertions(+)
 
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index bd4ddc7a4f..b09f844c33 100644
+index 6a014ccffc..447166eabe 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1839,6 +1839,11 @@ static bool ProteusWithoutWindow() {
+@@ -1829,6 +1829,11 @@ static bool ProteusWithoutWindow() {
  }
  
  static gfx::Size ProteusWindowBars(float ratio) {

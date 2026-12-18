@@ -1,4 +1,4 @@
-From f234e94a0119e4f5dbbd3880109ce4506560ed7c Mon Sep 17 00:00:00 2001
+From 3817b20002567cfdb485decb5ed59c380d90df15 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 34/83] proteus: The sizes and places a page gives a window are
@@ -11,10 +11,10 @@ Subject: [PATCH 34/83] proteus: The sizes and places a page gives a window are
  3 files changed, 63 insertions(+), 5 deletions(-)
 
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index 4b3c01d342..fee99e7ab9 100644
+index b007367a15..7bc4dd6336 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1920,6 +1920,39 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
+@@ -1910,6 +1910,39 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
            AdjustForAbsoluteZoom::AdjustInt(area.height(), ratio));
  }
  
@@ -54,7 +54,7 @@ index 4b3c01d342..fee99e7ab9 100644
  int LocalDOMWindow::screenX() const {
    LocalFrame* frame = GetFrame();
    if (!frame) {
-@@ -2246,7 +2279,7 @@ void LocalDOMWindow::moveBy(int x, int y) const {
+@@ -2236,7 +2269,7 @@ void LocalDOMWindow::moveBy(int x, int y) const {
    LocalFrame* frame = GetFrame();
    ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
    gfx::Rect window_rect = chrome_client.RootWindowRect(*frame);
@@ -63,7 +63,7 @@ index 4b3c01d342..fee99e7ab9 100644
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
      chrome_client.MoveWindowTo(window_rect.origin(), *frame);
    } else {
-@@ -2262,10 +2295,10 @@ void LocalDOMWindow::moveTo(int x, int y) const {
+@@ -2252,10 +2285,10 @@ void LocalDOMWindow::moveTo(int x, int y) const {
    LocalFrame* frame = GetFrame();
    ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
@@ -76,7 +76,7 @@ index 4b3c01d342..fee99e7ab9 100644
      chrome_client.SetWindowRect(window_rect, *frame);
    }
  }
-@@ -2280,7 +2313,8 @@ void LocalDOMWindow::resizeBy(int x,
+@@ -2270,7 +2303,8 @@ void LocalDOMWindow::resizeBy(int x,
    LocalFrame* frame = GetFrame();
    ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
    gfx::Rect fr = chrome_client.RootWindowRect(*frame);
@@ -86,7 +86,7 @@ index 4b3c01d342..fee99e7ab9 100644
    if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
      chrome_client.ResizeWindowTo(dest, *frame);
    } else {
-@@ -2297,7 +2331,7 @@ void LocalDOMWindow::resizeTo(int width,
+@@ -2287,7 +2321,7 @@ void LocalDOMWindow::resizeTo(int width,
  
    LocalFrame* frame = GetFrame();
    ChromeClient& chrome_client = frame->GetPage()->GetChromeClient();
@@ -96,10 +96,10 @@ index 4b3c01d342..fee99e7ab9 100644
      chrome_client.ResizeWindowTo(dest, *frame);
    } else {
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.h b/third_party/blink/renderer/core/frame/local_dom_window.h
-index d4498af9d5..c6c89ff37d 100644
+index e8138eff3a..4ddfedc7e2 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.h
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.h
-@@ -310,6 +310,11 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
+@@ -309,6 +309,11 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
    float ProteusScreenScale() const;
    gfx::PointF ProteusScreenPoint(const gfx::PointF& real) const;
    gfx::SizeF ProteusOuterSize() const;

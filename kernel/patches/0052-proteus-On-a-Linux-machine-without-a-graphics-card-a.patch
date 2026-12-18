@@ -1,4 +1,4 @@
-From fc5411236426c4f9d73368e4195960e11611cc12 Mon Sep 17 00:00:00 2001
+From bf5a674e860230e937a1f056da069543076d24b1 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 52/83] proteus: On a Linux machine without a graphics card, a

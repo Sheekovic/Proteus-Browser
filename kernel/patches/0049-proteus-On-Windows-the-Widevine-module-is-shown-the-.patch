@@ -1,4 +1,4 @@
-From 83d4cdbdba6f8ab913d577e5394e114ba5d99bde Mon Sep 17 00:00:00 2001
+From eb4a48207445fcffe86ded75bbae2013d5bce454 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 49/83] proteus: On Windows the Widevine module is shown the

@@ -1,4 +1,4 @@
-From 7f065a694055601b1399839e6a60237704bc9794 Mon Sep 17 00:00:00 2001
+From 0ee0d2534d824aca3452644011ca5d413b4b2445 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 22:10:24 +0000
 Subject: [PATCH 76/83] proteus: A Mac profile has the bars of a Mac's window
@@ -9,10 +9,10 @@ Subject: [PATCH 76/83] proteus: A Mac profile has the bars of a Mac's window
  1 file changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index b09f844c33..fd2cbc72a7 100644
+index 447166eabe..820ee42097 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1838,6 +1838,17 @@ static bool ProteusWithoutWindow() {
+@@ -1828,6 +1828,17 @@ static bool ProteusWithoutWindow() {
    return without && config.screen && !config.mobile;
  }
  
@@ -30,7 +30,7 @@ index b09f844c33..fd2cbc72a7 100644
  static gfx::Size ProteusWindowBars(float ratio) {
    // Proteus: see patch 0068. A Mac's window: no frame, 87 points of tabs and
    // toolbar.
-@@ -1912,7 +1923,7 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
+@@ -1902,7 +1913,7 @@ gfx::PointF LocalDOMWindow::ProteusScreenPoint(const gfx::PointF& real) const {
    // Without a window the page begins where it would in one.
    float left = view.x() - window.x();
    float top = view.y() - window.y();
@@ -39,7 +39,7 @@ index b09f844c33..fd2cbc72a7 100644
      const gfx::Size bars = ProteusWindowBars(
          frame->ProteusMachineScale() / std::max(scale, 0.01f));
      left = bars.width() / 2;
-@@ -1934,7 +1945,8 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
+@@ -1924,7 +1935,8 @@ gfx::SizeF LocalDOMWindow::ProteusOuterSize() const {
        frame->GetPage()->GetChromeClient().RootWindowRect(*frame);
    const float scale = ProteusScreenScale();
    const gfx::Rect view = ProteusViewOnScreen(frame);

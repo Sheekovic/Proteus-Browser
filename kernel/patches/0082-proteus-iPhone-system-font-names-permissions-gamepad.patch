@@ -1,4 +1,4 @@
-From 4581383faf1d1922d246c28d71a791da2c7f5cba Mon Sep 17 00:00:00 2001
+From 2c7df6f03f85c4898c3f48dffadd20c4bbeac720 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Thu, 10 Dec 2026 17:48:17 +0000
 Subject: [PATCH 82/83] proteus: iPhone system font names, permissions,
@@ -352,10 +352,10 @@ index 191c2f2a06..036643ef20 100644
        std::move(result), std::move(descriptor));
    if (listener)
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 4630954bce..1f71669d69 100644
+index 9092a61d00..f920bd51e1 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-@@ -4857,6 +4857,51 @@ WebGLRenderingContextBase::getSupportedExtensions() {
+@@ -4854,6 +4854,51 @@ WebGLRenderingContextBase::getSupportedExtensions() {
      }
    }
  

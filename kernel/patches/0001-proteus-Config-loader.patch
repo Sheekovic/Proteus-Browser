@@ -1,4 +1,4 @@
-From 0e01a34301b04af4440da5f8b83edd447f251261 Mon Sep 17 00:00:00 2001
+From 2680448c8ea605a397844a044de4f711370cb33d Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 01/83] proteus: Config loader
@@ -7162,7 +7162,7 @@ znQqlCqfV8suZquLCsY~wELsFdMQ^S0Rc)z$&eP7r8*ly(1f?xbRh|*b00000NkvXX
 Hu0mjf2Vv2I
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 2437a87460..da5eb3f11b 100644
+index 1289aceab0..3f1252231b 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -43,6 +43,7 @@
@@ -7173,7 +7173,7 @@ index 2437a87460..da5eb3f11b 100644
  #include "base/stl_util.h"
  #include "base/strings/strcat.h"
  #include "base/strings/string_number_conversions.h"
-@@ -3107,6 +3108,13 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3109,6 +3110,13 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
      base::CommandLine* command_line,
      int child_process_id) {
    crash_keys::AppendStringAnnotationsCommandLineSwitch(command_line);

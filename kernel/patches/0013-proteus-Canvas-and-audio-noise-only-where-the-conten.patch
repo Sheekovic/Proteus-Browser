@@ -1,4 +1,4 @@
-From e3b7f2849d7b9f3806303cc73ae5a1ad83ee9deb Mon Sep 17 00:00:00 2001
+From a7eba5e8eda14a7e3cbcc80b0ad719a8f87c5726 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 13/83] proteus: Canvas and audio noise only where the content
@@ -87,10 +87,10 @@ index ef273796db..0e2daafad7 100644
    virtual bool IsComposited() const = 0;
  
 diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-index 477e394268..b67352ba54 100644
+index 78236afd8c..005651964f 100644
 --- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
 +++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-@@ -1481,7 +1481,9 @@ String HTMLCanvasElement::ToDataURLInternal(
+@@ -1484,7 +1484,9 @@ String HTMLCanvasElement::ToDataURLInternal(
    scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
    if (image_bitmap) {
      std::unique_ptr<ImageDataBuffer> data_buffer =
@@ -101,7 +101,7 @@ index 477e394268..b67352ba54 100644
      if (!data_buffer)
        return String("data:,");
  
-@@ -1582,7 +1584,9 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+@@ -1585,7 +1587,9 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
        ImageEncoderUtils::ToEncodingMimeType(mime_type);
  
    CanvasAsyncBlobCreator* async_creator = nullptr;
@@ -147,7 +147,7 @@ index 5f1c6f5ed3..ab9e358891 100644
      auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
          script_state, exception_state.GetContext());
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-index e8d91dcb14..c507524aa6 100644
+index c94515dee8..1e4736e535 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 @@ -1154,6 +1154,7 @@ void BaseRenderingContext2D::UpdateRecordingLimits(bool is_graphite) {
@@ -294,7 +294,7 @@ index 7b6c76eb82..d7d78cd44e 100644
    // BaseRenderingContext2D.
    CanvasRenderingContext::LostContextMode context_lost_mode_{
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
-index 08ca839c3d..54ad5c951e 100644
+index 8b40a493d3..8774b88b31 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.cc
 @@ -494,6 +494,7 @@ MemoryManagedPaintCanvas* CanvasRenderingContext2D::GetOrCreatePaintCanvas() {

@@ -1,4 +1,4 @@
-From e9e9afe4159cfe47f62070049a43e9f39edea7ee Mon Sep 17 00:00:00 2001
+From 26fb970c525622188c3a66ad00f74cd8fb50f832 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 14/83] proteus: CSS generic font families keep resolving to

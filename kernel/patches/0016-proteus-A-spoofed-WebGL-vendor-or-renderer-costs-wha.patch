@@ -1,4 +1,4 @@
-From 0c20ea7bcf50f9f5239e1152c57bac7f3324b531 Mon Sep 17 00:00:00 2001
+From 6c39e97798a394e22809d8571debc2ac55bcdec1 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 16/83] proteus: A spoofed WebGL vendor or renderer costs what
@@ -9,10 +9,10 @@ Subject: [PATCH 16/83] proteus: A spoofed WebGL vendor or renderer costs what
  1 file changed, 2 insertions(+)
 
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index bcd0ff7545..37acdb2cef 100644
+index d014e80553..869aa6c820 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-@@ -4366,6 +4366,7 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+@@ -4363,6 +4363,7 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
          if (const std::string& forced =
                  base::proteus::GetConfig().webgl_renderer;
              !forced.empty()) {
@@ -20,7 +20,7 @@ index bcd0ff7545..37acdb2cef 100644
            return WebGLAny(script_state,
                            String::FromUtf8(base::as_byte_span(forced)));
          }
-@@ -4381,6 +4382,7 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+@@ -4378,6 +4379,7 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
          if (const std::string& forced =
                  base::proteus::GetConfig().webgl_vendor;
              !forced.empty()) {

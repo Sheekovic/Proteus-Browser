@@ -1,4 +1,4 @@
-From 3f6afce2ee9d569b3fd4678ace768c4468461fea Mon Sep 17 00:00:00 2001
+From 40edb9514bd5cd6b17fe604981ffa4ea82f51500 Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 04/83] proteus: Offline audio noise

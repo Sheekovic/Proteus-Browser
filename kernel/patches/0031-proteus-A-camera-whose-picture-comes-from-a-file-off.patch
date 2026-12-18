@@ -1,4 +1,4 @@
-From 38ca222ab4089e03eb2bf0c41e63e51997e6be53 Mon Sep 17 00:00:00 2001
+From b9da22deb98748214c3d62fa7bc772e5bd96200a Mon Sep 17 00:00:00 2001
 From: Proteus <proteus@localhost>
 Date: Wed, 9 Dec 2026 20:00:00 +0000
 Subject: [PATCH 31/83] proteus: A camera whose picture comes from a file
