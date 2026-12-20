@@ -543,7 +543,7 @@ export function buildKernelArgs(profile: Profile, paths: LaunchPaths, extraArgs:
     if (paths.silenceFile !== undefined) args.push(`--use-file-for-fake-audio-capture=${paths.silenceFile}`);
   }
   const switchedOn = real.surface ? [] : phoneOnlyFeatures(profile.os);
-  if ((paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
+  if (!real.surface && (paths.hostPlatform ?? process.platform) === 'linux' && profile.os !== 'linux') switchedOn.push(...NOT_ON_LINUX);
   if (switchedOn.length > 0) args.push(`--enable-blink-features=${switchedOn.join(',')}`);
   const switchedOff = real.surface ? [] : featuresSwitchedOff(profile.os);
   if (switchedOff.length > 0) args.push(`--disable-blink-features=${switchedOff.join(',')}`);
