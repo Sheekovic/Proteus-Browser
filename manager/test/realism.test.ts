@@ -227,7 +227,8 @@ test('the first start saves the machine\'s lists in the profile; later starts us
       spawn(process.execPath, [join(here, 'stub-kernel.mjs'), ...args], { stdio: 'ignore' }), async () => true,
       async () => { asked++; return { languages: ['ar-EG', 'ar', 'en-US', 'en'], voices: [voice] }; });
   const saved = async (id: string, done: (p: Profile) => boolean): Promise<Profile> => {
-    for (let i = 0; i < 50 && !done(await local.getProfile(id)); i++) await delay(50);
+    // Up to 10 s: a slow CI machine takes longer than a desktop to save it.
+    for (let i = 0; i < 200 && !done(await local.getProfile(id)); i++) await delay(50);
     return local.getProfile(id);
   };
   try {
